@@ -227,19 +227,20 @@ TEST(TestUfixed, WideFloatInputAndRoundingModeIndependence) {
 }
 
 TEST(TestUfixed, IntegerConstructionMatrix) {
-    static_assert(std::is_convertible_v<uint8_t, Ufixed<7, 0>>);
+    static_assert(!std::is_convertible_v<uint8_t, Ufixed<7, 0>>);
+    static_assert(!std::is_convertible_v<Unsigned<4>, Ufixed<7, 0>>);
     static_assert(!std::is_convertible_v<uint16_t, Ufixed<7, 0>>);
     static_assert(std::is_constructible_v<Ufixed<7, 0>, int8_t>);
     static_assert(!std::is_convertible_v<int8_t, Ufixed<7, 0>>);
 
-    Ufixed<7, 0> from_native_unsigned = uint8_t{200};
+    Ufixed<7, 0> from_native_unsigned(uint8_t{200});
     EXPECT_EQ(static_cast<int>(from_native_unsigned), 200);
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(uint16_t{200})), 200);
     EXPECT_THROW((Ufixed<7, 0>(uint16_t{256})), std::out_of_range);
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(int16_t{100})), 100);
     EXPECT_THROW((Ufixed<7, 0>(int8_t{-1})), std::out_of_range);
 
-    Ufixed<7, 0> from_narrow_unsigned = Unsigned<4>(15);
+    Ufixed<7, 0> from_narrow_unsigned(Unsigned<4>(15));
     EXPECT_EQ(static_cast<int>(from_narrow_unsigned), 15);
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(Unsigned<12>(200))), 200);
     EXPECT_THROW((Ufixed<7, 0>(Unsigned<12>(256))), std::out_of_range);
@@ -253,7 +254,7 @@ TEST(TestUfixed, IntegerConstructionMatrix) {
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(Sfixed<9, 0>(200))), 200);
     EXPECT_THROW((Ufixed<7, 0>(Sfixed<9, 0>(300))), std::out_of_range);
 
-    Ufixed<3, -4> fractional_from_integer = Unsigned<4>(5);
+    Ufixed<3, -4> fractional_from_integer(Unsigned<4>(5));
     EXPECT_DOUBLE_EQ(static_cast<double>(fractional_from_integer), 5.0);
 
     EXPECT_DOUBLE_EQ(static_cast<double>(Ufixed<10, 3>(Unsigned<11>(8))), 8.0);
@@ -373,11 +374,11 @@ TEST(TestUfixed, Constructors) {
     EXPECT_DOUBLE_EQ(static_cast<double>(val), 0.0);
 
     uint8_t native_val = 200;
-    Ufixed<7, 0> val_n = native_val;
+    Ufixed<7, 0> val_n(native_val);
     EXPECT_EQ(static_cast<int>(val_n), 200);
 
     Unsigned<8> u_val(150);
-    Ufixed<7, 0> uf_val = u_val;
+    Ufixed<7, 0> uf_val(u_val);
     EXPECT_EQ(static_cast<int>(uf_val), 150);
 
     Ufixed<3, 0> val_int(15);
@@ -883,16 +884,17 @@ TEST(TestUfixed, StrictTODirectionRejection) {
     });
 }
 
-TEST(TestUfixed, ImplicitCrossKindWidening) {
+TEST(TestUfixed, CrossKindWidening) {
     Ufixed<3, -4> u(5.0625);
 
-    Sfixed<4, -4> s = u;
+    Sfixed<4, -4> s(u);
     EXPECT_DOUBLE_EQ(static_cast<double>(s), 5.0625);
 
+    static_assert(!std::is_convertible_v<Ufixed<3, -4>, Sfixed<4, -4>>);
     static_assert(!std::is_convertible_v<Ufixed<3, -4>, Sfixed<3, -4>>);
 
     Ufixed<100, -50> w_u(5.0625);
-    Sfixed<101, -50> w_s = w_u;
+    Sfixed<101, -50> w_s(w_u);
     EXPECT_DOUBLE_EQ(static_cast<double>(w_s), 5.0625);
 }
 

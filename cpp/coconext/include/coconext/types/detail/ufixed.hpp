@@ -424,10 +424,6 @@ constexpr SInt<SourceW + Amount> shift_left_sign_extended(SInt<SourceW> const& s
 
 template <Range R>
 class Ufixed {
-    static constexpr size_t integer_source_bits() noexcept {
-        return R.left < 0 ? 0 : static_cast<size_t>(R.left + 1);
-    }
-
     template <NativeInteger T>
     static constexpr bool integer_is_negative(T value) {
         if constexpr (std::is_signed_v<T>) {
@@ -606,10 +602,7 @@ class Ufixed {
 
     // Construct from a native integer
     template <NativeInteger T>
-    explicit(
-        std::is_signed_v<T> || (std::numeric_limits<T>::digits > integer_source_bits())
-        || R.right > 0
-    ) constexpr Ufixed(T v) {
+    explicit constexpr Ufixed(T v) {
         static_assert(
             R.direction == Direction::DOWNTO,
             "Construction from int not Allowed on a TO Direction Ufixed"
@@ -705,9 +698,7 @@ class Ufixed {
 
     // Construction from Unsigned
     template <Range R2>
-    explicit(R2.length() > integer_source_bits() || R.right > 0) constexpr Ufixed(
-        Unsigned<R2> const& v
-    )
+    explicit constexpr Ufixed(Unsigned<R2> const& v)
         requires(R.direction == Direction::DOWNTO)
     {
         assign_unsigned_integer(storage(v));

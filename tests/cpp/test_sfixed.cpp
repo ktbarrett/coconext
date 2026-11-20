@@ -161,7 +161,7 @@ TEST(TestSfixed, SubnormalSupernormalInterfaces) {
     EXPECT_THROW((Subnormal(Signed<8>(1))), std::out_of_range);
     EXPECT_THROW((Subnormal(Unsigned<8>(1))), std::out_of_range);
 
-    Sfixed<3, -4> fractional_from_signed = Signed<4>(-5);
+    Sfixed<3, -4> fractional_from_signed(Signed<4>(-5));
     EXPECT_DOUBLE_EQ(static_cast<double>(fractional_from_signed), -5.0);
 
     auto positive_tiny = BitArray<6>("000001").as<Sfixed<-95, -100>>();
@@ -314,15 +314,18 @@ TEST(TestSfixed, Constructors) {
     EXPECT_DOUBLE_EQ(static_cast<double>(val), 0.0);
 
     int8_t native_val = -100;
-    Sfixed<7, 0> val_n = native_val;
+    Sfixed<7, 0> val_n(native_val);
     EXPECT_EQ(static_cast<int>(val_n), -100);
 
     Signed<8> s_val(-100);
-    Sfixed<7, 0> sf_val = s_val;
+    static_assert(!std::is_convertible_v<int8_t, Sfixed<7, 0>>);
+    static_assert(!std::is_convertible_v<Signed<8>, Sfixed<7, 0>>);
+    static_assert(!std::is_convertible_v<Unsigned<7>, Sfixed<7, 0>>);
+    Sfixed<7, 0> sf_val(s_val);
     EXPECT_EQ(static_cast<int>(sf_val), -100);
 
     Unsigned<7> u_val(100);
-    Sfixed<7, 0> suf_val = u_val;  // Unsigned to Sfixed implicitly gains a sign bit
+    Sfixed<7, 0> suf_val(u_val);
     EXPECT_EQ(static_cast<int>(suf_val), 100);
 
     EXPECT_THROW((Sfixed<3, 0>(-10)), std::out_of_range);  // Sfixed<3,0> min is -8
@@ -779,16 +782,17 @@ TEST(TestSfixed, StrictTODirectionRejection) {
     });
 }
 
-TEST(TestSfixed, ImplicitCrossKindWidening) {
+TEST(TestSfixed, CrossKindWidening) {
     Ufixed<3, -4> u(5.0625);
 
-    Sfixed<4, -4> s = u;
+    Sfixed<4, -4> s(u);
     EXPECT_DOUBLE_EQ(static_cast<double>(s), 5.0625);
 
+    static_assert(!std::is_convertible_v<Ufixed<3, -4>, Sfixed<4, -4>>);
     static_assert(!std::is_convertible_v<Sfixed<3, -4>, Ufixed<3, -4>>);
 
     Ufixed<100, -50> w_u_cross(5.0625);
-    Sfixed<101, -50> w_s_cross = w_u_cross;
+    Sfixed<101, -50> w_s_cross(w_u_cross);
     EXPECT_DOUBLE_EQ(static_cast<double>(w_s_cross), 5.0625);
 }
 

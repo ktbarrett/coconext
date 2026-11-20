@@ -239,7 +239,10 @@ TEST(TestUnsigned, resize_overloads) {
 
 TEST(TestUnsigned, CrossRangeConversion) {
     Unsigned<7, 0> source(42);
-    Unsigned<0, Direction::TO, 7> converted = source;
+    static_assert(!std::is_convertible_v<Unsigned<7, 0>, Unsigned<0, Direction::TO, 7>>);
+    static_assert(!std::is_convertible_v<Unsigned<4>, Unsigned<8>>);
+    static_assert(!std::is_convertible_v<uint8_t, Unsigned<8>>);
+    Unsigned<0, Direction::TO, 7> converted(source);
     EXPECT_EQ(static_cast<unsigned char>(converted), 42);
 
     Unsigned<16> resized = converted.resize();

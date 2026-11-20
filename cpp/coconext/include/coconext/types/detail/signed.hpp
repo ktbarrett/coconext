@@ -98,10 +98,7 @@ class Signed {
     constexpr Signed(Int<R.length(), IsSigned> const& val) : value_(val) {}
 
     template <NativeInteger T>
-    explicit(
-        (std::is_signed_v<T> && std::numeric_limits<T>::digits >= R.length())
-        || (std::is_unsigned_v<T> && std::numeric_limits<T>::digits >= R.length() - 1)
-    ) constexpr Signed(T v) {
+    explicit constexpr Signed(T v) {
         static_assert(
             R.length() > 0, "Signed<0> has no integer representation; use Signed<0>{}"
         );
@@ -112,7 +109,7 @@ class Signed {
     }
 
     template <Range R2>
-    explicit(R.length() < R2.length()) constexpr Signed(Signed<R2> const& other) {
+    explicit constexpr Signed(Signed<R2> const& other) {
         if constexpr (R.length() >= R2.length()) {
             value_ = other.template resize<R.length()>().value_;
         } else {
@@ -126,7 +123,7 @@ class Signed {
     }
 
     template <Range R2>
-    explicit(R.length() <= R2.length()) constexpr Signed(Unsigned<R2> const& other) {
+    explicit constexpr Signed(Unsigned<R2> const& other) {
         auto const& src_bits = storage(other);
         if constexpr (R.length() <= R2.length()) {
             // The sign bit costs one bit, so the source must fit in R-1 bits:

@@ -103,9 +103,7 @@ class Unsigned {
     // Construct from a native integer. Throws std::out_of_range if the value is
     // negative or does not fit in R.length() bits.
     template <NativeInteger T>
-    explicit(
-        std::is_signed_v<T> || std::numeric_limits<T>::digits > R.length()
-    ) constexpr Unsigned(T v) {
+    explicit constexpr Unsigned(T v) {
         static_assert(
             R.length() > 0, "Unsigned<0> has no integer representation; use Unsigned<0>{}"
         );
@@ -117,7 +115,7 @@ class Unsigned {
 
     // Cross-width conversion. Throws if the source value doesn't fit in N bits.
     template <Range R2>
-    explicit(R.length() < R2.length()) constexpr Unsigned(Unsigned<R2> const& other) {
+    explicit constexpr Unsigned(Unsigned<R2> const& other) {
         if constexpr (R.length() >= R2.length()) {
             value_ = UInt<R.length()>(other.value_);
         } else if (other.value_ <= UInt<R2.length()>(~UInt<R.length()>{})) {

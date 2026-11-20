@@ -246,7 +246,11 @@ TEST(TestSigned, resize_overloads) {
 
 TEST(TestSigned, CrossRangeConversion) {
     Signed<7, 0> source(-42);
-    Signed<0, Direction::TO, 7> converted = source;
+    static_assert(!std::is_convertible_v<Signed<7, 0>, Signed<0, Direction::TO, 7>>);
+    static_assert(!std::is_convertible_v<Signed<4>, Signed<8>>);
+    static_assert(!std::is_convertible_v<Unsigned<4>, Signed<8>>);
+    static_assert(!std::is_convertible_v<int8_t, Signed<8>>);
+    Signed<0, Direction::TO, 7> converted(source);
     EXPECT_EQ(static_cast<signed char>(converted), -42);
 
     Signed<16> resized = converted.resize();

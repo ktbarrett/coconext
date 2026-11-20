@@ -277,7 +277,7 @@ class Sfixed {
 
     // Construct from a native integer
     template <NativeInteger T>
-    explicit(std::numeric_limits<T>::digits > R.left || R.right > 0) constexpr Sfixed(T v) {
+    explicit constexpr Sfixed(T v) {
         static_assert(
             R.direction == Direction::DOWNTO,
             "Construction from int not allowed on a TO Direction Sfixed"
@@ -298,9 +298,7 @@ class Sfixed {
 
     // Exact numeric conversion from Ufixed.
     template <Range R2>
-    explicit(
-        !(R2.length() == 0 || (R.length() > 0 && R.left > R2.left && R.right <= R2.right))
-    ) constexpr Sfixed(Ufixed<R2> const& other) {
+    explicit constexpr Sfixed(Ufixed<R2> const& other) {
         static_assert(
             R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
             "Sfixed cross-kind construction requires DOWNTO direction"
@@ -376,9 +374,7 @@ class Sfixed {
 
     // Construction from Signed
     template <Range R2>
-    explicit(
-        R2.length() > (R.left < 0 ? 0 : static_cast<size_t>(R.left) + 1) || R.right > 0
-    ) constexpr Sfixed(Signed<R2> v)
+    explicit constexpr Sfixed(Signed<R2> v)
         requires(R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO)
     {
         assign_signed_integer(storage(v));
@@ -386,9 +382,7 @@ class Sfixed {
 
     // Construction from Unsigned
     template <Range R2>
-    explicit(
-        R2.length() > (R.left <= 0 ? 0 : static_cast<size_t>(R.left)) || R.right > 0
-    ) constexpr Sfixed(Unsigned<R2> v)
+    explicit constexpr Sfixed(Unsigned<R2> v)
         requires(R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO)
     {
         assign_unsigned_integer(storage(v));
