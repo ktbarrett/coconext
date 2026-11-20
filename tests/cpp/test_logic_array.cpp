@@ -913,7 +913,7 @@ TEST(TestLogicArray, CompoundXorScalarRHS) {
 }
 
 TEST(TestLogicArray, CompoundLogicArrayWithBitArray) {
-    // LogicArray &= BitArray works because Bit -> Logic implicitly.
+    // The generic operators combine Bit and Logic elements as Logic.
     Vector<Logic> a({'1'_l, '0'_l, 'X'_l});
     Vector<Bit> b({'1'_b, '1'_b, '1'_b});
     a &= b;
@@ -1071,7 +1071,7 @@ TEST(TestLogicArray, ConcatMixedBitLogicReturnsLogic) {
     auto a = "01"_b;
     auto b = "X1"_l;
     auto c = concat(a, b);
-    // Bit converts implicitly to Logic; common type is Logic.
+    // Bit and Logic operands combine as Logic.
     static_assert(std::same_as<std::ranges::range_value_t<decltype(c)>, Logic>);
     EXPECT_EQ(to_string(c), "01X1");
 }
@@ -1801,4 +1801,22 @@ TEST(TestBitArray, ZeroWidth) {
     EXPECT_EQ(std::format("{}", a), "BitArray[-1 downto 0]{\"\"}");
     static_assert(std::is_same_v<decltype(concat(a, a)), BitArray<0>>);
     EXPECT_THROW((void)a[0], std::out_of_range);
+}
+
+TEST(TestLogicArray, LogicContainersFromBitRanges) {
+    static_assert(!std::is_convertible_v<BitArray<4>, LogicArray<4>>);
+    static_assert(!std::is_convertible_v<BitVector, LogicVector>);
+    BitArray<4> const bits("0101");
+    LogicArray<4> const expected_array("0101");
+    LogicVector const expected_vector("0101");
+
+    EXPECT_EQ(LogicArray<4>(bits), expected_array);
+    EXPECT_EQ(LogicArray<4>(BitVector("0101")), expected_array);
+    EXPECT_EQ(LogicArray<4>(bits.as<Unsigned<4>>()), expected_array);
+    EXPECT_EQ(LogicVector(bits), expected_vector);
+    EXPECT_EQ(LogicVector(BitVector("0101")), expected_vector);
+    EXPECT_EQ(LogicVector(BitVector("0101").as<DynSigned>()), expected_vector);
+    EXPECT_EQ(LogicVector(std::vector<Bit>(bits.begin(), bits.end())), expected_vector);
+    LogicVector const ranged(bits, Range{0, Direction::TO, 3});
+    EXPECT_EQ(ranged.range(), (Range{0, Direction::TO, 3}));
 }

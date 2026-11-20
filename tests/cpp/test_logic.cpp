@@ -474,10 +474,26 @@ TEST(TestLogic, LogicCompoundAssignXor) {
 }
 
 TEST(TestLogic, LogicCompoundAssignAcceptsBit) {
-    // Bit implicitly converts to Logic, so `Logic &= Bit` resolves to the
-    // Logic overload.
     Logic v = '1'_l;
     v &= '0'_b;
+    EXPECT_EQ(v, '0'_l);
+}
+
+TEST(TestLogic, MixedLogicBitOperatorsReturnLogic) {
+    static_assert(!std::is_convertible_v<Bit, Logic>);
+    static_assert(std::is_same_v<decltype('X'_l & '1'_b), Logic>);
+    static_assert(std::is_same_v<decltype('1'_b | 'X'_l), Logic>);
+    EXPECT_EQ('X'_l & '1'_b, 'X'_l);
+    EXPECT_EQ('X'_l & '0'_b, '0'_l);
+    EXPECT_EQ('0'_b & 'X'_l, '0'_l);
+    EXPECT_EQ('X'_l | '1'_b, '1'_l);
+    EXPECT_EQ('1'_b | 'Z'_l, '1'_l);
+    EXPECT_EQ('X'_l ^ '0'_b, 'X'_l);
+    EXPECT_EQ('1'_b ^ '1'_l, '0'_l);
+    Logic v = '0'_l;
+    v |= '1'_b;
+    EXPECT_EQ(v, '1'_l);
+    v ^= '1'_b;
     EXPECT_EQ(v, '0'_l);
 }
 

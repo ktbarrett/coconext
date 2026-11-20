@@ -763,7 +763,7 @@ void register_logic_array(nb::module_& m) {
                             );
                         }
                     } else {
-                        l = *r;
+                        l = Logic(*r);
                     }
 
                     *out++ = l;

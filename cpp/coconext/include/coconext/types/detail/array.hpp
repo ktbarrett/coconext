@@ -59,7 +59,7 @@ class ArrayImpl {
     }
 
     template <std::ranges::sized_range Rng>
-        requires std::convertible_to<std::ranges::range_value_t<Rng>, value_type>
+        requires std::constructible_from<value_type, std::ranges::range_value_t<Rng>>
               && (!std::derived_from<std::remove_cvref_t<Rng>, ArrayImpl>)
     explicit constexpr ArrayImpl(Rng const& obj) : data_{} {
         if (std::ranges::size(obj) != R.length()) {
@@ -68,7 +68,9 @@ class ArrayImpl {
                 + " does not match Array length " + std::to_string(R.length())
             );
         }
-        std::ranges::copy(obj, data_.begin());
+        std::ranges::transform(obj, data_.begin(), [](auto const& v) {
+            return value_type(static_cast<std::ranges::range_value_t<Rng>>(v));
+        });
     }
 
     static constexpr Range static_range = R;

@@ -2,6 +2,7 @@
 #define COCONEXT_DETAIL_LOGIC_ARRAY_OPS_HPP
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <limits>
 #include <optional>
@@ -421,7 +422,8 @@ constexpr void concat_copy_one(OutIt& out, T const& t) {
 template <typename... Args>
     requires(sizeof...(Args) >= 1) && (... && detail::ConcatOperand<Args>)
 auto concat(Args const&... args) {
-    using result_elem = std::common_type_t<detail::concat_elem_t<Args>...>;
+    using result_elem = std::
+        conditional_t<(... && std::same_as<detail::concat_elem_t<Args>, Bit>), Bit, Logic>;
     constexpr bool all_static =
         (... && (LogicType<std::remove_cvref_t<Args>> || StaticRangedSequence<Args>));
     if constexpr (all_static) {

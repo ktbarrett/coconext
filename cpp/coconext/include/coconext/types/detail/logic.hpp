@@ -210,8 +210,7 @@ class Bit {
         return value_ == _0 ? C('0') : C('1');
     }
 
-    // Implicit conversion from Bit to Logic mimics subtype upcasting.
-    constexpr operator Logic() const noexcept {
+    constexpr explicit operator Logic() const noexcept {
         return value_ == _0 ? Logic::_0 : Logic::_1;
     }
 
@@ -352,6 +351,28 @@ constexpr Logic& operator^=(Logic& lhs, Logic const& rhs) noexcept {
 constexpr Bit& operator&=(Bit& lhs, Bit const& rhs) noexcept { return lhs = lhs & rhs; }
 constexpr Bit& operator|=(Bit& lhs, Bit const& rhs) noexcept { return lhs = lhs | rhs; }
 constexpr Bit& operator^=(Bit& lhs, Bit const& rhs) noexcept { return lhs = lhs ^ rhs; }
+
+constexpr Logic operator&(Logic const& lhs, Bit const& rhs) noexcept {
+    return lhs & Logic(rhs);
+}
+constexpr Logic operator|(Logic const& lhs, Bit const& rhs) noexcept {
+    return lhs | Logic(rhs);
+}
+constexpr Logic operator^(Logic const& lhs, Bit const& rhs) noexcept {
+    return lhs ^ Logic(rhs);
+}
+constexpr Logic operator&(Bit const& lhs, Logic const& rhs) noexcept {
+    return Logic(lhs) & rhs;
+}
+constexpr Logic operator|(Bit const& lhs, Logic const& rhs) noexcept {
+    return Logic(lhs) | rhs;
+}
+constexpr Logic operator^(Bit const& lhs, Logic const& rhs) noexcept {
+    return Logic(lhs) ^ rhs;
+}
+constexpr Logic& operator&=(Logic& lhs, Bit const& rhs) noexcept { return lhs = lhs & rhs; }
+constexpr Logic& operator|=(Logic& lhs, Bit const& rhs) noexcept { return lhs = lhs | rhs; }
+constexpr Logic& operator^=(Logic& lhs, Bit const& rhs) noexcept { return lhs = lhs ^ rhs; }
 
 constexpr Logic& Logic::inplace_not() & noexcept { return *this = ~*this; }
 constexpr Logic&& Logic::inplace_not() && noexcept {
