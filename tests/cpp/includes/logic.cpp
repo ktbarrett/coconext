@@ -10,7 +10,7 @@ using namespace coconext::types;
 
 TEST(Includes, Logic) {
     Bit b{'1'};
-    Logic l = b;
+    Logic l(b);
     EXPECT_EQ(l.resolve(), b);
     EXPECT_EQ(Bit{l}, b);
     EXPECT_EQ(std::format("{} {}", l, b), "Logic{1} Bit{1}");
