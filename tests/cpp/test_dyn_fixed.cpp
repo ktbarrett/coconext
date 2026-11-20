@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -907,4 +908,53 @@ TEST(DynFixed, by_value_across_static_and_dynamic) {
     // A static destination from a static source stays a constant expression.
     static_assert(static_cast<int>(Signed<8>(Ufixed<7, -2>(5))) == 5);
     static_assert(static_cast<int>(Unsigned<4>(Signed<8>(15))) == 15);
+}
+
+template <Range R>
+void check_bit_containers_from(std::string const& pattern) {
+    BitArray<R> const bits(pattern);
+    Range const fixed{R.left, Direction::DOWNTO, R.right};
+    BitVector const vector(pattern, fixed);
+    Range const reset{
+        static_cast<Range::value_type>(pattern.size()) - 1, Direction::DOWNTO, 0
+    };
+    Range const ascending{
+        0, Direction::TO, static_cast<Range::value_type>(pattern.size()) - 1
+    };
+    auto check = [&](auto const& source) {
+        BitArray<R> const array(source);
+        EXPECT_TRUE(std::ranges::equal(array, bits));
+        BitVector const reset_vector(source);
+        EXPECT_EQ(reset_vector.range(), reset);
+        EXPECT_TRUE(std::ranges::equal(reset_vector, bits));
+        BitVector const ranged_vector(source, ascending);
+        EXPECT_EQ(ranged_vector.range(), ascending);
+        EXPECT_TRUE(std::ranges::equal(ranged_vector, bits));
+    };
+    check(bits.template as<Unsigned<R>>());
+    check(bits.template as<Signed<R>>());
+    check(bits.template as<Ufixed<R>>());
+    check(bits.template as<Sfixed<R>>());
+    check(vector.as<DynUnsigned>());
+    check(vector.as<DynSigned>());
+    check(vector.as<DynUfixed>());
+    check(vector.as<DynSfixed>());
+    check(std::vector<Bit>(bits.begin(), bits.end()));
+    BitArray<R> const from_vector(vector);
+    EXPECT_TRUE(std::ranges::equal(from_vector, bits));
+    EXPECT_EQ(BitVector(vector, ascending).range(), ascending);
+}
+
+TEST(DynFixed, bit_containers_from_bit_ranges) {
+    check_bit_containers_from<Range{3, Direction::DOWNTO, -4}>("10110010");
+    check_bit_containers_from<Range{40, Direction::DOWNTO, -29}>(
+        "1011001010110010101100101011001010110010101100101011001010110010101101"
+    );
+
+    EXPECT_THROW(BitArray<8>(Unsigned<7>(5)), std::invalid_argument);
+    EXPECT_THROW(BitArray<8>(DynUnsigned(5, 9)), std::invalid_argument);
+    EXPECT_THROW(BitArray<8>(BitVector("1010")), std::invalid_argument);
+    EXPECT_THROW(
+        BitVector(Ufixed<3, -4>(1.5), Range{3, Direction::DOWNTO, 0}), std::invalid_argument
+    );
 }
