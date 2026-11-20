@@ -57,13 +57,11 @@ class Vector<Bit> {
     template <std::ranges::sized_range R>
         requires std::convertible_to<std::ranges::range_value_t<R>, Bit>
               && (!std::same_as<std::remove_cvref_t<R>, Vector>)
-              && (!is_fixed<std::remove_cvref_t<R>>)
     explicit Vector(R const& obj)
         : Vector(obj, detail::logic_downto_range(std::ranges::size(obj))) {}
 
     template <std::ranges::sized_range R>
         requires std::convertible_to<std::ranges::range_value_t<R>, Bit>
-              && (!is_fixed<std::remove_cvref_t<R>>)
     Vector(R const& obj, Range range) : Vector(range) {
         if (std::ranges::size(obj) != range.length()) {
             throw std::invalid_argument(
@@ -71,7 +69,11 @@ class Vector<Bit> {
                 + " does not match range length " + std::to_string(range.length())
             );
         }
-        std::ranges::copy(obj, begin());
+        if constexpr (detail::HasStorage<R>) {
+            value_ = detail::DynUInt(detail::storage(obj));
+        } else {
+            std::ranges::copy(obj, begin());
+        }
     }
 
     template <bool SignedRepresentation>
