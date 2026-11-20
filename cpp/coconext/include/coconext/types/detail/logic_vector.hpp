@@ -41,7 +41,7 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
         : detail::VectorImpl<Logic>(init, detail::logic_downto_range(init.size())) {}
 
     template <std::ranges::sized_range R>
-        requires std::convertible_to<std::ranges::range_value_t<R>, Logic>
+        requires std::constructible_from<Logic, std::ranges::range_value_t<R>>
               && (!std::derived_from<std::remove_cvref_t<R>, detail::VectorImpl<Logic>>)
     explicit COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(R const& obj)
         : detail::VectorImpl<Logic>(

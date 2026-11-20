@@ -96,16 +96,22 @@ class VectorImpl {
     }
 
     template <std::ranges::sized_range R>
-        requires std::convertible_to<std::ranges::range_value_t<R>, value_type>
+        requires std::constructible_from<value_type, std::ranges::range_value_t<R>>
                   && (!std::derived_from<std::remove_cvref_t<R>, VectorImpl>)
     explicit COCONEXT_VECTOR_CONSTEXPR VectorImpl(R const& obj)
         : data_(std::make_unique_for_overwrite<value_type[]>(std::ranges::size(obj))),
           range_(std::ranges::size(obj)) {
-        std::ranges::copy(obj, data_.get());
+        if constexpr (std::convertible_to<std::ranges::range_value_t<R>, value_type>) {
+            std::ranges::copy(obj, data_.get());
+        } else {
+            std::ranges::transform(obj, data_.get(), [](auto const& v) {
+                return value_type(static_cast<std::ranges::range_value_t<R>>(v));
+            });
+        }
     }
 
     template <std::ranges::sized_range R>
-        requires std::convertible_to<std::ranges::range_value_t<R>, value_type>
+        requires std::constructible_from<value_type, std::ranges::range_value_t<R>>
     COCONEXT_VECTOR_CONSTEXPR VectorImpl(R const& obj, Range range) : range_(range) {
         if (std::ranges::size(obj) != range.length()) {
             throw std::invalid_argument(
@@ -114,7 +120,13 @@ class VectorImpl {
             );
         }
         data_ = std::make_unique_for_overwrite<value_type[]>(range.length());
-        std::ranges::copy(obj, data_.get());
+        if constexpr (std::convertible_to<std::ranges::range_value_t<R>, value_type>) {
+            std::ranges::copy(obj, data_.get());
+        } else {
+            std::ranges::transform(obj, data_.get(), [](auto const& v) {
+                return value_type(static_cast<std::ranges::range_value_t<R>>(v));
+            });
+        }
     }
 
     constexpr Range const& range() const noexcept { return range_; }
