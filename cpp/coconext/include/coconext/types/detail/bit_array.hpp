@@ -1,7 +1,9 @@
 #ifndef COCONEXT_DETAIL_BIT_ARRAY_HPP
 #define COCONEXT_DETAIL_BIT_ARRAY_HPP
 
+#include <algorithm>
 #include <optional>
+#include <ranges>
 
 #include <coconext/types/detail/array_base.hpp>
 #include <coconext/types/detail/bigint.hpp>
@@ -90,6 +92,23 @@ class Array<Bit, R> {
     template <typename U>
         requires std::convertible_to<U, Bit>
     constexpr Array(std::initializer_list<U> init) : value_(init) {}
+
+    template <std::ranges::sized_range Rng>
+        requires std::convertible_to<std::ranges::range_value_t<Rng>, Bit>
+              && (!std::same_as<std::remove_cvref_t<Rng>, Array>)
+    explicit constexpr Array(Rng const& obj) {
+        if (std::ranges::size(obj) != R.length()) {
+            throw std::invalid_argument(
+                "Input of size " + std::to_string(std::ranges::size(obj))
+                + " does not match Array length " + std::to_string(R.length())
+            );
+        }
+        if constexpr (HasStorage<Rng>) {
+            value_ = UInt<R.length()>(storage(obj));
+        } else {
+            std::ranges::copy(obj, begin());
+        }
+    }
 
     constexpr auto begin() { return value_.begin(); }
     constexpr auto rbegin() { return value_.rbegin(); }
