@@ -1132,8 +1132,7 @@ constexpr Unsigned<R>::Unsigned(Sfixed<R2> const& other)
         auto const raw_bits = source_bits.logical_bits();
         magnitude = negative ? wrapped_negate(raw_bits) : raw_bits;
     }
-    value_ =
-        truncate_fixed_magnitude_to_unsigned<R.length()>(magnitude, negative, R2.right);
+    value_ = fixed_magnitude_to_unsigned<R.length()>(magnitude, negative, R2.right);
 }
 
 template <Range R>
@@ -1149,7 +1148,7 @@ constexpr Signed<R>::Signed(Sfixed<R2> const& other)
         auto const raw_bits = source_bits.logical_bits();
         magnitude = negative ? wrapped_negate(raw_bits) : raw_bits;
     }
-    value_ = truncate_fixed_magnitude_to_signed<R.length()>(magnitude, negative, R2.right);
+    value_ = fixed_magnitude_to_signed<R.length()>(magnitude, negative, R2.right);
 }
 
 template <Range R1, Range R2>

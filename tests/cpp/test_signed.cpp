@@ -85,11 +85,18 @@ TEST(TestSigned, FixedPointConstruction) {
     static_assert(!std::is_convertible_v<Ufixed<8, -4>, Signed<8>>);
     static_assert(!std::is_convertible_v<Sfixed<8, -4>, Signed<8>>);
 
-    Signed<8> from_unsigned_fixed(Ufixed<7, -4>(127.9375));
+    Signed<8> from_unsigned_fixed(Ufixed<7, -4>(127.0));
     EXPECT_EQ(static_cast<int>(from_unsigned_fixed), 127);
 
-    Signed<8> from_signed_fixed(Sfixed<8, -4>(-128.9375));
+    Signed<8> from_signed_fixed(Sfixed<8, -4>(-128.0));
     EXPECT_EQ(static_cast<int>(from_signed_fixed), -128);
+
+    Signed<8> from_fine_fixed(Ufixed<4, -8>(5.0));
+    EXPECT_EQ(static_cast<int>(from_fine_fixed), 5);
+
+    EXPECT_THROW((Signed<8>(Ufixed<7, -4>(127.9375))), std::out_of_range);
+    EXPECT_THROW((Signed<8>(Sfixed<8, -4>(-0.0625))), std::out_of_range);
+    EXPECT_THROW((Signed<8>(Ufixed<4, -8>(5.00390625))), std::out_of_range);
 
     EXPECT_THROW((Signed<8>(Ufixed<8, 0>(128))), std::out_of_range);
     EXPECT_THROW((Signed<8>(Sfixed<8, 0>(-129))), std::out_of_range);

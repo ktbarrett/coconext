@@ -345,30 +345,34 @@ constexpr SInt<TargetW> convert_signed_magnitude(
     }
 }
 
-// Convert a fixed-point magnitude to an integer by truncating fractional bits
-// toward zero, then checking that the result fits the destination width.
+// Convert a fixed-point magnitude to an integer. Throws when a fractional bit is set or the
+// value does not fit the destination width.
 template <size_t TargetW, size_t SourceW>
-constexpr UInt<TargetW> truncate_fixed_magnitude_to_unsigned(
+constexpr UInt<TargetW> fixed_magnitude_to_unsigned(
     UInt<SourceW> const& source, bool negative, Range::value_type source_right
 ) {
     auto const aligned = align_magnitude<TargetW + 1>(source, source_right, 0);
     bool const out_of_range = aligned.overflow || aligned.bits.get_bit(TargetW)
                            || (negative && aligned.bits != UInt<TargetW + 1>{});
-    if (out_of_range) {
-        throw std::out_of_range("fixed-point value does not fit in Unsigned width");
+    if (aligned.discarded || out_of_range) {
+        throw std::out_of_range(
+            "fixed-point value cannot be represented exactly in Unsigned"
+        );
     }
     return aligned.bits.template truncate<TargetW>();
 }
 
 template <size_t TargetW, size_t SourceW>
-constexpr SInt<TargetW> truncate_fixed_magnitude_to_signed(
+constexpr SInt<TargetW> fixed_magnitude_to_signed(
     UInt<SourceW> const& source, bool negative, Range::value_type source_right
 ) {
     auto const aligned = align_magnitude<TargetW + 1>(source, source_right, 0);
 
     if constexpr (TargetW == 0) {
-        if (aligned.overflow || aligned.bits != UInt<1>{}) {
-            throw std::out_of_range("fixed-point value does not fit in Signed width");
+        if (aligned.discarded || aligned.overflow || aligned.bits != UInt<1>{}) {
+            throw std::out_of_range(
+                "fixed-point value cannot be represented exactly in Signed"
+            );
         }
         return {};
     } else {
@@ -376,8 +380,10 @@ constexpr SInt<TargetW> truncate_fixed_magnitude_to_signed(
         bool const out_of_range =
             aligned.overflow
             || (negative ? aligned.bits > negative_limit : aligned.bits >= negative_limit);
-        if (out_of_range) {
-            throw std::out_of_range("fixed-point value does not fit in Signed width");
+        if (aligned.discarded || out_of_range) {
+            throw std::out_of_range(
+                "fixed-point value cannot be represented exactly in Signed"
+            );
         }
 
         UInt<TargetW> const magnitude = aligned.bits.template truncate<TargetW>();
@@ -1408,8 +1414,7 @@ template <Range R2>
 constexpr Unsigned<R>::Unsigned(Ufixed<R2> const& other)
     requires(R2.direction == Direction::DOWNTO)
 {
-    value_ =
-        truncate_fixed_magnitude_to_unsigned<R.length()>(storage(other), false, R2.right);
+    value_ = fixed_magnitude_to_unsigned<R.length()>(storage(other), false, R2.right);
 }
 
 template <Range R>
@@ -1417,8 +1422,7 @@ template <Range R2>
 constexpr Signed<R>::Signed(Ufixed<R2> const& other)
     requires(R2.direction == Direction::DOWNTO)
 {
-    value_ =
-        truncate_fixed_magnitude_to_signed<R.length()>(storage(other), false, R2.right);
+    value_ = fixed_magnitude_to_signed<R.length()>(storage(other), false, R2.right);
 }
 
 template <Range R1, Range R2>

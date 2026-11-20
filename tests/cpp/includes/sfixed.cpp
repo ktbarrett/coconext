@@ -19,5 +19,5 @@ TEST(Includes, Sfixed) {
     f += Signed<4>{1};
     EXPECT_EQ(std::format("{}", f), "Ufixed[3 downto -4]{2.5000}");
     EXPECT_EQ(std::format("{}", f + Unsigned<4>{2}), "Ufixed[4 downto -4]{4.5000}");
-    EXPECT_EQ(Unsigned<4>(f), Unsigned<4>{2});
+    EXPECT_THROW((Unsigned<4>(f)), std::out_of_range);
 }
