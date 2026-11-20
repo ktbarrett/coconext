@@ -90,11 +90,15 @@ TEST(TestUnsigned, FixedPointConstruction) {
     static_assert(!std::is_convertible_v<Ufixed<8, -4>, Unsigned<8>>);
     static_assert(!std::is_convertible_v<Sfixed<8, -4>, Unsigned<8>>);
 
-    Unsigned<8> from_unsigned_fixed(Ufixed<8, -4>(255.9375));
+    Unsigned<8> from_unsigned_fixed(Ufixed<8, -4>(255.0));
     EXPECT_EQ(static_cast<unsigned>(from_unsigned_fixed), 255);
 
-    Unsigned<8> from_negative_fraction(Sfixed<0, -4>(-0.9375));
-    EXPECT_EQ(static_cast<unsigned>(from_negative_fraction), 0);
+    Unsigned<8> from_signed_fixed(Sfixed<8, -8>(5.0));
+    EXPECT_EQ(static_cast<unsigned>(from_signed_fixed), 5);
+
+    EXPECT_THROW((Unsigned<8>(Ufixed<8, -4>(255.9375))), std::out_of_range);
+    EXPECT_THROW((Unsigned<8>(Ufixed<4, -8>(5.00390625))), std::out_of_range);
+    EXPECT_THROW((Unsigned<8>(Sfixed<0, -4>(-0.9375))), std::out_of_range);
 
     EXPECT_THROW((Unsigned<8>(Ufixed<8, 0>(256))), std::out_of_range);
     EXPECT_THROW((Unsigned<8>(Sfixed<8, -4>(-1.0))), std::out_of_range);
