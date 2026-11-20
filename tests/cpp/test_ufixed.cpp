@@ -30,17 +30,19 @@ constexpr bool check_as_pair(AsBitArray const& expected) {
     static_assert(
         std::same_as<decltype(std::declval<Source>().template as<Target>()), Target>
     );
-    static_assert(!requires(Source& source) { source.template as<Target>(); });
-    static_assert(!requires(Source const&& source) {
-        std::move(source).template as<Target>();
-    });
-
-    static_assert(!requires(Source& source) { source.as(); });
+    static_assert(
+        std::same_as<decltype(std::declval<Source const&>().template as<Target>()), Target>
+    );
 
     Target value = AsBitArray(expected).as<Source>().template as<Target>();
     Target deferred = AsBitArray(expected).as<Source>().as();
+    Source const source = AsBitArray(expected).as<Source>();
+    Target copied = source.template as<Target>();
+    Target deferred_copy = source.as();
     return detail::storage(value) == detail::storage(expected)
-        && detail::storage(deferred) == detail::storage(expected);
+        && detail::storage(deferred) == detail::storage(expected)
+        && detail::storage(copied) == detail::storage(expected)
+        && detail::storage(deferred_copy) == detail::storage(expected);
 }
 
 template <typename Target, typename... Sources>

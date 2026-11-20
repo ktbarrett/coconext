@@ -411,6 +411,9 @@ class Int {
         }
     }
 
+    template <bool OtherSigned>
+    explicit Int(DynInt<OtherSigned> const& other);
+
     constexpr Int(std::string_view val) {
         static_assert(W > 0, "zero-width Int has no integer representation");
         if constexpr (is_wide) {

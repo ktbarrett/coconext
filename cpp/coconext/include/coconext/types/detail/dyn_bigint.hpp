@@ -1223,6 +1223,9 @@ class DynInt {
 };
 
 template <size_t W, bool SignedRepresentation>
+DynInt(Int<W, SignedRepresentation> const&) -> DynInt<SignedRepresentation>;
+
+template <size_t W, bool SignedRepresentation>
 template <char Op, bool OtherSigned>
 void Int<W, SignedRepresentation>::assign_bitwise(DynInt<OtherSigned> const& other) {
     if (other.width_ != W) {
@@ -1240,18 +1243,23 @@ void Int<W, SignedRepresentation>::assign_bitwise(DynInt<OtherSigned> const& oth
     canonicalize_padding();
 }
 
+template <size_t W, bool SignedRepresentation>
+template <bool OtherSigned>
+Int<W, SignedRepresentation>::Int(DynInt<OtherSigned> const& other) {
+    if (other.width_ != W) {
+        throw std::invalid_argument("bit width mismatch");
+    }
+    NativeBuffer buffer{};
+    typename DynInt<OtherSigned>::NativeBuffer other_buffer{};
+    auto dst = physical_mut(buffer);
+    auto src = other.physical_cref(other_buffer);
+    copy_bits(dst, WordConstSpan{src.data(), dst.bit_width()});
+    finish_output(buffer);
+    canonicalize_padding();
+}
+
 using DynUInt = DynInt<false>;
 using DynSInt = DynInt<true>;
-
-// Targets that carry a Range adopt it with the storage; the rest take storage alone.
-template <typename Target, bool SignedRepresentation>
-Target adopt_storage(Range range, DynInt<SignedRepresentation>&& value) {
-    if constexpr (std::constructible_from<Target, DynInt<SignedRepresentation>&&, Range>) {
-        return Target(std::move(value), range);
-    } else {
-        return Target(std::move(value));
-    }
-}
 
 inline DynUInt operator+(DynUInt const& a, DynUInt const& b) {
     return DynUInt::arithmetic(a, b, std::max(a.size(), b.size()) + 1, '+');

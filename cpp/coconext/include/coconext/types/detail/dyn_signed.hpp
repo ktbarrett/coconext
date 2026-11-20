@@ -68,8 +68,22 @@ class DynSigned {
     DynSigned(T v, size_t width) : DynSigned(v, int_downto_range(width)) {}
 
     template <HasDynamicStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(DynInt(value_), range_);
+    }
+
+    template <HasDynamicStorage Target>
     [[nodiscard]] Target as() && {
-        return adopt_storage<Target>(range_, std::move(value_));
+        return Target(std::move(value_), range_);
+    }
+
+    template <HasStaticStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(Int<Target::static_range.length(), true>(value_));
+    }
+
+    [[nodiscard]] auto as() const& noexcept {
+        return reinterpreted<DynSigned const&>(*this);
     }
 
     [[nodiscard]] auto as() && noexcept {
