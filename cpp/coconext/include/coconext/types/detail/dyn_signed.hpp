@@ -67,6 +67,91 @@ class DynSigned {
     template <NativeInteger T>
     DynSigned(T v, size_t width) : DynSigned(v, int_downto_range(width)) {}
 
+    // Construct by value. Throws std::out_of_range if the value cannot be represented
+    // exactly.
+    template <Range R2>
+    DynSigned(Unsigned<R2> const& source, Range range)
+        : value_(
+              dyn_fixed_detail::convert_signed_magnitude(
+                  DynUInt(storage(source)), false, 0, int_downto_range(range.length())
+              )
+          ),
+          range_(range) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynSigned(Signed<R2> const& source, Range range)
+        : value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              DynSInt const raw(storage(source));
+              bool const negative = raw.size() != 0 && raw.is_negative();
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  dyn_fixed_detail::unsigned_magnitude(raw),
+                  negative,
+                  0,
+                  int_downto_range(range.length())
+              );
+          }()),
+          range_(range) {}
+
+    template <Range R2>
+    DynSigned(Ufixed<R2> const& source, Range range)
+        : value_(
+              dyn_fixed_detail::convert_signed_magnitude(
+                  DynUInt(storage(source)),
+                  false,
+                  R2.right,
+                  int_downto_range(range.length())
+              )
+          ),
+          range_(range) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynSigned(Sfixed<R2> const& source, Range range)
+        : value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              DynSInt const raw(storage(source));
+              bool const negative = raw.size() != 0 && raw.is_negative();
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  dyn_fixed_detail::unsigned_magnitude(raw),
+                  negative,
+                  R2.right,
+                  int_downto_range(range.length())
+              );
+          }()),
+          range_(range) {}
+
+    DynSigned(DynUnsigned const& source, Range range)
+        : value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  storage(source), false, 0, int_downto_range(range.length())
+              );
+          }()),
+          range_(range) {}
+
+    DynSigned(DynUfixed const& source, Range range);
+    DynSigned(DynSfixed const& source, Range range);
+
     template <HasDynamicStorage Target>
     [[nodiscard]] Target as() const& {
         return Target(DynInt(value_), range_);
@@ -319,6 +404,73 @@ class DynSigned {
     DynSInt value_;
     Range range_;
 };
+
+inline DynUnsigned::DynUnsigned(DynSigned const& source, Range range)
+    : value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          auto const& raw = storage(source);
+          if (raw.size() != 0 && raw.is_negative()) {
+              throw std::out_of_range("negative value in DynUnsigned construction");
+          }
+          return dyn_fixed_detail::convert_unsigned_magnitude(
+              raw.logical_bits(), 0, int_downto_range(range.length())
+          );
+      }()),
+      range_(range) {}
+
+template <Range R>
+Unsigned<R>::Unsigned(DynSigned const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    if (raw.size() != 0 && raw.is_negative()) {
+        throw std::out_of_range("negative value in Unsigned construction");
+    }
+    value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
+        raw.logical_bits(), 0, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Signed<R>::Signed(DynSigned const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    bool const negative = raw.size() != 0 && raw.is_negative();
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Ufixed<R>::Ufixed(DynSigned const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    if (raw.size() != 0 && raw.is_negative()) {
+        throw std::out_of_range("negative value in Ufixed construction");
+    }
+    value_ = UInt<R.length()>(
+        dyn_fixed_detail::convert_unsigned_magnitude(raw.logical_bits(), 0, R)
+    );
+}
+
+template <Range R>
+Sfixed<R>::Sfixed(DynSigned const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    bool const negative = raw.size() != 0 && raw.is_negative();
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, R
+    ));
+}
 
 // DynUnsigned Unary operators
 inline DynSigned operator+(DynUnsigned const& lhs) {

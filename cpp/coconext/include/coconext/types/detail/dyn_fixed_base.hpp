@@ -15,7 +15,6 @@
 #include <utility>
 
 #include <coconext/types/detail/dyn_bigint.hpp>
-#include <coconext/types/detail/dyn_signed.hpp>
 #include <coconext/types/range.hpp>
 #include <coconext/types/resize_mode.hpp>
 
@@ -249,7 +248,7 @@ inline DynUInt convert_unsigned_magnitude(
         auto aligned = align_magnitude(source, source_right, target.right, 1);
         if (aligned.discarded || aligned.overflow || aligned.bits.popcount() != 0) {
             throw std::out_of_range(
-                "value cannot be represented exactly in destination DynUfixed"
+                "value cannot be represented exactly in the destination type"
             );
         }
         return DynUInt(0);
@@ -259,7 +258,7 @@ inline DynUInt convert_unsigned_magnitude(
     bool const out_of_range = aligned.overflow || aligned.bits.get_bit(target.length());
     if (aligned.discarded || out_of_range) {
         throw std::out_of_range(
-            "value cannot be represented exactly in destination DynUfixed"
+            "value cannot be represented exactly in the destination type"
         );
     }
     return DynUInt(aligned.bits, target.length());
@@ -276,7 +275,7 @@ inline DynSInt convert_signed_magnitude(
     if (target_width == 0) {
         if (aligned.discarded || aligned.overflow || aligned.bits.popcount() != 0) {
             throw std::out_of_range(
-                "value cannot be represented exactly in destination DynSfixed"
+                "value cannot be represented exactly in the destination type"
             );
         }
         return DynSInt(0);
@@ -288,26 +287,11 @@ inline DynSInt convert_signed_magnitude(
         || (negative ? negative_limit < aligned.bits : !(aligned.bits < negative_limit));
     if (aligned.discarded || out_of_range) {
         throw std::out_of_range(
-            "value cannot be represented exactly in destination DynSfixed"
+            "value cannot be represented exactly in the destination type"
         );
     }
     auto magnitude = DynUInt(aligned.bits, target_width);
     return DynSInt(negative ? wrapped_negate(magnitude) : magnitude, target_width);
-}
-
-template <size_t Width, bool SignedRepresentation>
-inline Int<Width, SignedRepresentation> copy_to_static_int(DynUInt const& source) {
-    if (source.size() != Width) {
-        throw std::invalid_argument(
-            "Dynamic integer width does not match static destination width"
-        );
-    }
-
-    Int<Width, SignedRepresentation> result;
-    for (size_t i = 0; i < Width; ++i) {
-        result.set_bit(i, source.get_bit(i));
-    }
-    return result;
 }
 
 inline DynUInt resize_unsigned_magnitude(
@@ -589,6 +573,7 @@ inline DynUInt reverse_bits(DynUInt const& value) {
 }
 
 }  // namespace dyn_fixed_detail
+
 }  // namespace coconext::types::detail
 
 #endif  // COCONEXT_DETAIL_DYN_FIXED_BASE_HPP

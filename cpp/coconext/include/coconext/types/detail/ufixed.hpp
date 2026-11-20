@@ -1,9 +1,12 @@
 #ifndef COCONEXT_DETAIL_UFIXED_HPP
 #define COCONEXT_DETAIL_UFIXED_HPP
 
+#include <algorithm>
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <optional>
+#include <stdexcept>
 
 #include <coconext/types/detail/bigint.hpp>
 #include <coconext/types/detail/common_math.hpp>
@@ -113,6 +116,54 @@ constexpr aligned_magnitude<ResultW> align_magnitude(
     }
 
     return result;
+}
+
+template <size_t TargetW, size_t SourceW>
+constexpr UInt<TargetW> convert_unsigned_magnitude(
+    UInt<SourceW> const& source,
+    Range::value_type source_right,
+    Range::value_type target_right
+) {
+    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, target_right);
+    bool const out_of_range = aligned.overflow || aligned.bits.get_bit(TargetW);
+    if (aligned.discarded || out_of_range) {
+        throw std::out_of_range(
+            "value cannot be represented exactly in the destination type"
+        );
+    }
+    return aligned.bits.template truncate<TargetW>();
+}
+
+template <size_t TargetW, size_t SourceW>
+constexpr SInt<TargetW> convert_signed_magnitude(
+    UInt<SourceW> const& source,
+    bool negative,
+    Range::value_type source_right,
+    Range::value_type target_right
+) {
+    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, target_right);
+
+    if constexpr (TargetW == 0) {
+        if (aligned.discarded || aligned.overflow || aligned.bits != UInt<1>{}) {
+            throw std::out_of_range(
+                "value cannot be represented exactly in the destination type"
+            );
+        }
+        return {};
+    } else {
+        UInt<TargetW + 1> const negative_limit = UInt<TargetW + 1>{1} << (TargetW - 1);
+        bool const out_of_range =
+            aligned.overflow
+            || (negative ? aligned.bits > negative_limit : aligned.bits >= negative_limit);
+        if (aligned.discarded || out_of_range) {
+            throw std::out_of_range(
+                "value cannot be represented exactly in the destination type"
+            );
+        }
+
+        UInt<TargetW> const magnitude = aligned.bits.template truncate<TargetW>();
+        return SInt<TargetW>(negative ? wrapped_negate(magnitude) : magnitude);
+    }
 }
 
 template <size_t W>
@@ -294,100 +345,6 @@ constexpr std::pair<SInt<ResultW>, SInt<DivisorW>> divrem_signed_fixed(
             remainder_negative ? wrapped_negate(remainder_magnitude) : remainder_magnitude
         );
         return {quotient, remainder};
-    }
-}
-
-template <size_t TargetW, size_t SourceW>
-constexpr UInt<TargetW> convert_unsigned_magnitude(
-    UInt<SourceW> const& source,
-    Range::value_type source_right,
-    Range::value_type target_right
-) {
-    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, target_right);
-    bool const out_of_range = aligned.overflow || aligned.bits.get_bit(TargetW);
-    if (aligned.discarded || out_of_range) {
-        throw std::out_of_range(
-            "value cannot be represented exactly in destination Ufixed"
-        );
-    }
-    return aligned.bits.template truncate<TargetW>();
-}
-
-template <size_t TargetW, size_t SourceW>
-constexpr SInt<TargetW> convert_signed_magnitude(
-    UInt<SourceW> const& source,
-    bool negative,
-    Range::value_type source_right,
-    Range::value_type target_right
-) {
-    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, target_right);
-
-    if constexpr (TargetW == 0) {
-        if (aligned.discarded || aligned.overflow || aligned.bits != UInt<1>{}) {
-            throw std::out_of_range(
-                "value cannot be represented exactly in destination Sfixed"
-            );
-        }
-        return {};
-    } else {
-        UInt<TargetW + 1> const negative_limit = UInt<TargetW + 1>{1} << (TargetW - 1);
-        bool const out_of_range =
-            aligned.overflow
-            || (negative ? aligned.bits > negative_limit : aligned.bits >= negative_limit);
-        if (aligned.discarded || out_of_range) {
-            throw std::out_of_range(
-                "value cannot be represented exactly in destination Sfixed"
-            );
-        }
-
-        UInt<TargetW> const magnitude = aligned.bits.template truncate<TargetW>();
-        return SInt<TargetW>(negative ? wrapped_negate(magnitude) : magnitude);
-    }
-}
-
-// Convert a fixed-point magnitude to an integer. Throws when a fractional bit is set or the
-// value does not fit the destination width.
-template <size_t TargetW, size_t SourceW>
-constexpr UInt<TargetW> fixed_magnitude_to_unsigned(
-    UInt<SourceW> const& source, bool negative, Range::value_type source_right
-) {
-    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, 0);
-    bool const out_of_range = aligned.overflow || aligned.bits.get_bit(TargetW)
-                           || (negative && aligned.bits != UInt<TargetW + 1>{});
-    if (aligned.discarded || out_of_range) {
-        throw std::out_of_range(
-            "fixed-point value cannot be represented exactly in Unsigned"
-        );
-    }
-    return aligned.bits.template truncate<TargetW>();
-}
-
-template <size_t TargetW, size_t SourceW>
-constexpr SInt<TargetW> fixed_magnitude_to_signed(
-    UInt<SourceW> const& source, bool negative, Range::value_type source_right
-) {
-    auto const aligned = align_magnitude<TargetW + 1>(source, source_right, 0);
-
-    if constexpr (TargetW == 0) {
-        if (aligned.discarded || aligned.overflow || aligned.bits != UInt<1>{}) {
-            throw std::out_of_range(
-                "fixed-point value cannot be represented exactly in Signed"
-            );
-        }
-        return {};
-    } else {
-        UInt<TargetW + 1> const negative_limit = UInt<TargetW + 1>{1} << (TargetW - 1);
-        bool const out_of_range =
-            aligned.overflow
-            || (negative ? aligned.bits > negative_limit : aligned.bits >= negative_limit);
-        if (aligned.discarded || out_of_range) {
-            throw std::out_of_range(
-                "fixed-point value cannot be represented exactly in Signed"
-            );
-        }
-
-        UInt<TargetW> const magnitude = aligned.bits.template truncate<TargetW>();
-        return SInt<TargetW>(negative ? wrapped_negate(magnitude) : magnitude);
     }
 }
 
@@ -621,30 +578,63 @@ class Ufixed {
         }
     }
 
-    // Exact numeric conversion from Sfixed.
+    // Construct by value from a numeric type of another kind. Throws std::out_of_range if
+    // the value cannot be represented exactly.
     template <Range R2>
-    explicit constexpr Ufixed(Sfixed<R2> const& other) {
+    explicit constexpr Ufixed(Unsigned<R2> const& source) {
         static_assert(
-            R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
-            "Ufixed cross-kind construction requires DOWNTO direction"
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
         );
-
-        auto other_bits = storage(other);
-        bool is_negative = false;
-        if constexpr (R2.length() > 0) {
-            is_negative = other_bits.get_bit(R2.length() - 1);
-        }
-
-        if (is_negative) {
-            throw std::out_of_range("negative value in Ufixed construction");
-        }
-        value_ = detail::convert_unsigned_magnitude<R.length()>(
-            other_bits.logical_bits(), R2.right, R.right
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
         );
+        assign_unsigned_integer(storage(source));
     }
 
-    // Exact numeric conversion from DynSfixed.
-    explicit Ufixed(DynSfixed const& other);
+    template <Range R2>
+    explicit constexpr Ufixed(Signed<R2> const& source) {
+        static_assert(
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
+        );
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        assign_signed_integer(storage(source));
+    }
+
+    template <Range R2>
+    explicit constexpr Ufixed(Sfixed<R2> const& source) {
+        static_assert(
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
+        );
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        auto const& raw = storage(source);
+        if constexpr (R2.length() > 0) {
+            if (raw.is_negative()) {
+                throw std::out_of_range("negative value in Ufixed construction");
+            }
+        }
+        value_ =
+            convert_unsigned_magnitude<R.length()>(raw.logical_bits(), R2.right, R.right);
+    }
+
+    explicit Ufixed(DynUnsigned const& source);
+    explicit Ufixed(DynSigned const& source);
+    explicit Ufixed(DynSfixed const& source);
 
     template <typename SourceWrapper>
         requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynUfixed>
@@ -694,22 +684,6 @@ class Ufixed {
         } else {
             value_ = aligned.bits.template truncate<R.length()>();
         }
-    }
-
-    // Construction from Unsigned
-    template <Range R2>
-    explicit constexpr Ufixed(Unsigned<R2> const& v)
-        requires(R.direction == Direction::DOWNTO)
-    {
-        assign_unsigned_integer(storage(v));
-    }
-
-    // Construction from Signed
-    template <Range R2>
-    explicit constexpr Ufixed(Signed<R2> const& v)
-        requires(R.direction == Direction::DOWNTO)
-    {
-        assign_signed_integer(storage(v));
     }
 
     template <auto... Args>
@@ -1386,18 +1360,22 @@ class Ufixed {
 
 template <Range R>
 template <Range R2>
-constexpr Unsigned<R>::Unsigned(Ufixed<R2> const& other)
-    requires(R2.direction == Direction::DOWNTO)
-{
-    value_ = fixed_magnitude_to_unsigned<R.length()>(storage(other), false, R2.right);
+constexpr Unsigned<R>::Unsigned(Ufixed<R2> const& source)
+    : value_(convert_unsigned_magnitude<R.length()>(storage(source), R2.right, 0)) {
+    static_assert(
+        R2.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO source; a TO range has no numeric value"
+    );
 }
 
 template <Range R>
 template <Range R2>
-constexpr Signed<R>::Signed(Ufixed<R2> const& other)
-    requires(R2.direction == Direction::DOWNTO)
-{
-    value_ = fixed_magnitude_to_signed<R.length()>(storage(other), false, R2.right);
+constexpr Signed<R>::Signed(Ufixed<R2> const& source)
+    : value_(convert_signed_magnitude<R.length()>(storage(source), false, R2.right, 0)) {
+    static_assert(
+        R2.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO source; a TO range has no numeric value"
+    );
 }
 
 template <Range R1, Range R2>

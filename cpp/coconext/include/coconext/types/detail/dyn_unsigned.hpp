@@ -12,8 +12,13 @@
 #include <coconext/types/detail/common_math.hpp>
 #include <coconext/types/detail/concepts.hpp>
 #include <coconext/types/detail/dyn_bigint.hpp>
+#include <coconext/types/detail/dyn_fixed_base.hpp>
 #include <coconext/types/detail/hash.hpp>
 #include <coconext/types/detail/logic_array_ops.hpp>
+#include <coconext/types/detail/sfixed.hpp>
+#include <coconext/types/detail/signed.hpp>
+#include <coconext/types/detail/ufixed.hpp>
+#include <coconext/types/detail/unsigned.hpp>
 #include <coconext/types/range.hpp>
 
 namespace coconext::types::detail {
@@ -73,6 +78,82 @@ class DynUnsigned {
 
     template <NativeInteger T>
     DynUnsigned(T v, size_t width) : DynUnsigned(v, int_downto_range(width)) {}
+
+    // Construct by value. Throws std::out_of_range if the value cannot be represented
+    // exactly.
+    template <Range R2>
+    DynUnsigned(Unsigned<R2> const& source, Range range)
+        : value_(
+              dyn_fixed_detail::convert_unsigned_magnitude(
+                  DynUInt(storage(source)), 0, int_downto_range(range.length())
+              )
+          ),
+          range_(range) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynUnsigned(Signed<R2> const& source, Range range)
+        : value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              auto const& raw = storage(source);
+              if constexpr (R2.length() > 0) {
+                  if (raw.is_negative()) {
+                      throw std::out_of_range("negative value in DynUnsigned construction");
+                  }
+              }
+              return dyn_fixed_detail::convert_unsigned_magnitude(
+                  DynUInt(raw.logical_bits()), 0, int_downto_range(range.length())
+              );
+          }()),
+          range_(range) {}
+
+    template <Range R2>
+    DynUnsigned(Ufixed<R2> const& source, Range range)
+        : value_(
+              dyn_fixed_detail::convert_unsigned_magnitude(
+                  DynUInt(storage(source)), R2.right, int_downto_range(range.length())
+              )
+          ),
+          range_(range) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynUnsigned(Sfixed<R2> const& source, Range range)
+        : value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              auto const& raw = storage(source);
+              if constexpr (R2.length() > 0) {
+                  if (raw.is_negative()) {
+                      throw std::out_of_range("negative value in DynUnsigned construction");
+                  }
+              }
+              return dyn_fixed_detail::convert_unsigned_magnitude(
+                  DynUInt(raw.logical_bits()), R2.right, int_downto_range(range.length())
+              );
+          }()),
+          range_(range) {}
+
+    DynUnsigned(DynSigned const& source, Range range);
+    DynUnsigned(DynUfixed const& source, Range range);
+    DynUnsigned(DynSfixed const& source, Range range);
 
     template <HasDynamicStorage Target>
     [[nodiscard]] Target as() const& {
@@ -310,6 +391,48 @@ class DynUnsigned {
     DynUInt value_;
     Range range_;
 };
+
+template <Range R>
+Unsigned<R>::Unsigned(DynUnsigned const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
+        storage(source), 0, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Signed<R>::Signed(DynUnsigned const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        storage(source), false, 0, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Ufixed<R>::Ufixed(DynUnsigned const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = UInt<R.length()>(
+        dyn_fixed_detail::convert_unsigned_magnitude(storage(source), 0, R)
+    );
+}
+
+template <Range R>
+Sfixed<R>::Sfixed(DynUnsigned const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = SInt<R.length()>(
+        dyn_fixed_detail::convert_signed_magnitude(storage(source), false, 0, R)
+    );
+}
 
 }  // namespace coconext::types::detail
 

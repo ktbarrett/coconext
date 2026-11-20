@@ -296,20 +296,60 @@ class Sfixed {
         }
     }
 
-    // Exact numeric conversion from Ufixed.
+    // Construct by value from a numeric type of another kind. Throws std::out_of_range if
+    // the value cannot be represented exactly.
     template <Range R2>
-    explicit constexpr Sfixed(Ufixed<R2> const& other) {
+    explicit constexpr Sfixed(Unsigned<R2> const& source) {
         static_assert(
-            R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
-            "Sfixed cross-kind construction requires DOWNTO direction"
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
         );
-        value_ = detail::convert_signed_magnitude<R.length()>(
-            storage(other), false, R2.right, R.right
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        assign_unsigned_integer(storage(source));
+    }
+
+    template <Range R2>
+    explicit constexpr Sfixed(Signed<R2> const& source) {
+        static_assert(
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
+        );
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        assign_signed_integer(storage(source));
+    }
+
+    template <Range R2>
+    explicit constexpr Sfixed(Ufixed<R2> const& source)
+        : value_(
+              convert_signed_magnitude<R.length()>(
+                  storage(source), false, R2.right, R.right
+              )
+          ) {
+        static_assert(
+            R.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO destination; a TO range has no "
+            "numeric value"
+        );
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
         );
     }
 
-    // Exact numeric conversion from DynUfixed.
-    explicit Sfixed(DynUfixed const& other);
+    explicit Sfixed(DynUnsigned const& source);
+    explicit Sfixed(DynSigned const& source);
+    explicit Sfixed(DynUfixed const& source);
 
     template <typename SourceWrapper>
         requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynSfixed>
@@ -370,22 +410,6 @@ class Sfixed {
             value_ =
                 SInt<W>(negative ? detail::wrapped_negate(magnitude_bits) : magnitude_bits);
         }
-    }
-
-    // Construction from Signed
-    template <Range R2>
-    explicit constexpr Sfixed(Signed<R2> v)
-        requires(R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO)
-    {
-        assign_signed_integer(storage(v));
-    }
-
-    // Construction from Unsigned
-    template <Range R2>
-    explicit constexpr Sfixed(Unsigned<R2> v)
-        requires(R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO)
-    {
-        assign_unsigned_integer(storage(v));
     }
 
     template <auto... Args>
@@ -1088,34 +1112,35 @@ class Sfixed {
 
 template <Range R>
 template <Range R2>
-constexpr Unsigned<R>::Unsigned(Sfixed<R2> const& other)
-    requires(R2.direction == Direction::DOWNTO)
-{
-    auto const& source_bits = storage(other);
-    bool negative = false;
-    UInt<R2.length()> magnitude{};
+constexpr Unsigned<R>::Unsigned(Sfixed<R2> const& source) {
+    static_assert(
+        R2.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO source; a TO range has no numeric value"
+    );
+    auto const& raw = storage(source);
     if constexpr (R2.length() > 0) {
-        negative = source_bits.get_bit(R2.length() - 1);
-        auto const raw_bits = source_bits.logical_bits();
-        magnitude = negative ? wrapped_negate(raw_bits) : raw_bits;
+        if (raw.is_negative()) {
+            throw std::out_of_range("negative value in Unsigned construction");
+        }
     }
-    value_ = fixed_magnitude_to_unsigned<R.length()>(magnitude, negative, R2.right);
+    value_ = convert_unsigned_magnitude<R.length()>(raw.logical_bits(), R2.right, 0);
 }
 
 template <Range R>
 template <Range R2>
-constexpr Signed<R>::Signed(Sfixed<R2> const& other)
-    requires(R2.direction == Direction::DOWNTO)
-{
-    auto const& source_bits = storage(other);
-    bool negative = false;
-    UInt<R2.length()> magnitude{};
+constexpr Signed<R>::Signed(Sfixed<R2> const& source) {
+    static_assert(
+        R2.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO source; a TO range has no numeric value"
+    );
     if constexpr (R2.length() > 0) {
-        negative = source_bits.get_bit(R2.length() - 1);
-        auto const raw_bits = source_bits.logical_bits();
-        magnitude = negative ? wrapped_negate(raw_bits) : raw_bits;
+        auto const& raw = storage(source);
+        bool const negative = raw.is_negative();
+        auto const bits = raw.logical_bits();
+        value_ = convert_signed_magnitude<R.length()>(
+            negative ? wrapped_negate(bits) : bits, negative, R2.right, 0
+        );
     }
-    value_ = fixed_magnitude_to_signed<R.length()>(magnitude, negative, R2.right);
 }
 
 template <Range R1, Range R2>
