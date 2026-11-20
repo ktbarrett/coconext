@@ -356,12 +356,18 @@ TEST(DynFixed, StaticConversionResizeAndReinterpretation) {
     using FractionalUfixed = Ufixed<3, -2>;
     using FractionalSfixed = Sfixed<3, -2>;
 
-    static_assert(std::constructible_from<FractionalUfixed, DynUfixed const&>);
+    static_assert(!std::constructible_from<FractionalUfixed, DynUfixed const&>);
     static_assert(std::constructible_from<FractionalUfixed, DynSfixed const&>);
     static_assert(std::constructible_from<FractionalSfixed, DynUfixed const&>);
-    static_assert(std::constructible_from<FractionalSfixed, DynSfixed const&>);
-    static_assert(!std::convertible_to<DynUfixed const&, FractionalUfixed>);
-    static_assert(!std::convertible_to<DynSfixed const&, FractionalSfixed>);
+    static_assert(!std::constructible_from<FractionalSfixed, DynSfixed const&>);
+    static_assert(!std::convertible_to<DynSfixed const&, FractionalUfixed>);
+    static_assert(!std::convertible_to<DynUfixed const&, FractionalSfixed>);
+    static_assert(!std::constructible_from<FractionalUfixed, IntegerUfixed const&>);
+    static_assert(!std::constructible_from<FractionalSfixed, IntegerSfixed const&>);
+    static_assert(!std::constructible_from<DynUfixed, DynUfixed const&, Range>);
+    static_assert(!std::constructible_from<DynUfixed, FractionalUfixed const&, Range>);
+    static_assert(!std::constructible_from<DynSfixed, DynSfixed const&, Range>);
+    static_assert(!std::constructible_from<DynSfixed, FractionalSfixed const&, Range>);
     static_assert(std::same_as<
                   decltype(std::declval<DynUfixed const&>().resize<3, 0>()),
                   IntegerUfixed>);
@@ -373,13 +379,9 @@ TEST(DynFixed, StaticConversionResizeAndReinterpretation) {
     DynUfixed dynamic_unsigned(5.25, fractional);
     DynSfixed dynamic_positive(5.25, fractional);
     DynSfixed dynamic_negative(-2.5, fractional);
-    EXPECT_DOUBLE_EQ(static_cast<double>(FractionalUfixed(dynamic_unsigned)), 5.25);
     EXPECT_DOUBLE_EQ(static_cast<double>(FractionalUfixed(dynamic_positive)), 5.25);
     EXPECT_DOUBLE_EQ(static_cast<double>(FractionalSfixed(dynamic_unsigned)), 5.25);
-    EXPECT_DOUBLE_EQ(static_cast<double>(FractionalSfixed(dynamic_negative)), -2.5);
 
-    EXPECT_THROW(static_cast<void>(IntegerUfixed(dynamic_unsigned)), std::out_of_range);
-    EXPECT_THROW(static_cast<void>(IntegerSfixed(dynamic_negative)), std::out_of_range);
     EXPECT_THROW(static_cast<void>(IntegerUfixed(dynamic_negative)), std::out_of_range);
     EXPECT_THROW(
         IntegerSfixed(DynUfixed(15, {3, Direction::DOWNTO, 0})), std::out_of_range

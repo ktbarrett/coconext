@@ -296,32 +296,6 @@ class Sfixed {
         }
     }
 
-    // Exact numeric conversion from the same kind. Conversions that are guaranteed
-    // lossless for every source value are implicit; other conversions are checked.
-    template <Range R2>
-    explicit(
-        !(R2.length() == 0 || (R.length() > 0 && R.left >= R2.left && R.right <= R2.right))
-    ) constexpr Sfixed(Sfixed<R2> const& other) {
-        static_assert(
-            R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
-            "Sfixed same-kind construction requires DOWNTO direction"
-        );
-        if constexpr (R2.length() == 0) {
-            value_ = detail::convert_signed_magnitude<R.length()>(
-                storage(other).logical_bits(), false, R2.right, R.right
-            );
-        } else {
-            auto const other_bits = storage(other);
-            bool const negative = other_bits.get_bit(R2.length() - 1);
-            auto const raw_bits = other_bits.logical_bits();
-            UInt<R2.length()> const magnitude =
-                negative ? detail::wrapped_negate(raw_bits) : raw_bits;
-            value_ = detail::convert_signed_magnitude<R.length()>(
-                magnitude, negative, R2.right, R.right
-            );
-        }
-    }
-
     // Exact numeric conversion from Ufixed.
     template <Range R2>
     explicit(
@@ -336,9 +310,8 @@ class Sfixed {
         );
     }
 
-    // Exact numeric conversion from dynamically ranged fixed-point values.
+    // Exact numeric conversion from DynUfixed.
     explicit Sfixed(DynUfixed const& other);
-    explicit Sfixed(DynSfixed const& other);
 
     template <typename SourceWrapper>
         requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynSfixed>
@@ -800,7 +773,7 @@ class Sfixed {
         constexpr Range ResultRange{-R.right + 1, Direction::DOWNTO, -R.left};
         auto quotient =
             Sfixed<Range{1, Direction::DOWNTO, 0}>{1}.divide(*this, rounding, guard_bits);
-        return Sfixed<ResultRange>(quotient);
+        return quotient.template resize<ResultRange>();
     }
 
     template <Range R2>

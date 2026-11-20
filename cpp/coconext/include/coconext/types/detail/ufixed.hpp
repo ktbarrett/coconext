@@ -628,21 +628,6 @@ class Ufixed {
         }
     }
 
-    // Exact numeric conversion from the same kind. Conversions that are guaranteed
-    // lossless for every source value are implicit; other conversions are checked.
-    template <Range R2>
-    explicit(
-        !(R2.length() == 0 || (R.length() > 0 && R.left >= R2.left && R.right <= R2.right))
-    ) constexpr Ufixed(Ufixed<R2> const& other) {
-        static_assert(
-            R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
-            "Ufixed same-kind construction requires DOWNTO direction"
-        );
-        value_ = detail::convert_unsigned_magnitude<R.length()>(
-            storage(other), R2.right, R.right
-        );
-    }
-
     // Exact numeric conversion from Sfixed.
     template <Range R2>
     explicit constexpr Ufixed(Sfixed<R2> const& other) {
@@ -665,8 +650,7 @@ class Ufixed {
         );
     }
 
-    // Exact numeric conversion from dynamically ranged fixed-point values.
-    explicit Ufixed(DynUfixed const& other);
+    // Exact numeric conversion from DynSfixed.
     explicit Ufixed(DynSfixed const& other);
 
     template <typename SourceWrapper>

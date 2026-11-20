@@ -178,28 +178,7 @@ class DynUfixed {
             dyn_fixed_detail::convert_unsigned_magnitude(raw.logical_bits(), 0, range_);
     }
 
-    DynUfixed(DynUfixed const& source, Range range)
-        : DynUfixed(
-              dyn_fixed_detail::convert_unsigned_magnitude(
-                  source.value_, source.range_.right, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(source.range_);
-    }
-
     DynUfixed(DynSfixed const& source, Range range);
-
-    template <Range R>
-    DynUfixed(Ufixed<R> const& source, Range range)
-        : DynUfixed(
-              dyn_fixed_detail::convert_unsigned_magnitude(
-                  DynUInt(storage(source)), R.right, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(R);
-    }
 
     template <Range R>
     DynUfixed(Sfixed<R> const& source, Range range);
@@ -257,7 +236,7 @@ class DynUfixed {
             target.direction == Direction::DOWNTO,
             "resize requires DOWNTO direction for both source and destination."
         );
-        return Ufixed<target>(resize(target, overflow, rounding));
+        return resize(target, overflow, rounding).template as<Ufixed<target>>();
     }
 
     [[nodiscard]] auto resize(

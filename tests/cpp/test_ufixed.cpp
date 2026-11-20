@@ -87,7 +87,7 @@ TEST(TestUfixed, ReviewRegressions) {
     high_word <<= 150;
     EXPECT_DOUBLE_EQ(static_cast<double>(high_word), std::ldexp(1.0, 150));
 
-    Ufixed<201, -1> widened = Ufixed<200, 0>(1);
+    Ufixed<201, -1> widened = Ufixed<200, 0>(1).resize();
     EXPECT_DOUBLE_EQ(static_cast<double>(widened), 1.0);
 
     Ufixed<7, 0> minuend(0);
@@ -153,7 +153,7 @@ TEST(TestUfixed, ZeroWidth) {
     EXPECT_EQ(a, NullUfixed{});
 
     NullUfixed from_unsigned(Unsigned<0>{});
-    Ufixed<3, 0> widened = from_unsigned;
+    Ufixed<3, 0> widened = from_unsigned.resize();
     EXPECT_EQ(static_cast<unsigned>(widened), 0U);
     EXPECT_FALSE(static_cast<bool>(Ufixed<3, 0>(15).resize<NullRange>()));
 
@@ -249,8 +249,6 @@ TEST(TestUfixed, IntegerConstructionMatrix) {
     EXPECT_THROW((Ufixed<7, 0>(Signed<12>(300))), std::out_of_range);
     EXPECT_THROW((Ufixed<7, 0>(Signed<4>(-1))), std::out_of_range);
 
-    Ufixed<7, -4> from_ufixed = Ufixed<3, 0>(10);
-    EXPECT_DOUBLE_EQ(static_cast<double>(from_ufixed), 10.0);
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(Sfixed<4, 0>(5))), 5);
     EXPECT_EQ(static_cast<int>(Ufixed<7, 0>(Sfixed<9, 0>(200))), 200);
     EXPECT_THROW((Ufixed<7, 0>(Sfixed<9, 0>(300))), std::out_of_range);
@@ -382,10 +380,6 @@ TEST(TestUfixed, Constructors) {
     Ufixed<7, 0> uf_val = u_val;
     EXPECT_EQ(static_cast<int>(uf_val), 150);
 
-    Ufixed<3, 0> original(10);
-    Ufixed<7, -4> widened = original;
-    EXPECT_DOUBLE_EQ(static_cast<double>(widened), 10.0);
-
     Ufixed<3, 0> val_int(15);
     EXPECT_EQ(static_cast<int>(val_int), 15);
 
@@ -423,17 +417,12 @@ TEST(TestUfixed, Constructors) {
     EXPECT_DOUBLE_EQ(static_cast<double>(pos_uf), 5.0);
 
     Ufixed<7, 0> wide(200);
-    EXPECT_THROW((Ufixed<3, 0>(wide)), std::out_of_range);
     Ufixed<3, 0> narrow_saturated = wide.resize<3, 0>();
     Ufixed<3, 0> narrow_wrapped =
         wide.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even);
 
     EXPECT_EQ(static_cast<int>(narrow_saturated), 15);
     EXPECT_EQ(static_cast<int>(narrow_wrapped), 8);
-
-    Ufixed<7, -4> fractional(5.5);
-    EXPECT_THROW((Ufixed<3, 0>(fractional)), std::out_of_range);
-    EXPECT_EQ(static_cast<int>(Ufixed<3, 0>(Ufixed<7, -4>(5.0))), 5);
 
     Ufixed<100, -50> wide_from_double(100.5);
     EXPECT_DOUBLE_EQ(static_cast<double>(wide_from_double), 100.5);
@@ -1049,30 +1038,30 @@ TEST(TestUfixed, CompoundArithmetic) {
     Ufixed<5, -6> a(19.25);
     Ufixed<10, -10> b(5.55);
 
-    Ufixed<11, -10> c(a);
+    Ufixed<11, -10> c = a.resize();
     c += b;
     EXPECT_EQ(c, (Ufixed<11, -10>(24.80)));
 
     Ufixed<10, -10> z(5.55);
     EXPECT_THROW((z -= a), std::out_of_range);
 
-    Ufixed<11, -10> d(a);
+    Ufixed<11, -10> d = a.resize();
     d -= b;
     EXPECT_EQ(d, (Ufixed<11, -10>(13.7)));
 
-    Ufixed<16, -16> f(a);
+    Ufixed<16, -16> f = a.resize();
     f *= b;
     EXPECT_NEAR(static_cast<double>(f), 106.83374, 1e-4);
 
-    Ufixed<15, -10> div_res(a);
+    Ufixed<15, -10> div_res = a.resize();
     div_res /= b;
     EXPECT_NEAR(static_cast<double>(div_res), 3.4677734375, 1e-6);
 
-    Ufixed<15, -10> div_res_r(b);
+    Ufixed<15, -10> div_res_r = b.resize();
     div_res_r /= a;
     EXPECT_NEAR(static_cast<double>(div_res_r), 0.2880859375, 1e-6);
 
-    Ufixed<10, -10> mod_res(a);
+    Ufixed<10, -10> mod_res = a.resize();
     mod_res %= b;
     EXPECT_NEAR(static_cast<double>(mod_res), 2.60058, 1e-4);
 

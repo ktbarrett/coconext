@@ -213,18 +213,6 @@ class DynSfixed {
         );
     }
 
-    DynSfixed(DynSfixed const& source, Range range)
-        : range_(range), value_(range.length()) {
-        dyn_fixed_detail::require_downto(source.range_);
-        bool const negative = source.value_.size() != 0 && source.value_.is_negative();
-        value_ = dyn_fixed_detail::convert_signed_magnitude(
-            dyn_fixed_detail::unsigned_magnitude(source.value_),
-            negative,
-            source.range_.right,
-            range_
-        );
-    }
-
     DynSfixed(DynUfixed const& source, Range range)
         : DynSfixed(
               dyn_fixed_detail::convert_signed_magnitude(
@@ -233,17 +221,6 @@ class DynSfixed {
               range
           ) {
         dyn_fixed_detail::require_downto(source.range());
-    }
-
-    template <Range R>
-    DynSfixed(Sfixed<R> const& source, Range range)
-        : range_(range), value_(range.length()) {
-        dyn_fixed_detail::require_downto(R);
-        auto raw = DynSInt(storage(source));
-        bool const negative = raw.size() != 0 && raw.is_negative();
-        value_ = dyn_fixed_detail::convert_signed_magnitude(
-            dyn_fixed_detail::unsigned_magnitude(raw), negative, R.right, range_
-        );
     }
 
     template <Range R>
@@ -316,7 +293,7 @@ class DynSfixed {
             target.direction == Direction::DOWNTO,
             "resize requires DOWNTO direction for both source and destination."
         );
-        return Sfixed<target>(resize(target, overflow, rounding));
+        return resize(target, overflow, rounding).template as<Sfixed<target>>();
     }
 
     [[nodiscard]] auto resize(
@@ -558,7 +535,7 @@ class DynSfixed {
             Direction::DOWNTO,
             detail::dyn_fixed_detail::checked_sub(0, range().left)
         };
-        return DynSfixed(quotient, result_range);
+        return quotient.resize(result_range);
     }
 
     DynSfixed remainder(
@@ -752,19 +729,6 @@ Ufixed<R>::Ufixed(detail::auto_resized<SourceWrapper>&& wrapper) {
 }
 
 template <Range R>
-Ufixed<R>::Ufixed(DynUfixed const& other) {
-    static_assert(
-        R.direction == Direction::DOWNTO,
-        "Ufixed construction from DynUfixed requires DOWNTO direction"
-    );
-    dyn_fixed_detail::require_downto(other.range());
-    auto converted = dyn_fixed_detail::convert_unsigned_magnitude(
-        storage(other), other.range().right, R
-    );
-    value_ = dyn_fixed_detail::copy_to_static_int<R.length(), false>(converted);
-}
-
-template <Range R>
 Ufixed<R>::Ufixed(DynSfixed const& other) {
     static_assert(
         R.direction == Direction::DOWNTO,
@@ -801,22 +765,6 @@ template <typename SourceWrapper>
 Sfixed<R>::Sfixed(detail::auto_resized<SourceWrapper>&& wrapper) {
     auto [src, ovf, rnd] = std::move(wrapper).consume();
     *this = src.template resize<R>(ovf, rnd);
-}
-
-template <Range R>
-Sfixed<R>::Sfixed(DynSfixed const& other) {
-    static_assert(
-        R.direction == Direction::DOWNTO,
-        "Sfixed construction from DynSfixed requires DOWNTO direction"
-    );
-    dyn_fixed_detail::require_downto(other.range());
-    auto const& raw = storage(other);
-    bool const negative = raw.size() != 0 && raw.is_negative();
-    auto converted = dyn_fixed_detail::convert_signed_magnitude(
-        dyn_fixed_detail::unsigned_magnitude(raw), negative, other.range().right, R
-    );
-    value_ =
-        dyn_fixed_detail::copy_to_static_int<R.length(), true>(converted.logical_bits());
 }
 
 inline DynUfixed::DynUfixed(DynSigned const& source, Range range)
