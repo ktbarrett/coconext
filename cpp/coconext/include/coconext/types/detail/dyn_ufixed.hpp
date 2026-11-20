@@ -19,6 +19,7 @@
 
 #include <coconext/types/detail/common_math.hpp>
 #include <coconext/types/detail/dyn_fixed_base.hpp>
+#include <coconext/types/detail/dyn_signed.hpp>
 #include <coconext/types/detail/hash.hpp>
 #include <coconext/types/detail/logic_array_ops.hpp>
 #include <coconext/types/detail/ufixed.hpp>
@@ -146,42 +147,65 @@ class DynUfixed {
         }
     }
 
+    // Construct by value from a numeric type of another kind. Throws std::out_of_range if
+    // the value cannot be represented exactly.
+    template <Range R2>
+    DynUfixed(Unsigned<R2> const& source, Range range)
+        : range_(range), value_(
+                             dyn_fixed_detail::convert_unsigned_magnitude(
+                                 DynUInt(storage(source)), 0, range
+                             )
+                         ) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynUfixed(Signed<R2> const& source, Range range)
+        : range_(range), value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              auto const& raw = storage(source);
+              if constexpr (R2.length() > 0) {
+                  if (raw.is_negative()) {
+                      throw std::out_of_range("negative value in DynUfixed construction");
+                  }
+              }
+              return dyn_fixed_detail::convert_unsigned_magnitude(
+                  DynUInt(raw.logical_bits()), 0, range
+              );
+          }()) {}
+
+    template <Range R2>
+    DynUfixed(Sfixed<R2> const& source, Range range);
+
     DynUfixed(DynUnsigned const& source, Range range)
-        : DynUfixed(
-              dyn_fixed_detail::convert_unsigned_magnitude(storage(source), 0, range), range
-          ) {
-        dyn_fixed_detail::require_downto(source.range());
-    }
+        : range_(range), value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              return dyn_fixed_detail::convert_unsigned_magnitude(
+                  storage(source), 0, range
+              );
+          }()) {}
 
-    template <Range R>
-    DynUfixed(Unsigned<R> const& source, Range range)
-        : DynUfixed(
-              dyn_fixed_detail::convert_unsigned_magnitude(
-                  DynUInt(storage(source)), 0, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(R);
-    }
-
-    DynUfixed(DynSigned const& source, Range range);
-
-    template <Range R>
-    DynUfixed(Signed<R> const& source, Range range)
-        : range_(range), value_(range.length()) {
-        dyn_fixed_detail::require_downto(R);
-        auto raw = DynSInt(storage(source));
-        if (raw.size() != 0 && raw.is_negative()) {
-            throw std::out_of_range("Cannot construct DynUfixed from a negative Signed");
-        }
-        value_ =
-            dyn_fixed_detail::convert_unsigned_magnitude(raw.logical_bits(), 0, range_);
-    }
+    DynUfixed(DynSigned const& source, Range range)
+        : range_(range), value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              auto const& raw = storage(source);
+              if (raw.size() != 0 && raw.is_negative()) {
+                  throw std::out_of_range("negative value in DynUfixed construction");
+              }
+              return dyn_fixed_detail::convert_unsigned_magnitude(
+                  raw.logical_bits(), 0, range
+              );
+          }()) {}
 
     DynUfixed(DynSfixed const& source, Range range);
-
-    template <Range R>
-    DynUfixed(Sfixed<R> const& source, Range range);
 
     template <HasDynamicStorage Target>
     [[nodiscard]] Target as() const& {
@@ -643,6 +667,40 @@ class DynUfixed {
     Range range_;
     DynUInt value_;
 };
+
+inline DynUnsigned::DynUnsigned(DynUfixed const& source, Range range)
+    : value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          return dyn_fixed_detail::convert_unsigned_magnitude(
+              storage(source), source.range().right, int_downto_range(range.length())
+          );
+      }()),
+      range_(range) {}
+
+inline DynSigned::DynSigned(DynUfixed const& source, Range range)
+    : value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          return dyn_fixed_detail::convert_signed_magnitude(
+              storage(source), false, source.range().right, int_downto_range(range.length())
+          );
+      }()),
+      range_(range) {}
+
+template <Range R>
+Unsigned<R>::Unsigned(DynUfixed const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
+        storage(source), source.range().right, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Signed<R>::Signed(DynUfixed const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        storage(source), false, source.range().right, int_downto_range(R.length())
+    ));
+}
 
 }  // namespace coconext::types::detail
 

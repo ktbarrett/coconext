@@ -172,67 +172,76 @@ class DynSfixed {
         }
     }
 
-    DynSfixed(DynSigned const& source, Range range)
-        : range_(range), value_(range.length()) {
-        dyn_fixed_detail::require_downto(source.range());
-        dyn_fixed_detail::require_downto(range_);
-        auto const& raw = storage(source);
-        bool const negative = raw.size() != 0 && raw.is_negative();
-        value_ = dyn_fixed_detail::convert_signed_magnitude(
-            dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, range_
+    // Construct by value from a numeric type of another kind. Throws std::out_of_range if
+    // the value cannot be represented exactly.
+    template <Range R2>
+    DynSfixed(Unsigned<R2> const& source, Range range)
+        : range_(range), value_(
+                             dyn_fixed_detail::convert_signed_magnitude(
+                                 DynUInt(storage(source)), false, 0, range
+                             )
+                         ) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+    }
+
+    template <Range R2>
+    DynSfixed(Signed<R2> const& source, Range range)
+        : range_(range), value_([&] {
+              static_assert(
+                  R2.direction == Direction::DOWNTO,
+                  "by-value construction requires a DOWNTO source; a TO range has no "
+                  "numeric value"
+              );
+              DynSInt const raw(storage(source));
+              bool const negative = raw.size() != 0 && raw.is_negative();
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, range
+              );
+          }()) {}
+
+    template <Range R2>
+    DynSfixed(Ufixed<R2> const& source, Range range)
+        : range_(range), value_(
+                             dyn_fixed_detail::convert_signed_magnitude(
+                                 DynUInt(storage(source)), false, R2.right, range
+                             )
+                         ) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
         );
     }
 
     DynSfixed(DynUnsigned const& source, Range range)
-        : DynSfixed(
-              dyn_fixed_detail::convert_signed_magnitude(storage(source), false, 0, range),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(source.range());
-    }
+        : range_(range), value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  storage(source), false, 0, range
+              );
+          }()) {}
 
-    template <Range R>
-    DynSfixed(Unsigned<R> const& source, Range range)
-        : DynSfixed(
-              dyn_fixed_detail::convert_signed_magnitude(
-                  DynUInt(storage(source)), false, 0, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(R);
-    }
-
-    template <Range R>
-    DynSfixed(Signed<R> const& source, Range range)
-        : range_(range), value_(range.length()) {
-        dyn_fixed_detail::require_downto(R);
-        auto raw = DynSInt(storage(source));
-        bool const negative = raw.size() != 0 && raw.is_negative();
-        value_ = dyn_fixed_detail::convert_signed_magnitude(
-            dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, range_
-        );
-    }
+    DynSfixed(DynSigned const& source, Range range)
+        : range_(range), value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              auto const& raw = storage(source);
+              bool const negative = raw.size() != 0 && raw.is_negative();
+              return dyn_fixed_detail::convert_signed_magnitude(
+                  dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, range
+              );
+          }()) {}
 
     DynSfixed(DynUfixed const& source, Range range)
-        : DynSfixed(
-              dyn_fixed_detail::convert_signed_magnitude(
+        : range_(range), value_([&] {
+              dyn_fixed_detail::require_downto(source.range());
+              return dyn_fixed_detail::convert_signed_magnitude(
                   storage(source), false, source.range().right, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(source.range());
-    }
-
-    template <Range R>
-    DynSfixed(Ufixed<R> const& source, Range range)
-        : DynSfixed(
-              dyn_fixed_detail::convert_signed_magnitude(
-                  DynUInt(storage(source)), false, R.right, range
-              ),
-              range
-          ) {
-        dyn_fixed_detail::require_downto(R);
-    }
+              );
+          }()) {}
 
     template <HasDynamicStorage Target>
     [[nodiscard]] Target as() const& {
@@ -720,6 +729,119 @@ class DynSfixed {
     DynSInt value_;
 };
 
+inline DynUnsigned::DynUnsigned(DynSfixed const& source, Range range)
+    : value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          auto const& raw = storage(source);
+          if (raw.size() != 0 && raw.is_negative()) {
+              throw std::out_of_range("negative value in DynUnsigned construction");
+          }
+          return dyn_fixed_detail::convert_unsigned_magnitude(
+              raw.logical_bits(), source.range().right, int_downto_range(range.length())
+          );
+      }()),
+      range_(range) {}
+
+inline DynSigned::DynSigned(DynSfixed const& source, Range range)
+    : value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          auto const& raw = storage(source);
+          bool const negative = raw.size() != 0 && raw.is_negative();
+          return dyn_fixed_detail::convert_signed_magnitude(
+              dyn_fixed_detail::unsigned_magnitude(raw),
+              negative,
+              source.range().right,
+              int_downto_range(range.length())
+          );
+      }()),
+      range_(range) {}
+
+template <Range R2>
+DynUfixed::DynUfixed(Sfixed<R2> const& source, Range range)
+    : range_(range), value_([&] {
+          static_assert(
+              R2.direction == Direction::DOWNTO,
+              "by-value construction requires a DOWNTO source; a TO range has no numeric "
+              "value"
+          );
+          auto const& raw = storage(source);
+          if constexpr (R2.length() > 0) {
+              if (raw.is_negative()) {
+                  throw std::out_of_range("negative value in DynUfixed construction");
+              }
+          }
+          return dyn_fixed_detail::convert_unsigned_magnitude(
+              DynUInt(raw.logical_bits()), R2.right, range
+          );
+      }()) {}
+
+inline DynUfixed::DynUfixed(DynSfixed const& source, Range range)
+    : range_(range), value_([&] {
+          dyn_fixed_detail::require_downto(source.range());
+          auto const& raw = storage(source);
+          if (raw.size() != 0 && raw.is_negative()) {
+              throw std::out_of_range("negative value in DynUfixed construction");
+          }
+          return dyn_fixed_detail::convert_unsigned_magnitude(
+              raw.logical_bits(), source.range().right, range
+          );
+      }()) {}
+
+template <Range R>
+Unsigned<R>::Unsigned(DynSfixed const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    if (raw.size() != 0 && raw.is_negative()) {
+        throw std::out_of_range("negative value in Unsigned construction");
+    }
+    value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
+        raw.logical_bits(), source.range().right, int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Signed<R>::Signed(DynSfixed const& source) {
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    bool const negative = raw.size() != 0 && raw.is_negative();
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        dyn_fixed_detail::unsigned_magnitude(raw),
+        negative,
+        source.range().right,
+        int_downto_range(R.length())
+    ));
+}
+
+template <Range R>
+Ufixed<R>::Ufixed(DynSfixed const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    auto const& raw = storage(source);
+    if (raw.size() != 0 && raw.is_negative()) {
+        throw std::out_of_range("negative value in Ufixed construction");
+    }
+    value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
+        raw.logical_bits(), source.range().right, R
+    ));
+}
+
+template <Range R>
+Sfixed<R>::Sfixed(DynUfixed const& source) {
+    static_assert(
+        R.direction == Direction::DOWNTO,
+        "by-value construction requires a DOWNTO destination; a TO range has no numeric "
+        "value"
+    );
+    dyn_fixed_detail::require_downto(source.range());
+    value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
+        storage(source), false, source.range().right, R
+    ));
+}
+
 template <Range R>
 template <typename SourceWrapper>
     requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynUfixed>
@@ -729,77 +851,11 @@ Ufixed<R>::Ufixed(detail::auto_resized<SourceWrapper>&& wrapper) {
 }
 
 template <Range R>
-Ufixed<R>::Ufixed(DynSfixed const& other) {
-    static_assert(
-        R.direction == Direction::DOWNTO,
-        "Ufixed construction from DynSfixed requires DOWNTO direction"
-    );
-    dyn_fixed_detail::require_downto(other.range());
-    auto const& raw = storage(other);
-    if (raw.size() != 0 && raw.is_negative()) {
-        throw std::out_of_range("negative value in Ufixed construction");
-    }
-    auto converted = dyn_fixed_detail::convert_unsigned_magnitude(
-        raw.logical_bits(), other.range().right, R
-    );
-    value_ = dyn_fixed_detail::copy_to_static_int<R.length(), false>(converted);
-}
-
-template <Range R>
-Sfixed<R>::Sfixed(DynUfixed const& other) {
-    static_assert(
-        R.direction == Direction::DOWNTO,
-        "Sfixed construction from DynUfixed requires DOWNTO direction"
-    );
-    dyn_fixed_detail::require_downto(other.range());
-    auto converted = dyn_fixed_detail::convert_signed_magnitude(
-        storage(other), false, other.range().right, R
-    );
-    value_ =
-        dyn_fixed_detail::copy_to_static_int<R.length(), true>(converted.logical_bits());
-}
-
-template <Range R>
 template <typename SourceWrapper>
     requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynSfixed>
 Sfixed<R>::Sfixed(detail::auto_resized<SourceWrapper>&& wrapper) {
     auto [src, ovf, rnd] = std::move(wrapper).consume();
     *this = src.template resize<R>(ovf, rnd);
-}
-
-inline DynUfixed::DynUfixed(DynSigned const& source, Range range)
-    : range_(range), value_(range.length()) {
-    dyn_fixed_detail::require_downto(source.range());
-    dyn_fixed_detail::require_downto(range_);
-    auto const& raw = storage(source);
-    if (raw.size() != 0 && raw.is_negative()) {
-        throw std::out_of_range("Cannot construct DynUfixed from a negative DynSigned");
-    }
-    value_ = dyn_fixed_detail::convert_unsigned_magnitude(raw.logical_bits(), 0, range_);
-}
-
-template <Range R>
-DynUfixed::DynUfixed(Sfixed<R> const& source, Range range)
-    : range_(range), value_(range.length()) {
-    dyn_fixed_detail::require_downto(R);
-    auto raw = DynSInt(storage(source));
-    if (raw.size() != 0 && raw.is_negative()) {
-        throw std::out_of_range("Cannot construct DynUfixed from a negative Sfixed");
-    }
-    value_ =
-        dyn_fixed_detail::convert_unsigned_magnitude(raw.logical_bits(), R.right, range_);
-}
-
-inline DynUfixed::DynUfixed(DynSfixed const& source, Range range)
-    : range_(range), value_(range.length()) {
-    dyn_fixed_detail::require_downto(range_);
-    dyn_fixed_detail::require_downto(source.range_);
-    if (source.value_.size() != 0 && source.value_.is_negative()) {
-        throw std::out_of_range("Cannot construct DynUfixed from a negative DynSfixed");
-    }
-    value_ = dyn_fixed_detail::convert_unsigned_magnitude(
-        source.value_.logical_bits(), source.range_.right, range_
-    );
 }
 
 inline DynSfixed DynUfixed::operator+() const {

@@ -33,6 +33,11 @@ class Ufixed;
 template <Range R>
 class Sfixed;
 
+class DynUnsigned;
+class DynSigned;
+class DynUfixed;
+class DynSfixed;
+
 template <Range R>
 class Unsigned {
     static_assert(R.length() >= 0, "Unsigned width must not be negative");
@@ -113,40 +118,50 @@ class Unsigned {
         value_ = v;
     }
 
-    // Cross-width conversion. Throws if the source value doesn't fit in N bits.
+    // Construct by value. Throws std::out_of_range if the value cannot be represented
+    // exactly.
     template <Range R2>
-    explicit constexpr Unsigned(Unsigned<R2> const& other) {
+    explicit constexpr Unsigned(Unsigned<R2> const& source) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
         if constexpr (R.length() >= R2.length()) {
-            value_ = UInt<R.length()>(other.value_);
-        } else if (other.value_ <= UInt<R2.length()>(~UInt<R.length()>{})) {
-            value_ = other.template resize<R.length()>().value_;
+            value_ = UInt<R.length()>(source.value_);
+        } else if (source.value_ <= UInt<R2.length()>(~UInt<R.length()>{})) {
+            value_ = UInt<R.length()>(source.value_);
         } else {
             throw std::out_of_range("value does not fit in Unsigned width");
         }
     }
 
-    // Cross-width conversion from Signed. Throws if the source value doesn't fit in N bits
-    // or is negative.
     template <Range R2>
-    explicit constexpr Unsigned(Signed<R2> const& other) {
-        auto const& src_bits = storage(other);
+    explicit constexpr Unsigned(Signed<R2> const& source) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        auto const& raw = storage(source);
         if constexpr (R2.length() > 0) {
-            if (src_bits.get_bit(R2.length() - 1)) {
-                throw std::out_of_range(
-                    "Cannot construct Unsigned from negative Signed value"
-                );
+            if (raw.is_negative()) {
+                throw std::out_of_range("negative value in Unsigned construction");
             }
         }
-        *this = Unsigned<R>(Unsigned<R2>(src_bits));
+        *this = Unsigned(Unsigned<R2>(raw.logical_bits()));
     }
 
     template <Range R2>
-    explicit constexpr Unsigned(Ufixed<R2> const& other)
-        requires(R2.direction == Direction::DOWNTO);
+    explicit constexpr Unsigned(Ufixed<R2> const& source);
 
     template <Range R2>
-    explicit constexpr Unsigned(Sfixed<R2> const& other)
-        requires(R2.direction == Direction::DOWNTO);
+    explicit constexpr Unsigned(Sfixed<R2> const& source);
+
+    explicit Unsigned(DynUnsigned const& source);
+    explicit Unsigned(DynSigned const& source);
+    explicit Unsigned(DynUfixed const& source);
+    explicit Unsigned(DynSfixed const& source);
 
     // Implicit conversion to supertype BitArray
     template <Range R2>

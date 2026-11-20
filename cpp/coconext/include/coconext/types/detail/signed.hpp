@@ -32,6 +32,11 @@ class Ufixed;
 template <Range R>
 class Sfixed;
 
+class DynUnsigned;
+class DynSigned;
+class DynUfixed;
+class DynSfixed;
+
 template <Range R>
 class Signed {
     static_assert(R.length() >= 0, "Signed width must not be negative");
@@ -108,45 +113,46 @@ class Signed {
         value_ = v;
     }
 
+    // Construct by value. Throws std::out_of_range if the value cannot be represented
+    // exactly.
     template <Range R2>
-    explicit constexpr Signed(Signed<R2> const& other) {
-        if constexpr (R.length() >= R2.length()) {
-            value_ = other.template resize<R.length()>().value_;
-        } else {
-            value_ = other.template resize<R.length()>().value_;
-            if (Signed<R>(value_).template resize<R2.length()>() != other) {
-                throw std::out_of_range(
-                    "Value does not fit in narrowing Signed conversion"
-                );
+    explicit constexpr Signed(Signed<R2> const& source) : value_(source.value_) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
+        if constexpr (R.length() < R2.length()) {
+            if (SInt<R2.length()>(value_) != source.value_) {
+                throw std::out_of_range("value does not fit in Signed width");
             }
         }
     }
 
     template <Range R2>
-    explicit constexpr Signed(Unsigned<R2> const& other) {
-        auto const& src_bits = storage(other);
-        if constexpr (R.length() <= R2.length()) {
-            // The sign bit costs one bit, so the source must fit in R-1 bits:
-            // every bit at or above R-1 has to be clear.
-            for (size_t i = R.length() - 1; i < R2.length(); ++i) {
-                if (src_bits.get_bit(i)) {
-                    throw std::out_of_range(
-                        "Unsigned value does not fit in narrowing Signed conversion"
-                    );
-                }
-            }
-        }
-
-        value_ = SInt<R.length()>(UInt<R2.length()>(src_bits));
+    explicit constexpr Signed(Unsigned<R2> const& source)
+        : Signed(
+              Signed<int_downto_range(R2.length() + 1)>(
+                  UInt<R2.length() + 1>(storage(source))
+              )
+          ) {
+        static_assert(
+            R2.direction == Direction::DOWNTO,
+            "by-value construction requires a DOWNTO source; a TO range has no numeric "
+            "value"
+        );
     }
 
     template <Range R2>
-    explicit constexpr Signed(Ufixed<R2> const& other)
-        requires(R2.direction == Direction::DOWNTO);
+    explicit constexpr Signed(Ufixed<R2> const& source);
 
     template <Range R2>
-    explicit constexpr Signed(Sfixed<R2> const& other)
-        requires(R2.direction == Direction::DOWNTO);
+    explicit constexpr Signed(Sfixed<R2> const& source);
+
+    explicit Signed(DynUnsigned const& source);
+    explicit Signed(DynSigned const& source);
+    explicit Signed(DynUfixed const& source);
+    explicit Signed(DynSfixed const& source);
 
     template <Range R2>
     constexpr operator detail::Array<Bit, R2>() const noexcept {
