@@ -153,11 +153,20 @@ class Array<Bit, R> {
     constexpr Array(Int<R.length(), IsSigned> const& packed_val) : value_(packed_val) {}
 
     template <HasStaticStorage Target>
-    [[nodiscard]] constexpr Target as() && noexcept {
+    [[nodiscard]] constexpr Target as() const& noexcept {
         static_assert(
             Target::static_range.length() == R.length(), "as() requires equal widths."
         );
         return Target(value_);
+    }
+
+    template <HasDynamicStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(DynInt(value_), R);
+    }
+
+    [[nodiscard]] constexpr auto as() const& noexcept {
+        return reinterpreted<Array const&>(*this);
     }
 
     [[nodiscard]] constexpr auto as() && noexcept {

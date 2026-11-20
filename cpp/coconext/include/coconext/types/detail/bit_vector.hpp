@@ -132,8 +132,22 @@ class Vector<Bit> {
     }
 
     template <detail::HasDynamicStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(detail::DynInt(value_), range_);
+    }
+
+    template <detail::HasDynamicStorage Target>
     [[nodiscard]] Target as() && {
-        return detail::adopt_storage<Target>(range_, std::move(value_));
+        return Target(std::move(value_), range_);
+    }
+
+    template <detail::HasStaticStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(detail::Int<Target::static_range.length(), false>(value_));
+    }
+
+    [[nodiscard]] auto as() const& noexcept {
+        return detail::reinterpreted<Vector const&>(*this);
     }
 
     [[nodiscard]] auto as() && noexcept {

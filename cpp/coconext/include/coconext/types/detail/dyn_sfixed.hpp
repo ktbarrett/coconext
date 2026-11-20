@@ -258,8 +258,22 @@ class DynSfixed {
     }
 
     template <HasDynamicStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(DynInt(value_), range_);
+    }
+
+    template <HasDynamicStorage Target>
     [[nodiscard]] Target as() && {
-        return adopt_storage<Target>(range_, std::move(value_));
+        return Target(std::move(value_), range_);
+    }
+
+    template <HasStaticStorage Target>
+    [[nodiscard]] Target as() const& {
+        return Target(Int<Target::static_range.length(), true>(value_));
+    }
+
+    [[nodiscard]] auto as() const& noexcept {
+        return reinterpreted<DynSfixed const&>(*this);
     }
 
     [[nodiscard]] auto as() && noexcept {

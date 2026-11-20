@@ -636,7 +636,7 @@ TEST(DynFixed, BitSurfaceReverseFormattingAndHash) {
 
     static_assert(ExplicitAsAvailable<BitVector, DynUfixed>);
     static_assert(ExplicitAsAvailable<BitVector, DynSfixed>);
-    static_assert(!ExplicitAsAvailable<BitVector, DynUfixed&>);
+    static_assert(ExplicitAsAvailable<BitVector, DynUfixed&>);
     auto reinterpreted = DynUfixed(value).as<BitVector>();
     EXPECT_EQ(reinterpreted.range(), range);
     EXPECT_EQ(reinterpreted, BitVector("01010001", range));
@@ -732,4 +732,78 @@ TEST(DynFixed, implicit_bit_vector_upcast) {
         BitVector("00000101", Range{3, Direction::DOWNTO, -4})
     );
     check_implicit_bit_vector_upcast<DynSfixed>(wide);
+}
+
+// as() between a static and a dynamic type keeps the bits. A dynamic target keeps the range
+// of the source, and a static target has its own range.
+template <typename Static, typename Dynamic>
+void check_as_across_storage(std::string const& bits) {
+    constexpr Range R = Static::static_range;
+
+    Dynamic dynamic = BitArray<R>(bits).template as<Static>().template as<Dynamic>();
+    EXPECT_EQ(dynamic.range(), R);
+    EXPECT_EQ(std::move(dynamic).template as<BitVector>(), BitVector(bits, R));
+
+    Range const other{
+        100, Direction::TO, 100 + static_cast<Range::value_type>(R.length()) - 1
+    };
+    Static fixed = BitVector(bits, other).template as<Dynamic>().template as<Static>();
+    EXPECT_EQ(std::move(fixed).template as<BitArray<R>>(), BitArray<R>(bits));
+
+    Static deferred_static = BitVector(bits, other).template as<Dynamic>().as();
+    EXPECT_EQ(std::move(deferred_static).template as<BitArray<R>>(), BitArray<R>(bits));
+    Dynamic deferred_dynamic = BitArray<R>(bits).template as<Static>().as();
+    EXPECT_EQ(std::move(deferred_dynamic).template as<BitVector>(), BitVector(bits, R));
+
+    // An lvalue is copied, and it does not change.
+    Static const static_source = BitArray<R>(bits).template as<Static>();
+    Dynamic const dynamic_source = static_source.template as<Dynamic>();
+    EXPECT_EQ(dynamic_source.range(), R);
+    EXPECT_EQ(dynamic_source.template as<BitVector>(), BitVector(bits, R));
+    EXPECT_EQ(dynamic_source.template as<BitVector>(), BitVector(bits, R));
+    Static const static_copy = dynamic_source.template as<Static>();
+    EXPECT_EQ(static_copy.template as<BitArray<R>>(), BitArray<R>(bits));
+    Static const deferred_static_copy = dynamic_source.as();
+    EXPECT_EQ(deferred_static_copy.template as<BitArray<R>>(), BitArray<R>(bits));
+    Dynamic const deferred_dynamic_copy = static_source.as();
+    EXPECT_EQ(deferred_dynamic_copy.template as<BitVector>(), BitVector(bits, R));
+    EXPECT_EQ(static_source.template as<BitArray<R>>(), BitArray<R>(bits));
+
+    EXPECT_THROW(
+        (void)BitVector(
+            bits + "0",
+            Range{static_cast<Range::value_type>(R.length()), Direction::DOWNTO, 0}
+        )
+            .template as<Dynamic>()
+            .template as<Static>(),
+        std::invalid_argument
+    );
+}
+
+template <Range R>
+void check_as_across_storage_for_range(std::string const& bits) {
+    auto const with_dynamic = [&]<typename Dynamic>(std::type_identity<Dynamic>) {
+        check_as_across_storage<BitArray<R>, Dynamic>(bits);
+        check_as_across_storage<Unsigned<R>, Dynamic>(bits);
+        check_as_across_storage<Signed<R>, Dynamic>(bits);
+        check_as_across_storage<Ufixed<R>, Dynamic>(bits);
+        check_as_across_storage<Sfixed<R>, Dynamic>(bits);
+    };
+    with_dynamic(std::type_identity<BitVector>{});
+    with_dynamic(std::type_identity<DynUnsigned>{});
+    with_dynamic(std::type_identity<DynSigned>{});
+    with_dynamic(std::type_identity<DynUfixed>{});
+    with_dynamic(std::type_identity<DynSfixed>{});
+}
+
+TEST(DynFixed, as_across_static_and_dynamic) {
+    check_as_across_storage_for_range<Range{4, Direction::DOWNTO, -3}>("10100101");
+    std::string wide_bits(70, '0');
+    wide_bits[0] = '1';
+    wide_bits[3] = '1';
+    wide_bits[69] = '1';
+    check_as_across_storage_for_range<Range{9, Direction::DOWNTO, -60}>(wide_bits);
+    check_as_across_storage_for_range<Range{63, Direction::DOWNTO, 0}>(
+        std::string(64, '1')
+    );
 }

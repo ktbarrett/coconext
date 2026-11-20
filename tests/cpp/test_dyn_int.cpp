@@ -212,13 +212,13 @@ concept CanDeferLvalue = requires(Source& source) { source.as(); };
 
 static_assert(CanReinterpret<DynUnsigned, BitVector>);
 static_assert(CanReinterpret<BitVector, DynSigned>);
-static_assert(!CanReinterpret<BitArray<65>, BitVector>);
-static_assert(!CanReinterpret<BitVector, BitArray<65>>);
-static_assert(!CanReinterpretLvalue<DynUnsigned, BitVector>);
-static_assert(!CanDeferLvalue<BitVector>);
+static_assert(CanReinterpret<BitArray<65>, BitVector>);
+static_assert(CanReinterpret<BitVector, BitArray<65>>);
+static_assert(CanReinterpretLvalue<DynUnsigned, BitVector>);
+static_assert(CanDeferLvalue<BitVector>);
 static_assert(std::is_convertible_v<decltype(std::declval<BitVector>().as()), DynUnsigned>);
 static_assert(
-    !std::is_convertible_v<decltype(std::declval<BitVector>().as()), BitArray<65>>
+    std::is_convertible_v<decltype(std::declval<BitVector>().as()), BitArray<65>>
 );
 static_assert(!std::is_constructible_v<DynUnsigned, BitVector>);
 static_assert(!detail::HasStorage<int>);
@@ -694,6 +694,22 @@ TEST(DynInt, bit_vector_reinterpretation) {
 
     auto direct_unsigned = BitVector("10100101").as<DynUnsigned>();
     EXPECT_EQ(detail::storage(direct_unsigned).to_binary_string(), "10100101");
+}
+
+TEST(DynInt, static_int_from_dynamic_int) {
+    EXPECT_EQ(detail::UInt<12>(DynSInt(-1, 12)), detail::UInt<12>(4095));
+    EXPECT_EQ(detail::SInt<12>(DynUInt(4095, 12)), detail::SInt<12>(-1));
+    EXPECT_EQ(detail::SInt<70>(~DynUInt(70)), detail::SInt<70>(-1));
+    EXPECT_EQ(detail::UInt<70>(DynSInt(-1, 70)), ~detail::UInt<70>{});
+    EXPECT_EQ(detail::UInt<200>(DynSInt(-1, 200)), ~detail::UInt<200>{});
+    EXPECT_EQ(detail::SInt<200>(DynSInt(-5, 200)), detail::SInt<200>(-5));
+    EXPECT_EQ(detail::UInt<0>(DynUInt(0)), detail::UInt<0>{});
+    EXPECT_THROW(detail::UInt<12>(DynUInt(1, 13)), std::invalid_argument);
+
+    EXPECT_EQ(static_cast<int>(DynSigned(-1, 12).as<Unsigned<12>>()), 4095);
+    EXPECT_EQ(static_cast<int>(DynUnsigned(4095, 12).as<Signed<12>>()), -1);
+    EXPECT_EQ(static_cast<long long>(Signed<12>(-1).as<DynUnsigned>()), 4095);
+    EXPECT_EQ(static_cast<long long>(Unsigned<12>(4095).as<DynSigned>()), -1);
 }
 
 // Exercise each operation with native, aligned heap, and partial-word heap
