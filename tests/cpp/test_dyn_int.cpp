@@ -1017,6 +1017,100 @@ TEST(DynInt, mixed_signedness_binary_operators) {
     );
 }
 
+template <size_t UW, size_t SW>
+void check_mixed_signedness_compound_matches_static(
+    unsigned long long u_value, long long s_value
+) {
+    auto const check = [](auto const& dynamic, auto const& fixed) {
+        EXPECT_EQ(dynamic.range(), fixed.range());
+        EXPECT_EQ(
+            detail::storage(dynamic),
+            std::remove_cvref_t<decltype(detail::storage(dynamic))>(detail::storage(fixed))
+        );
+    };
+    auto const apply = [&](auto op) {
+        DynUnsigned du(u_value, UW);
+        Unsigned<UW> su(u_value);
+        op(du, DynSigned(s_value, SW));
+        op(su, Signed<SW>(s_value));
+        check(du, su);
+
+        DynSigned ds(s_value, SW);
+        Signed<SW> ss(s_value);
+        op(ds, DynUnsigned(u_value, UW));
+        op(ss, Unsigned<UW>(u_value));
+        check(ds, ss);
+    };
+    apply([](auto& lhs, auto const& rhs) { lhs += rhs; });
+    apply([](auto& lhs, auto const& rhs) { lhs -= rhs; });
+    apply([](auto& lhs, auto const& rhs) { lhs *= rhs; });
+    if (s_value != 0) {
+        DynUnsigned du(u_value, UW);
+        Unsigned<UW> su(u_value);
+        du /= DynSigned(s_value, SW);
+        su /= Signed<SW>(s_value);
+        check(du, su);
+        du = DynUnsigned(u_value, UW);
+        su = Unsigned<UW>(u_value);
+        du %= DynSigned(s_value, SW);
+        su %= Signed<SW>(s_value);
+        check(du, su);
+    } else {
+        DynUnsigned du(u_value, UW);
+        EXPECT_THROW(du /= DynSigned(s_value, SW), std::domain_error);
+        EXPECT_THROW(du %= DynSigned(s_value, SW), std::domain_error);
+    }
+    if (u_value != 0) {
+        DynSigned ds(s_value, SW);
+        Signed<SW> ss(s_value);
+        ds /= DynUnsigned(u_value, UW);
+        ss /= Unsigned<UW>(u_value);
+        check(ds, ss);
+        ds = DynSigned(s_value, SW);
+        ss = Signed<SW>(s_value);
+        ds %= DynUnsigned(u_value, UW);
+        ss %= Unsigned<UW>(u_value);
+        check(ds, ss);
+    } else {
+        DynSigned ds(s_value, SW);
+        EXPECT_THROW(ds /= DynUnsigned(u_value, UW), std::domain_error);
+        EXPECT_THROW(ds %= DynUnsigned(u_value, UW), std::domain_error);
+    }
+}
+
+TEST(DynInt, mixed_signedness_compound_operators) {
+    for (unsigned long long u = 0; u < 16; ++u) {
+        for (long long s = -8; s < 8; ++s) {
+            check_mixed_signedness_compound_matches_static<4, 4>(u, s);
+        }
+    }
+    for (unsigned long long u = 0; u < 8; ++u) {
+        for (long long s = -32; s < 32; ++s) {
+            check_mixed_signedness_compound_matches_static<3, 6>(u, s);
+        }
+    }
+    for (unsigned long long u = 0; u < 64; ++u) {
+        for (long long s = -4; s < 4; ++s) {
+            check_mixed_signedness_compound_matches_static<6, 3>(u, s);
+        }
+    }
+    check_mixed_signedness_compound_matches_static<64, 8>(
+        std::numeric_limits<uint64_t>::max(), -128
+    );
+    check_mixed_signedness_compound_matches_static<8, 64>(
+        255, std::numeric_limits<int64_t>::min()
+    );
+    check_mixed_signedness_compound_matches_static<70, 70>(
+        std::numeric_limits<uint64_t>::max(), std::numeric_limits<int64_t>::min()
+    );
+    check_mixed_signedness_compound_matches_static<65, 3>(
+        std::numeric_limits<uint64_t>::max(), -4
+    );
+    check_mixed_signedness_compound_matches_static<3, 65>(
+        7, std::numeric_limits<int64_t>::min()
+    );
+}
+
 template <typename T>
 void check_implicit_bit_vector_upcast(BitVector const& bits) {
     static_assert(std::is_convertible_v<T const&, BitVector>);
