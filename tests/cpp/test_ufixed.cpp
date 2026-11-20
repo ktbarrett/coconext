@@ -829,14 +829,14 @@ TEST(TestUfixed, SubtypeRoundTrip) {
 
     Ufixed<3, -4> s(5.0625);
 
-    BitArray<Range{3, Direction::DOWNTO, -4}> ba = s;
+    BitArray<Range{3, Direction::DOWNTO, -4}> ba(s);
     auto restored = std::move(ba).as<Ufixed<3, -4>>();
 
     EXPECT_EQ(s, restored);
     EXPECT_TRUE((s == BitArray<Range{3, Direction::DOWNTO, -4}>(s).as<Ufixed<3, -4>>()));
 
     Ufixed<100, -50> w_rt(5.0625);
-    BitArray<Range{100, Direction::DOWNTO, -50}> w_ba = w_rt;
+    BitArray<Range{100, Direction::DOWNTO, -50}> w_ba(w_rt);
     EXPECT_EQ(w_rt, (std::move(w_ba).as<Ufixed<100, -50>>()));
 }
 

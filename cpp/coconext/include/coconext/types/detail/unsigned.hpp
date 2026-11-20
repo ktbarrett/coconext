@@ -103,7 +103,7 @@ class Unsigned {
     constexpr Unsigned() noexcept = default;
 
     template <bool IsSigned>
-    constexpr Unsigned(Int<R.length(), IsSigned> const& val) : value_(val) {}
+    explicit constexpr Unsigned(Int<R.length(), IsSigned> const& val) : value_(val) {}
 
     // Construct from a native integer. Throws std::out_of_range if the value is
     // negative or does not fit in R.length() bits.
@@ -162,15 +162,6 @@ class Unsigned {
     explicit Unsigned(DynSigned const& source);
     explicit Unsigned(DynUfixed const& source);
     explicit Unsigned(DynSfixed const& source);
-
-    // Implicit conversion to supertype BitArray
-    template <Range R2>
-    constexpr operator detail::Array<Bit, R2>() const noexcept {
-        static_assert(
-            R.length() == R2.length(), "BitArray reinterpret requires identical width"
-        );
-        return detail::Array<Bit, R2>(value_);
-    }
 
     template <HasStaticStorage Target>
     [[nodiscard]] constexpr Target as() const& noexcept {

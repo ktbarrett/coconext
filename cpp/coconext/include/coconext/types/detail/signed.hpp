@@ -100,7 +100,7 @@ class Signed {
     constexpr Signed() noexcept = default;
 
     template <bool IsSigned>
-    constexpr Signed(Int<R.length(), IsSigned> const& val) : value_(val) {}
+    explicit constexpr Signed(Int<R.length(), IsSigned> const& val) : value_(val) {}
 
     template <NativeInteger T>
     explicit constexpr Signed(T v) {
@@ -153,14 +153,6 @@ class Signed {
     explicit Signed(DynSigned const& source);
     explicit Signed(DynUfixed const& source);
     explicit Signed(DynSfixed const& source);
-
-    template <Range R2>
-    constexpr operator detail::Array<Bit, R2>() const noexcept {
-        static_assert(
-            R.length() == R2.length(), "BitArray reinterpret requires identical width"
-        );
-        return detail::Array<Bit, R2>(value_);
-    }
 
     template <HasStaticStorage Target>
     [[nodiscard]] constexpr Target as() const& noexcept {
