@@ -53,9 +53,10 @@ TEST(TestSigned, Constructors) {
     EXPECT_THROW(Signed<8> s_narrow(u_large), std::out_of_range);
 }
 
-TEST(TestSigned, ImplicitBitArrayConversion) {
+TEST(TestSigned, BitArrayConstruction) {
+    static_assert(!std::is_convertible_v<Signed<6>, BitArray<5, 0>>);
     Signed<6> a(-1);
-    BitArray<5, 0> b = a;
+    BitArray<5, 0> b(a);
 
     EXPECT_EQ(b[0], '1'_b);
     EXPECT_EQ(b[4], '1'_b);
@@ -177,7 +178,7 @@ TEST(TestSigned, as_overloads) {
     auto a = BitArray<5>({'1'_b, '1'_b, '0'_b, '1'_b, '1'_b}).as<Signed<5>>();
     static_assert(std::is_same_v<decltype(a), Signed<5>>);
     EXPECT_EQ(static_cast<int8_t>(a), -5);
-    BitArray<4, 0> arr_exp = a;
+    BitArray<4, 0> arr_exp(a);
     Signed<5> deferred = BitArray<5>({'1'_b, '1'_b, '0'_b, '1'_b, '1'_b}).as();
     EXPECT_EQ(static_cast<int8_t>(deferred), -5);
     EXPECT_EQ(arr_exp, "11011"_b);

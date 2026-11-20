@@ -56,9 +56,10 @@ TEST(TestUnsigned, Constructors) {
     EXPECT_EQ(static_cast<uint32_t>(u), 2000U);
 }
 
-TEST(TestUnsigned, ImplicitBitArrayConversion) {
+TEST(TestUnsigned, BitArrayConstruction) {
+    static_assert(!std::is_convertible_v<Unsigned<6>, BitArray<5, 0>>);
     Unsigned<6> a(31);
-    BitArray<5, 0> b = a;
+    BitArray<5, 0> b(a);
 
     EXPECT_EQ(b[0], '1'_b);
     EXPECT_EQ(b[4], '1'_b);
@@ -171,7 +172,7 @@ TEST(TestUnsigned, as_overloads) {
     auto a = BitArray<5>({'0'_b, '1'_b, '0'_b, '0'_b, '1'_b}).as<Unsigned<5>>();
     static_assert(std::is_same_v<decltype(a), Unsigned<5>>);
     EXPECT_EQ(static_cast<uint8_t>(a), 9U);
-    BitArray<4, 0> arr_exp = a;
+    BitArray<4, 0> arr_exp(a);
     Unsigned<5> deferred = BitArray<5>({'0'_b, '1'_b, '0'_b, '0'_b, '1'_b}).as();
     EXPECT_EQ(static_cast<uint8_t>(deferred), 9U);
     EXPECT_EQ(arr_exp, "01001"_b);

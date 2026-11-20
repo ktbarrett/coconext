@@ -704,39 +704,6 @@ TEST(DynFixed, NullAndToRangesRetainBitContainerBehavior) {
     EXPECT_THROW(static_cast<void>(null_s >> 1), std::domain_error);
 }
 
-template <typename T>
-void check_implicit_bit_vector_upcast(BitVector const& bits) {
-    static_assert(std::is_convertible_v<T const&, BitVector>);
-    static_assert(std::is_convertible_v<T&&, BitVector>);
-    T const original = BitVector(bits).as<T>();
-
-    T source = original;
-    BitVector const copied = source;
-    EXPECT_EQ(copied.range(), bits.range());
-    EXPECT_EQ(copied, bits);
-    EXPECT_EQ(source, original);
-
-    BitVector const moved = std::move(source);
-    EXPECT_EQ(moved.range(), bits.range());
-    EXPECT_EQ(moved, bits);
-}
-
-TEST(DynFixed, implicit_bit_vector_upcast) {
-    std::string wide_bits(70, '0');
-    wide_bits[0] = '1';
-    wide_bits[3] = '1';
-    wide_bits[69] = '1';
-    BitVector const wide(wide_bits, Range{9, Direction::DOWNTO, -60});
-    check_implicit_bit_vector_upcast<DynUfixed>(
-        BitVector("00000101", Range{3, Direction::DOWNTO, -4})
-    );
-    check_implicit_bit_vector_upcast<DynUfixed>(wide);
-    check_implicit_bit_vector_upcast<DynSfixed>(
-        BitVector("00000101", Range{3, Direction::DOWNTO, -4})
-    );
-    check_implicit_bit_vector_upcast<DynSfixed>(wide);
-}
-
 // as() between a static and a dynamic type keeps the bits. A dynamic target keeps the range
 // of the source, and a static target has its own range.
 template <typename Static, typename Dynamic>
@@ -950,6 +917,14 @@ TEST(DynFixed, bit_containers_from_bit_ranges) {
     check_bit_containers_from<Range{40, Direction::DOWNTO, -29}>(
         "1011001010110010101100101011001010110010101100101011001010110010101101"
     );
+
+    static_assert(!std::is_convertible_v<Unsigned<8>, BitArray<8>>);
+    static_assert(!std::is_convertible_v<Sfixed<3, -4>, BitArray<3, -4>>);
+    static_assert(!std::is_convertible_v<DynUnsigned, BitVector>);
+    static_assert(!std::is_convertible_v<DynSfixed&&, BitVector>);
+    static_assert(!std::is_convertible_v<detail::UInt<8>, Unsigned<8>>);
+    static_assert(!std::is_convertible_v<detail::UInt<8>, BitArray<8>>);
+    static_assert(!std::is_convertible_v<detail::SInt<8>, Sfixed<3, -4>>);
 
     EXPECT_THROW(BitArray<8>(Unsigned<7>(5)), std::invalid_argument);
     EXPECT_THROW(BitArray<8>(DynUnsigned(5, 9)), std::invalid_argument);

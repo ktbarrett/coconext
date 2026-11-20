@@ -169,7 +169,8 @@ class Array<Bit, R> {
     }
 
     template <bool IsSigned>
-    constexpr Array(Int<R.length(), IsSigned> const& packed_val) : value_(packed_val) {}
+    explicit constexpr Array(Int<R.length(), IsSigned> const& packed_val)
+        : value_(packed_val) {}
 
     template <HasStaticStorage Target>
     [[nodiscard]] constexpr Target as() const& noexcept {

@@ -553,7 +553,7 @@ class Ufixed {
     constexpr Ufixed() noexcept = default;
 
     template <size_t W, bool SignedRepresentation>
-    constexpr Ufixed(Int<W, SignedRepresentation> const& val) : value_(val) {
+    explicit constexpr Ufixed(Int<W, SignedRepresentation> const& val) : value_(val) {
         static_assert(W == R.length(), "Construction from Int requires identical width");
     }
 
@@ -749,14 +749,6 @@ class Ufixed {
     constexpr Ufixed& operator=(detail::auto_resized<SourceWrapper>&& wrapper) {
         *this = Ufixed(std::move(wrapper));
         return *this;
-    }
-
-    template <Range R2>
-    constexpr operator detail::Array<Bit, R2>() const noexcept {
-        static_assert(
-            R.length() == R2.length(), "BitArray reinterpret requires identical width"
-        );
-        return detail::Array<Bit, R2>(value_);
     }
 
     template <HasStaticStorage Target>
