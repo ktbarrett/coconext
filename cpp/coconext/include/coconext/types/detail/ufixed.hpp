@@ -1332,6 +1332,7 @@ template <Range R>
 template <Range R2>
 constexpr Unsigned<R>::Unsigned(Ufixed<R2> const& source)
     : value_(convert_unsigned_magnitude<R.length()>(storage(source), R2.right, 0)) {
+    require_downto_operands<R>();
     static_assert(
         R2.direction == Direction::DOWNTO,
         "by-value construction requires a DOWNTO source; a TO range has no numeric value"
@@ -1342,6 +1343,7 @@ template <Range R>
 template <Range R2>
 constexpr Signed<R>::Signed(Ufixed<R2> const& source)
     : value_(convert_signed_magnitude<R.length()>(storage(source), false, R2.right, 0)) {
+    require_downto_operands<R>();
     static_assert(
         R2.direction == Direction::DOWNTO,
         "by-value construction requires a DOWNTO source; a TO range has no numeric value"

@@ -630,8 +630,8 @@ TEST(TestResolve, StaticNumericTypesPreserveBitsAndRange) {
     check(Sfixed<range>(-11.375), "10100101");
 
     constexpr Range ascending{-3, Direction::TO, 4};
-    check(Unsigned<ascending>(165), "10100101");
-    check(Signed<ascending>(-91), "10100101");
+    check(BitArray<ascending>("10100101").as<Unsigned<ascending>>(), "10100101");
+    check(BitArray<ascending>("10100101").as<Signed<ascending>>(), "10100101");
     check(BitArray<ascending>("10100101").as<Ufixed<ascending>>(), "10100101");
     check(BitArray<ascending>("10100101").as<Sfixed<ascending>>(), "10100101");
 

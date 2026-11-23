@@ -8,7 +8,7 @@ from coconext.types import BitArray, Range, Signed, Unsigned
 
 
 @pytest.mark.parametrize("integer_type", [Unsigned, Signed])
-@pytest.mark.parametrize("bounds", [Range(12, "downto", 5), Range(-4, "to", 3)])
+@pytest.mark.parametrize("bounds", [Range(12, "downto", 5), Range(3, "downto", -4)])
 def test_range_construction_and_indexing(integer_type, bounds):
     number = integer_type(10, bounds)
     assert number.range == bounds
@@ -18,11 +18,7 @@ def test_range_construction_and_indexing(integer_type, bounds):
         bounds.right,
     )
     assert len(number) == 8
-    if bounds.direction == "downto":
-        assert int(number) == 10
-    else:
-        with pytest.raises(ValueError):
-            int(number)
+    assert int(number) == 10
     assert format(number, "b") == (
         f"{integer_type.__name__}[{bounds.left} {bounds.direction} {bounds.right}]"
         "{00001010}"
@@ -42,18 +38,14 @@ def test_range_construction_and_indexing(integer_type, bounds):
 
 
 @pytest.mark.parametrize("integer_type", [Unsigned, Signed])
-@pytest.mark.parametrize("bounds", [Range(70, "downto", -59), Range(-59, "to", 70)])
+@pytest.mark.parametrize("bounds", [Range(70, "downto", -59), Range(129, "downto", 0)])
 def test_wide_range(integer_type, bounds):
     value = (1 << 128) + 10
     if integer_type is Signed:
         value = -value
     number = integer_type(value, bounds)
     assert number.range == bounds
-    if bounds.direction == "downto":
-        assert int(number) == value
-    else:
-        with pytest.raises(ValueError):
-            int(number)
+    assert int(number) == value
     expected = f"{value & ((1 << 130) - 1):0130b}"
     assert "".join(map(str, number)) == expected
     assert [number[index] for index in bounds] == [bool(int(bit)) for bit in expected]
@@ -95,7 +87,7 @@ def test_operations_keep_ranges(integer_type):
 
 @pytest.mark.parametrize("integer_type", [Unsigned, Signed])
 def test_bitwise_operations_return_bit_array(integer_type):
-    number = integer_type(10, Range(-4, "to", 3))
+    number = integer_type(10, Range(3, "downto", -4))
     rhs = integer_type(3, Range(12, "downto", 5))
     for result, expected in (
         (number | rhs, "00001011"),
@@ -118,22 +110,8 @@ def test_signed_modulo_keeps_divisor_range_and_inplace_keeps_dividend_range():
 
 
 @pytest.mark.parametrize("integer_type", [Unsigned, Signed])
-def test_to_range_rejects_integer_operations(integer_type):
-    number = integer_type(10, Range(-4, "to", 3))
-    rhs = integer_type(3, Range(12, "downto", 5))
-    for operation in (
-        lambda: number + rhs,
-        lambda: rhs * number,
-        lambda: number // rhs,
-        lambda: number % rhs,
-        lambda: -number,
-        lambda: number << 1,
-        lambda: number >> 1,
-        lambda: number < rhs,
-        lambda: int(number),
-        lambda: format(number),
-        lambda: format(number, "d"),
-    ):
-        with pytest.raises(ValueError):
-            operation()
-    assert format(number, "b").endswith("{00001010}")
+def test_to_range_rejects_integer_construction(integer_type):
+    with pytest.raises(ValueError):
+        integer_type(10, Range(-4, "to", 3))
+    with pytest.raises(ValueError):
+        integer_type(1 << 100, Range(0, "to", 129))

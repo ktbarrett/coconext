@@ -37,7 +37,9 @@ class DynSigned {
     }
 
     DynSigned(std::string_view str, Range range)
-        : value_(str, range.length()), range_(range) {}
+        : value_(str, range.length()), range_(range) {
+        require_downto_operands(range_);
+    }
 
     explicit DynSigned(std::string_view str, size_t width)
         : DynSigned(str, int_downto_range(width)) {}
@@ -58,6 +60,7 @@ class DynSigned {
     // Construct from a native integer. Range coordinates label bits, not powers of two.
     template <NativeInteger T>
     DynSigned(T v, Range range) : DynSigned(range) {
+        require_downto_operands(range_);
         if (size() == 0) {
             throw std::invalid_argument("DynSigned(0) has no integer representation");
         }
@@ -80,6 +83,7 @@ class DynSigned {
               )
           ),
           range_(range) {
+        require_downto_operands(range_);
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -104,7 +108,9 @@ class DynSigned {
                   int_downto_range(range.length())
               );
           }()),
-          range_(range) {}
+          range_(range) {
+        require_downto_operands(range_);
+    }
 
     template <Range R2>
     DynSigned(Ufixed<R2> const& source, Range range)
@@ -117,6 +123,7 @@ class DynSigned {
               )
           ),
           range_(range) {
+        require_downto_operands(range_);
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -141,7 +148,9 @@ class DynSigned {
                   int_downto_range(range.length())
               );
           }()),
-          range_(range) {}
+          range_(range) {
+        require_downto_operands(range_);
+    }
 
     DynSigned(DynUnsigned const& source, Range range)
         : value_([&] {
@@ -150,7 +159,9 @@ class DynSigned {
                   storage(source), false, 0, int_downto_range(range.length())
               );
           }()),
-          range_(range) {}
+          range_(range) {
+        require_downto_operands(range_);
+    }
 
     DynSigned(DynUfixed const& source, Range range);
     DynSigned(DynSfixed const& source, Range range);
@@ -440,10 +451,13 @@ inline DynUnsigned::DynUnsigned(DynSigned const& source, Range range)
               raw.logical_bits(), 0, int_downto_range(range.length())
           );
       }()),
-      range_(range) {}
+      range_(range) {
+    require_downto_operands(range_);
+}
 
 template <Range R>
 Unsigned<R>::Unsigned(DynSigned const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     auto const& raw = storage(source);
     if (raw.size() != 0 && raw.is_negative()) {
@@ -456,6 +470,7 @@ Unsigned<R>::Unsigned(DynSigned const& source) {
 
 template <Range R>
 Signed<R>::Signed(DynSigned const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     auto const& raw = storage(source);
     bool const negative = raw.size() != 0 && raw.is_negative();

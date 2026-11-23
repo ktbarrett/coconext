@@ -1081,6 +1081,7 @@ class Sfixed {
 template <Range R>
 template <Range R2>
 constexpr Unsigned<R>::Unsigned(Sfixed<R2> const& source) {
+    require_downto_operands<R>();
     static_assert(
         R2.direction == Direction::DOWNTO,
         "by-value construction requires a DOWNTO source; a TO range has no numeric value"
@@ -1097,6 +1098,7 @@ constexpr Unsigned<R>::Unsigned(Sfixed<R2> const& source) {
 template <Range R>
 template <Range R2>
 constexpr Signed<R>::Signed(Sfixed<R2> const& source) {
+    require_downto_operands<R>();
     static_assert(
         R2.direction == Direction::DOWNTO,
         "by-value construction requires a DOWNTO source; a TO range has no numeric value"

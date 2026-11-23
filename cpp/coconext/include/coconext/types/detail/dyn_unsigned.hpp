@@ -48,7 +48,9 @@ class DynUnsigned {
     }
 
     DynUnsigned(std::string_view str, Range range)
-        : value_(str, range.length()), range_(range) {}
+        : value_(str, range.length()), range_(range) {
+        require_downto_operands(range_);
+    }
 
     explicit DynUnsigned(std::string_view str, size_t width)
         : DynUnsigned(str, int_downto_range(width)) {}
@@ -69,6 +71,7 @@ class DynUnsigned {
     // Construct from a native integer. Range coordinates label bits, not powers of two.
     template <NativeInteger T>
     DynUnsigned(T v, Range range) : DynUnsigned(range) {
+        require_downto_operands(range_);
         if (size() == 0) {
             throw std::invalid_argument("DynUnsigned(0) has no integer representation");
         }
@@ -91,6 +94,7 @@ class DynUnsigned {
               )
           ),
           range_(range) {
+        require_downto_operands(range_);
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -116,7 +120,9 @@ class DynUnsigned {
                   DynUInt(raw.logical_bits()), 0, int_downto_range(range.length())
               );
           }()),
-          range_(range) {}
+          range_(range) {
+        require_downto_operands(range_);
+    }
 
     template <Range R2>
     DynUnsigned(Ufixed<R2> const& source, Range range)
@@ -126,6 +132,7 @@ class DynUnsigned {
               )
           ),
           range_(range) {
+        require_downto_operands(range_);
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -151,7 +158,9 @@ class DynUnsigned {
                   DynUInt(raw.logical_bits()), R2.right, int_downto_range(range.length())
               );
           }()),
-          range_(range) {}
+          range_(range) {
+        require_downto_operands(range_);
+    }
 
     DynUnsigned(DynSigned const& source, Range range);
     DynUnsigned(DynUfixed const& source, Range range);
@@ -405,6 +414,7 @@ class DynUnsigned {
 
 template <Range R>
 Unsigned<R>::Unsigned(DynUnsigned const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     value_ = UInt<R.length()>(dyn_fixed_detail::convert_unsigned_magnitude(
         storage(source), 0, int_downto_range(R.length())
@@ -413,6 +423,7 @@ Unsigned<R>::Unsigned(DynUnsigned const& source) {
 
 template <Range R>
 Signed<R>::Signed(DynUnsigned const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
         storage(source), false, 0, int_downto_range(R.length())
