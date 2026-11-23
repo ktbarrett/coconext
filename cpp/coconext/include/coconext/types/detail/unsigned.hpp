@@ -110,6 +110,7 @@ class Unsigned {
     // negative or does not fit in R.length() bits.
     template <NativeInteger T>
     explicit constexpr Unsigned(T v) {
+        require_downto_operands<R>();
         static_assert(
             R.length() > 0, "Unsigned<0> has no integer representation; use Unsigned<0>{}"
         );
@@ -123,6 +124,7 @@ class Unsigned {
     // exactly.
     template <Range R2>
     explicit constexpr Unsigned(Unsigned<R2> const& source) {
+        require_downto_operands<R>();
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -139,6 +141,7 @@ class Unsigned {
 
     template <Range R2>
     explicit constexpr Unsigned(Signed<R2> const& source) {
+        require_downto_operands<R>();
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "

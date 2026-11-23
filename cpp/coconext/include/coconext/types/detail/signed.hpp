@@ -105,6 +105,7 @@ class Signed {
 
     template <NativeInteger T>
     explicit constexpr Signed(T v) {
+        require_downto_operands<R>();
         static_assert(
             R.length() > 0, "Signed<0> has no integer representation; use Signed<0>{}"
         );
@@ -118,6 +119,7 @@ class Signed {
     // exactly.
     template <Range R2>
     explicit constexpr Signed(Signed<R2> const& source) : value_(source.value_) {
+        require_downto_operands<R>();
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "
@@ -137,6 +139,7 @@ class Signed {
                   UInt<R2.length() + 1>(storage(source))
               )
           ) {
+        require_downto_operands<R>();
         static_assert(
             R2.direction == Direction::DOWNTO,
             "by-value construction requires a DOWNTO source; a TO range has no numeric "

@@ -251,7 +251,7 @@ TEST(TestSigned, CrossRangeConversion) {
     static_assert(!std::is_convertible_v<Signed<4>, Signed<8>>);
     static_assert(!std::is_convertible_v<Unsigned<4>, Signed<8>>);
     static_assert(!std::is_convertible_v<int8_t, Signed<8>>);
-    Signed<0, Direction::TO, 7> converted(source);
+    Signed<10, 3> converted(source);
     EXPECT_EQ((converted.as<Signed<7, 0>>()), source);
 }
 
@@ -435,7 +435,7 @@ TEST(TestSigned, index) {
     EXPECT_EQ(static_cast<int>(a.index<3>()), 1);
     EXPECT_EQ(static_cast<int>(a.index<0>()), 0);
 
-    Signed<0, Direction::TO, 3> b(-8);  // 1000
+    auto b = BitArray<Range{0, Direction::TO, 3}>("1000").as<Signed<0, Direction::TO, 3>>();
     EXPECT_TRUE(static_cast<bool>(b.index<0>()));
     EXPECT_FALSE(static_cast<bool>(b.index<3>()));
 

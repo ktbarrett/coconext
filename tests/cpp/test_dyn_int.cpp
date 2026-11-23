@@ -94,7 +94,7 @@ TYPED_TEST(DynIntegerIteration, stored_ranges_and_indexing) {
              Range{-4, Direction::TO,     3}
     })
     {
-        TypeParam value(10, range);
+        auto value = BitVector("00001010", range).as<TypeParam>();
         EXPECT_EQ(value.range(), range);
         EXPECT_EQ(value.size(), 8u);
         std::string bits;
@@ -132,6 +132,11 @@ TYPED_TEST(DynIntegerIteration, stored_ranges_and_indexing) {
     EXPECT_EQ(TypeParam(10, 8).range(), (Range{7, Direction::DOWNTO, 0}));
     EXPECT_THROW((TypeParam(DynUInt(1, 7), Range{7, 0})), std::invalid_argument);
     EXPECT_THROW((TypeParam(1, empty_range)), std::invalid_argument);
+
+    Range const ascending{-4, Direction::TO, 3};
+    EXPECT_THROW((TypeParam(10, ascending)), std::invalid_argument);
+    EXPECT_THROW((TypeParam("10", ascending)), std::invalid_argument);
+    EXPECT_THROW((TypeParam(Unsigned<4>(1), ascending)), std::invalid_argument);
 }
 
 TYPED_TEST(DynIntegerIteration, operations_preserve_operand_ranges) {
@@ -157,7 +162,7 @@ TYPED_TEST(DynIntegerIteration, operations_preserve_operand_ranges) {
 }
 
 TYPED_TEST(DynIntegerIteration, bitwise_operations_return_bit_vector) {
-    TypeParam value(10, Range{-4, Direction::TO, 3});
+    auto value = BitVector("00001010", Range{-4, Direction::TO, 3}).as<TypeParam>();
     TypeParam rhs(3, Range{12, Direction::DOWNTO, 5});
     static_assert(std::same_as<decltype(value | rhs), BitVector>);
     static_assert(std::same_as<decltype(value & rhs), BitVector>);

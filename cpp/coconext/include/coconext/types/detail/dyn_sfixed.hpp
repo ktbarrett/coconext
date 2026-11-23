@@ -735,7 +735,9 @@ inline DynUnsigned::DynUnsigned(DynSfixed const& source, Range range)
               raw.logical_bits(), source.range().right, int_downto_range(range.length())
           );
       }()),
-      range_(range) {}
+      range_(range) {
+    require_downto_operands(range_);
+}
 
 inline DynSigned::DynSigned(DynSfixed const& source, Range range)
     : value_([&] {
@@ -749,7 +751,9 @@ inline DynSigned::DynSigned(DynSfixed const& source, Range range)
               int_downto_range(range.length())
           );
       }()),
-      range_(range) {}
+      range_(range) {
+    require_downto_operands(range_);
+}
 
 template <Range R2>
 DynUfixed::DynUfixed(Sfixed<R2> const& source, Range range)
@@ -784,6 +788,7 @@ inline DynUfixed::DynUfixed(DynSfixed const& source, Range range)
 
 template <Range R>
 Unsigned<R>::Unsigned(DynSfixed const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     auto const& raw = storage(source);
     if (raw.size() != 0 && raw.is_negative()) {
@@ -796,6 +801,7 @@ Unsigned<R>::Unsigned(DynSfixed const& source) {
 
 template <Range R>
 Signed<R>::Signed(DynSfixed const& source) {
+    require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());
     auto const& raw = storage(source);
     bool const negative = raw.size() != 0 && raw.is_negative();
