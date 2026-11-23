@@ -135,7 +135,7 @@ TYPED_TEST(DynIntegerIteration, stored_ranges_and_indexing) {
 }
 
 TYPED_TEST(DynIntegerIteration, operations_preserve_operand_ranges) {
-    Range const range{-4, Direction::TO, 3};
+    Range const range{3, Direction::DOWNTO, -4};
     TypeParam value(10, range);
     TypeParam rhs(3, Range{12, Direction::DOWNTO, 5});
     EXPECT_EQ((value << 1).range(), range);
@@ -1128,4 +1128,42 @@ TYPED_TEST(DynIntegerIteration, equality_and_hash_include_the_range) {
     EXPECT_EQ(std::hash<TypeParam>{}(a), std::hash<TypeParam>{}(same));
     std::unordered_set<TypeParam> const set{a, same, moved, reversed};
     EXPECT_EQ(set.size(), 3U);
+}
+
+TYPED_TEST(DynIntegerIteration, to_range_rejects_integer_operations) {
+    Range const ascending{-4, Direction::TO, 3};
+    TypeParam const to_value = BitVector("00001010", ascending).as<TypeParam>();
+    TypeParam const value(3, Range{12, Direction::DOWNTO, 5});
+    EXPECT_THROW((void)(to_value << 1), std::invalid_argument);
+    EXPECT_THROW((void)(to_value >> 1), std::invalid_argument);
+    EXPECT_THROW((void)(to_value + value), std::invalid_argument);
+    EXPECT_THROW((void)(value + to_value), std::invalid_argument);
+    EXPECT_THROW((void)(to_value * value), std::invalid_argument);
+    EXPECT_THROW((void)(to_value / value), std::invalid_argument);
+    EXPECT_THROW((void)(to_value % value), std::invalid_argument);
+    EXPECT_THROW((void)(-to_value), std::invalid_argument);
+    EXPECT_THROW((void)(to_value < value), std::invalid_argument);
+    if constexpr (std::is_same_v<TypeParam, DynSigned>) {
+        EXPECT_THROW((void)to_value.mod(value), std::invalid_argument);
+        EXPECT_THROW((void)value.mod(to_value), std::invalid_argument);
+    }
+    EXPECT_THROW((void)static_cast<long long>(to_value), std::invalid_argument);
+    EXPECT_THROW((void)(to_value + DynSigned(1, 4)), std::invalid_argument);
+    EXPECT_THROW((void)(DynUnsigned(1, 4) - to_value), std::invalid_argument);
+    TypeParam target = to_value;
+    EXPECT_THROW(target += value, std::invalid_argument);
+    EXPECT_THROW(target -= value, std::invalid_argument);
+    EXPECT_THROW(target *= value, std::invalid_argument);
+    EXPECT_THROW(target /= value, std::invalid_argument);
+    EXPECT_THROW(target %= value, std::invalid_argument);
+    EXPECT_THROW(target += DynSigned(1, 4), std::invalid_argument);
+    EXPECT_THROW(target += DynUnsigned(1, 4), std::invalid_argument);
+    TypeParam other = value;
+    EXPECT_THROW(other += to_value, std::invalid_argument);
+
+    // Bitwise operations, equality, and "any bit set" stay legal.
+    EXPECT_EQ(coconext::types::to_string(to_value & to_value), "00001010");
+    EXPECT_EQ(coconext::types::to_string(~to_value), "11110101");
+    EXPECT_EQ(to_value, to_value);
+    EXPECT_TRUE(static_cast<bool>(to_value));
 }

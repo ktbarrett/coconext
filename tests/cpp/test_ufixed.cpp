@@ -13,9 +13,6 @@
 using namespace coconext::types;
 using namespace coconext::types::literals;
 
-template <typename T>
-concept HasFixedOrdering = requires(T a, T b) { a <=> b; };
-
 namespace {
 
 using AsUnsigned = Unsigned<8>;
@@ -123,8 +120,6 @@ TEST(TestUfixed, ReviewRegressions) {
     static_assert(std::is_same_v<decltype(shifted <<= 1), Ufixed<3, 0>&>);
     (shifted <<= 1) <<= 1;
     EXPECT_EQ(static_cast<int>(shifted), 4);
-
-    static_assert(!HasFixedOrdering<Ufixed<0, Direction::TO, 3>>);
 }
 
 TEST(TestUfixed, ZeroWidth) {

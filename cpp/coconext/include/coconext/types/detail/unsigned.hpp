@@ -44,6 +44,7 @@ class Unsigned {
 
     template <typename T>
     constexpr T to_native_int() const {
+        require_downto_operands<R>();
         return value_.template to_native_integer<T>();
     }
 
@@ -217,6 +218,7 @@ class Unsigned {
     constexpr Unsigned(detail::auto_resized<SourceWrapper>&& wrapper) {
         auto [src, ovf, rnd] = std::move(wrapper).consume();
         using ActualSource = std::remove_cvref_t<SourceWrapper>;
+        require_downto_operands<R, ActualSource::static_range>();
 
         constexpr size_t TargetW = R.length();
         constexpr size_t SourceW = ActualSource::size();
@@ -310,6 +312,7 @@ class Unsigned {
 
     template <NativeInteger ShiftType>
     constexpr Unsigned<R> operator<<(ShiftType const& shift_amount) const {
+        require_downto_operands<R>();
         size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
 
         if (safe_shift >= R.length()) {
@@ -321,6 +324,7 @@ class Unsigned {
 
     template <NativeInteger ShiftType>
     constexpr Unsigned<R> operator>>(ShiftType const& shift_amount) const {
+        require_downto_operands<R>();
         size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
 
         if (safe_shift >= R.length()) {
@@ -343,6 +347,7 @@ class Unsigned {
     }
 
     constexpr auto operator+() const {
+        require_downto_operands<R>();
         constexpr Range R_res = detail::int_downto_range(R.length() + 1);
         return this->template resize<R_res.length()>().template as<Signed<R_res>>();
     }
@@ -350,12 +355,14 @@ class Unsigned {
     // The operand is unsigned, so it zero-extends into the wider result before
     // being negated: -Unsigned<8>(150) is -150, not -(-106).
     constexpr auto operator-() const {
+        require_downto_operands<R>();
         constexpr size_t Wr = R.length() + 1;
         return Signed<detail::int_downto_range(Wr)>(-value_);
     }
 
     template <Range R2>
     constexpr auto operator+(Unsigned<R2> const& rhs) const {
+        require_downto_operands<R, R2>();
         constexpr Range R_res =
             detail::int_downto_range(std::max(R.length(), R2.length()) + 1);
         return Unsigned<R_res>(value_ + rhs.value_);
@@ -364,6 +371,7 @@ class Unsigned {
     // Unsigned subtraction can go below zero, so the result is Signed.
     template <Range R2>
     constexpr auto operator-(Unsigned<R2> const& rhs) const {
+        require_downto_operands<R, R2>();
         constexpr Range R_res =
             detail::int_downto_range(std::max(R.length(), R2.length()) + 1);
         return Signed<R_res>(value_ - rhs.value_);
@@ -371,12 +379,14 @@ class Unsigned {
 
     template <Range R2>
     constexpr auto operator*(Unsigned<R2> const& rhs) const {
+        require_downto_operands<R, R2>();
         constexpr Range R_res = detail::int_downto_range(R.length() + R2.length());
         return Unsigned<R_res>(value_ * rhs.value_);
     }
 
     template <Range R2>
     constexpr auto operator/(Unsigned<R2> const& rhs) const {
+        require_downto_operands<R, R2>();
         constexpr Range R_res = detail::int_downto_range(R.length() + 1);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
@@ -386,6 +396,7 @@ class Unsigned {
 
     template <Range R2>
     constexpr auto operator%(Unsigned<R2> const& rhs) const {
+        require_downto_operands<R, R2>();
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
@@ -592,6 +603,7 @@ constexpr bool operator==(Unsigned<R> const& lhs, Unsigned<R> const& rhs) noexce
 
 template <Range R>
 constexpr auto operator<=>(Unsigned<R> const& lhs, Unsigned<R> const& rhs) noexcept {
+    require_downto_operands<R>();
     return storage(lhs) <=> storage(rhs);
 }
 
@@ -625,6 +637,9 @@ struct std::formatter<coconext::types::detail::Unsigned<R>> {
         }
         if (it != end && *it != '}') {
             throw std::format_error("Invalid format string");
+        }
+        if (presentation == 'd' && R.direction != coconext::types::Direction::DOWNTO) {
+            throw std::format_error("Decimal format requires downto Direction");
         }
         return it;
     }

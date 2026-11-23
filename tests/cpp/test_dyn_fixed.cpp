@@ -692,7 +692,7 @@ TEST(DynFixed, NullAndToRangesRetainBitContainerBehavior) {
     BitVector bits("10010110", Range{-4, Direction::TO, 3});
     auto to_value = std::move(bits).as<DynUfixed>();
     EXPECT_EQ(std::format("{:b}", to_value), "DynUfixed[-4 to 3]{1001.0110}");
-    EXPECT_THROW(static_cast<void>(static_cast<bool>(to_value)), std::invalid_argument);
+    EXPECT_TRUE(static_cast<bool>(to_value));
     EXPECT_THROW(static_cast<void>(to_value << 1), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(static_cast<double>(to_value)), std::invalid_argument);
     EXPECT_THROW(
@@ -781,6 +781,7 @@ TEST(DynFixed, as_across_static_and_dynamic) {
 TEST(DynFixed, by_value_across_static_and_dynamic) {
     Range const fixed_range{7, Direction::DOWNTO, -2};
     Range const ascending{0, Direction::TO, 7};
+    Range const offset{12, Direction::DOWNTO, 5};
     auto value = [](auto const& x) { return static_cast<double>(x); };
     auto integer = [](auto const& x) { return static_cast<long long>(x); };
 
@@ -815,47 +816,50 @@ TEST(DynFixed, by_value_across_static_and_dynamic) {
 
     // Dynamic integer destinations from all numeric sources. The value uses the bits, not
     // the range labels.
-    DynUnsigned const from_unsigned(Unsigned<8>(200), ascending);
-    EXPECT_EQ(from_unsigned.range(), ascending);
+    DynUnsigned const from_unsigned(Unsigned<8>(200), offset);
+    EXPECT_EQ(from_unsigned.range(), offset);
     EXPECT_EQ(integer(from_unsigned), 200);
     EXPECT_EQ(integer(DynUnsigned(Signed<8>(3), Range{12, Direction::DOWNTO, 5})), 3);
     EXPECT_EQ(integer(DynUnsigned(Ufixed<7, -2>(5.0), fixed_range)), 5);
     EXPECT_EQ(integer(DynUnsigned(Sfixed<7, -2>(5.0), fixed_range)), 5);
-    EXPECT_EQ(integer(DynUnsigned(DynSigned(3, 8), ascending)), 3);
-    EXPECT_EQ(integer(DynUnsigned(DynUfixed(5.0, fixed_range), ascending)), 5);
-    EXPECT_EQ(integer(DynUnsigned(DynSfixed(5.0, fixed_range), ascending)), 5);
+    EXPECT_EQ(integer(DynUnsigned(DynSigned(3, 8), offset)), 3);
+    EXPECT_EQ(integer(DynUnsigned(DynUfixed(5.0, fixed_range), offset)), 5);
+    EXPECT_EQ(integer(DynUnsigned(DynSfixed(5.0, fixed_range), offset)), 5);
     EXPECT_THROW(
         DynUnsigned(Unsigned<8>(16), Range{3, Direction::DOWNTO, 0}), std::out_of_range
     );
-    EXPECT_THROW(DynUnsigned(Signed<8>(-3), ascending), std::out_of_range);
-    EXPECT_THROW(DynUnsigned(Ufixed<7, -2>(2.5), ascending), std::out_of_range);
-    EXPECT_THROW(DynUnsigned(Sfixed<7, -2>(-2.0), ascending), std::out_of_range);
-    EXPECT_THROW(DynUnsigned(DynSigned(-3, 8), ascending), std::out_of_range);
-    EXPECT_THROW(DynUnsigned(DynUfixed(2.5, fixed_range), ascending), std::out_of_range);
-    EXPECT_THROW(DynUnsigned(DynSfixed(-2.0, fixed_range), ascending), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(Signed<8>(-3), offset), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(Ufixed<7, -2>(2.5), offset), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(Sfixed<7, -2>(-2.0), offset), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(DynSigned(-3, 8), offset), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(DynUfixed(2.5, fixed_range), offset), std::out_of_range);
+    EXPECT_THROW(DynUnsigned(DynSfixed(-2.0, fixed_range), offset), std::out_of_range);
 
-    DynSigned const from_signed(Signed<8>(-3), ascending);
-    EXPECT_EQ(from_signed.range(), ascending);
+    DynSigned const from_signed(Signed<8>(-3), offset);
+    EXPECT_EQ(from_signed.range(), offset);
     EXPECT_EQ(integer(from_signed), -3);
-    EXPECT_EQ(integer(DynSigned(Unsigned<8>(127), ascending)), 127);
+    EXPECT_EQ(integer(DynSigned(Unsigned<8>(127), offset)), 127);
     EXPECT_EQ(integer(DynSigned(Ufixed<7, -2>(5.0), fixed_range)), 5);
     EXPECT_EQ(integer(DynSigned(Sfixed<7, -2>(-2.0), fixed_range)), -2);
-    EXPECT_EQ(integer(DynSigned(DynUnsigned(127, 8), ascending)), 127);
-    EXPECT_EQ(integer(DynSigned(DynUfixed(5.0, fixed_range), ascending)), 5);
-    EXPECT_EQ(integer(DynSigned(DynSfixed(-2.0, fixed_range), ascending)), -2);
-    EXPECT_THROW(DynSigned(Unsigned<8>(128), ascending), std::out_of_range);
+    EXPECT_EQ(integer(DynSigned(DynUnsigned(127, 8), offset)), 127);
+    EXPECT_EQ(integer(DynSigned(DynUfixed(5.0, fixed_range), offset)), 5);
+    EXPECT_EQ(integer(DynSigned(DynSfixed(-2.0, fixed_range), offset)), -2);
+    EXPECT_THROW(DynSigned(Unsigned<8>(128), offset), std::out_of_range);
     EXPECT_THROW(
         DynSigned(Signed<8>(-9), Range{3, Direction::DOWNTO, 0}), std::out_of_range
     );
-    EXPECT_THROW(DynSigned(Ufixed<7, -2>(2.5), ascending), std::out_of_range);
-    EXPECT_THROW(DynSigned(Sfixed<7, -2>(-2.5), ascending), std::out_of_range);
-    EXPECT_THROW(DynSigned(DynUnsigned(128, 8), ascending), std::out_of_range);
-    EXPECT_THROW(DynSigned(DynUfixed(2.5, fixed_range), ascending), std::out_of_range);
-    EXPECT_THROW(DynSigned(DynSfixed(-2.5, fixed_range), ascending), std::out_of_range);
+    EXPECT_THROW(DynSigned(Ufixed<7, -2>(2.5), offset), std::out_of_range);
+    EXPECT_THROW(DynSigned(Sfixed<7, -2>(-2.5), offset), std::out_of_range);
+    EXPECT_THROW(DynSigned(DynUnsigned(128, 8), offset), std::out_of_range);
+    EXPECT_THROW(DynSigned(DynUfixed(2.5, fixed_range), offset), std::out_of_range);
+    EXPECT_THROW(DynSigned(DynSfixed(-2.5, fixed_range), offset), std::out_of_range);
 
     // A TO range has no numeric value, so no destination takes a TO source. A static TO
     // source is a compile error.
     EXPECT_THROW((Ufixed<7, -2>(DynUnsigned(5, ascending))), std::invalid_argument);
+    auto const to_integer = BitVector("00000101", ascending).as<DynUnsigned>();
+    EXPECT_THROW((void)(DynUfixed(1, fixed_range) + to_integer), std::invalid_argument);
+    EXPECT_THROW((void)(to_integer * DynSfixed(1, fixed_range)), std::invalid_argument);
     EXPECT_THROW((Unsigned<8>(DynUnsigned(5, ascending))), std::invalid_argument);
     EXPECT_THROW((Signed<8>(DynSigned(5, ascending))), std::invalid_argument);
     EXPECT_THROW(DynUnsigned(DynSigned(5, ascending), fixed_range), std::invalid_argument);

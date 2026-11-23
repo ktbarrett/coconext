@@ -29,6 +29,7 @@ class DynSigned;
 class DynUnsigned {
     template <typename T>
     T to_native_int() const {
+        require_downto_operands(range_);
         return value_.template to_native_integer<T>();
     }
 
@@ -200,6 +201,7 @@ class DynUnsigned {
 
     template <NativeInteger ShiftType>
     DynUnsigned operator<<(ShiftType const& shift_amount) const {
+        require_downto_operands(range_);
         size_t const safe_shift = normalize_shift_amount(shift_amount, size());
 
         if (safe_shift >= size()) {
@@ -211,6 +213,7 @@ class DynUnsigned {
 
     template <NativeInteger ShiftType>
     DynUnsigned operator>>(ShiftType const& shift_amount) const {
+        require_downto_operands(range_);
         size_t const safe_shift = normalize_shift_amount(shift_amount, size());
 
         if (safe_shift >= size()) {
@@ -233,14 +236,17 @@ class DynUnsigned {
     }
 
     auto operator+(DynUnsigned const& rhs) const {
+        require_downto_operands(range_, rhs.range_);
         return DynUnsigned(value_ + rhs.value_);
     }
 
     auto operator*(DynUnsigned const& rhs) const {
+        require_downto_operands(range_, rhs.range_);
         return DynUnsigned(value_ * rhs.value_);
     }
 
     auto operator/(DynUnsigned const& rhs) const {
+        require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
@@ -248,6 +254,7 @@ class DynUnsigned {
     }
 
     auto operator%(DynUnsigned const& rhs) const {
+        require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
@@ -255,21 +262,25 @@ class DynUnsigned {
     }
 
     auto operator+=(DynUnsigned const& rhs) {
+        require_downto_operands(range_, rhs.range_);
         value_ = DynUInt(value_ + rhs.value_, size());
         return *this;
     }
 
     auto operator-=(DynUnsigned const& rhs) {
+        require_downto_operands(range_, rhs.range_);
         value_ = DynUInt(value_ - rhs.value_, size());
         return *this;
     }
 
     auto operator*=(DynUnsigned const& rhs) {
+        require_downto_operands(range_, rhs.range_);
         value_ = DynUInt(value_ * rhs.value_, size());
         return *this;
     }
 
     auto operator/=(DynUnsigned const& rhs) {
+        require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
@@ -278,6 +289,7 @@ class DynUnsigned {
     }
 
     auto operator%=(DynUnsigned const& rhs) {
+        require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
@@ -379,6 +391,7 @@ class DynUnsigned {
 
   private:
     int compare_value(DynUnsigned const& rhs) const {
+        require_downto_operands(range_, rhs.range_);
         size_t const compare_width = std::max(size(), rhs.size());
         auto lhs_value = DynUInt(value_, compare_width);
         auto rhs_value = DynUInt(rhs.value_, compare_width);

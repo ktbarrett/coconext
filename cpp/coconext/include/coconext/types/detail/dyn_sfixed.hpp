@@ -363,7 +363,7 @@ class DynSfixed {
     std::string raw_decimal() const { return value_.to_decimal_string(true); }
     std::string raw_binary() const { return value_.to_binary_string(); }
 
-    explicit operator bool() const { return value_.popcount() != 0; }
+    explicit operator bool() const noexcept { return value_.popcount() != 0; }
     explicit operator signed char() const { return to_native_int<signed char>(); }
     explicit operator unsigned char() const { return to_native_int<unsigned char>(); }
     explicit operator short() const { return to_native_int<short>(); }
@@ -1060,20 +1060,24 @@ concept DynIntegerOperand =
     || std::same_as<std::remove_cvref_t<T>, Signed<std::remove_cvref_t<T>::static_range>>;
 
 inline DynUfixed integer_as_fixed(DynUnsigned const& value) {
+    require_downto_operands(value.range());
     return DynUfixed(DynUInt(storage(value), value.size()), int_downto_range(value.size()));
 }
 
 inline DynSfixed integer_as_fixed(DynSigned const& value) {
+    require_downto_operands(value.range());
     return DynSfixed(DynSInt(storage(value), value.size()), int_downto_range(value.size()));
 }
 
 template <Range R>
 DynUfixed integer_as_fixed(Unsigned<R> const& value) {
+    require_downto_operands<R>();
     return DynUfixed(DynUInt(storage(value)), int_downto_range(R.length()));
 }
 
 template <Range R>
 DynSfixed integer_as_fixed(Signed<R> const& value) {
+    require_downto_operands<R>();
     return DynSfixed(DynSInt(storage(value)), int_downto_range(R.length()));
 }
 

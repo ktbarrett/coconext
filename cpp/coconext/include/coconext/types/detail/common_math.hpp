@@ -1,11 +1,13 @@
 #ifndef COCONEXT_DETAIL_COMMON_MATH_HPP
 #define COCONEXT_DETAIL_COMMON_MATH_HPP
 
+#include <concepts>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
 
 #include <coconext/types/detail/concepts.hpp>
+#include <coconext/types/range.hpp>
 
 namespace coconext::types::detail {
 
@@ -28,6 +30,22 @@ constexpr size_t normalize_shift_amount(ShiftType const& shift_amount, size_t li
 
     size_t const value = static_cast<size_t>(shift_amount);
     return value < limit ? value : limit;
+}
+
+template <Range... Rs>
+constexpr void require_downto_operands() {
+    static_assert(
+        ((Rs.direction == Direction::DOWNTO) && ...),
+        "integer operation requires a DOWNTO range; a TO range has no numeric value"
+    );
+}
+
+inline void require_downto_operands(std::same_as<Range> auto... ranges) {
+    if (((ranges.direction != Direction::DOWNTO) || ...)) {
+        throw std::invalid_argument(
+            "integer operation requires a DOWNTO range; a TO range has no numeric value"
+        );
+    }
 }
 
 }  // namespace coconext::types::detail

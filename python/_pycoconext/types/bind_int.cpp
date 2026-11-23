@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include <coconext/types/detail/common_math.hpp>
 #include <coconext/types/detail/concepts.hpp>
 #include <coconext/types/direction.hpp>
 #include <coconext/types/dyn_signed.hpp>
@@ -140,6 +141,9 @@ void register_unsigned(nb::module_& m) {
         .def(
             "__format__",
             [](DynUnsigned const& self, std::string spec) {
+                if (spec.empty() || spec.back() == 'd') {
+                    require_downto_operands(self.range());
+                }
                 auto const& val = storage(self);
                 std::string str_r;
 
@@ -222,6 +226,7 @@ void register_unsigned(nb::module_& m) {
         .def(
             "__int__",
             [](DynUnsigned const& self) {
+                require_downto_operands(self.range());
                 std::string dec_str = storage(self).to_hexadecimal_string();
                 PyObject* py_long = PyLong_FromString(  // NOLINT(misc-include-cleaner)
                     dec_str.c_str(), nullptr, 16
@@ -439,6 +444,9 @@ void register_signed(nb::module_& m) {
         .def(
             "__format__",
             [](DynSigned const& self, std::string spec) {
+                if (spec.empty() || spec.back() == 'd') {
+                    require_downto_operands(self.range());
+                }
                 auto const& val = storage(self);
                 std::string str_r;
 
@@ -519,6 +527,7 @@ void register_signed(nb::module_& m) {
         .def(
             "__int__",
             [](DynSigned const& self) {
+                require_downto_operands(self.range());
                 std::string dec_str = storage(self).to_decimal_string(true);
                 PyObject* py_long = PyLong_FromString(dec_str.c_str(), nullptr, 10);
 
