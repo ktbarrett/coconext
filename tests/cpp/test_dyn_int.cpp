@@ -1112,3 +1112,20 @@ TEST(DynInt, mixed_signedness_compound_operators) {
 }
 
 // LCOV_EXCL_BR_STOP
+
+TYPED_TEST(DynIntegerIteration, equality_and_hash_include_the_range) {
+    Range const descending{7, Direction::DOWNTO, 0};
+    Range const offset{12, Direction::DOWNTO, 5};
+    Range const ascending{0, Direction::TO, 7};
+    TypeParam const a(5, descending);
+    TypeParam const same(5, descending);
+    TypeParam const moved(5, offset);
+    TypeParam const reversed = BitVector("00000101", ascending).as<TypeParam>();
+    EXPECT_EQ(a, same);
+    EXPECT_NE(a, moved);
+    EXPECT_NE(a, reversed);
+    EXPECT_NE(a, TypeParam(6, descending));
+    EXPECT_EQ(std::hash<TypeParam>{}(a), std::hash<TypeParam>{}(same));
+    std::unordered_set<TypeParam> const set{a, same, moved, reversed};
+    EXPECT_EQ(set.size(), 3U);
+}

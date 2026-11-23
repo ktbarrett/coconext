@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
+#include <typeinfo>
 #include <utility>
 
 #include <coconext/types/detail/common_math.hpp>
@@ -176,7 +178,7 @@ class DynSigned {
     }
 
     bool operator==(DynSigned const& rhs) const noexcept {
-        return value_ == rhs.value_ && size() == rhs.size();
+        return range_ == rhs.range_ && value_ == rhs.value_;
     }
 
     bool operator<(DynSigned const& rhs) const { return compare_value(rhs) < 0; }
@@ -628,5 +630,17 @@ namespace coconext::types {
 using DynSigned = detail::DynSigned;
 
 }  // namespace coconext::types
+
+template <>
+struct std::hash<coconext::types::detail::DynSigned> {
+    size_t operator()(coconext::types::detail::DynSigned const& value) const {
+        using namespace coconext::types;
+        return detail::hash_combine(
+            std::string_view(typeid(value).name()),
+            value.range(),
+            detail::storage(value).to_binary_string()
+        );
+    }
+};
 
 #endif  // COCONEXT_DETAIL_DYN_SIGNED_HPP
