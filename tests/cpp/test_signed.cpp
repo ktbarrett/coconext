@@ -252,10 +252,7 @@ TEST(TestSigned, CrossRangeConversion) {
     static_assert(!std::is_convertible_v<Unsigned<4>, Signed<8>>);
     static_assert(!std::is_convertible_v<int8_t, Signed<8>>);
     Signed<0, Direction::TO, 7> converted(source);
-    EXPECT_EQ(static_cast<signed char>(converted), -42);
-
-    Signed<16> resized = converted.resize();
-    EXPECT_EQ(static_cast<int>(resized), -42);
+    EXPECT_EQ((converted.as<Signed<7, 0>>()), source);
 }
 
 TEST(TestSigned, Comparisons) {

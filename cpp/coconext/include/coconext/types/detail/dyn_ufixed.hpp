@@ -320,10 +320,7 @@ class DynUfixed {
     std::string raw_decimal() const { return value_.to_decimal_string(); }
     std::string raw_binary() const { return value_.to_binary_string(); }
 
-    explicit operator bool() const {
-        dyn_fixed_detail::require_downto(range_);
-        return value_.popcount() != 0;
-    }
+    explicit operator bool() const noexcept { return value_.popcount() != 0; }
     explicit operator signed char() const { return to_native_int<signed char>(); }
     explicit operator unsigned char() const { return to_native_int<unsigned char>(); }
     explicit operator short() const { return to_native_int<short>(); }

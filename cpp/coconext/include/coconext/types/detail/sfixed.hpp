@@ -54,6 +54,11 @@ class Sfixed {
     template <typename T>
     constexpr T to_native_int() const {
         static_assert(
+            R.direction == Direction::DOWNTO,
+            "conversion to a native type requires a DOWNTO range; a TO range has no "
+            "numeric value"
+        );
+        static_assert(
             R.length() > 0, "Sfixed<0> has no integer value, cannot convert to native int"
         );
 
@@ -161,6 +166,11 @@ class Sfixed {
 
     template <typename T>
     constexpr T to_native_float() const noexcept {
+        static_assert(
+            R.direction == Direction::DOWNTO,
+            "conversion to a native type requires a DOWNTO range; a TO range has no "
+            "numeric value"
+        );
         static_assert(
             R.length() > 0, "Sfixed<0> has no value, cannot convert to native float"
         );
@@ -521,113 +531,77 @@ class Sfixed {
         return reinterpreted<Sfixed>(std::move(*this));
     }
 
-    explicit constexpr operator bool() const noexcept
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator bool() const noexcept {
         return value_ != SInt<R.length()>{};
     }
 
     explicit constexpr operator signed char() const noexcept(
         R.left <= std::numeric_limits<signed char>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<signed char>();
     }
 
-    explicit constexpr operator unsigned char() const
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator unsigned char() const {
         return to_native_int<unsigned char>();
     }
 
     explicit constexpr operator short() const noexcept(
         R.left <= std::numeric_limits<short>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<short>();
     }
 
-    explicit constexpr operator unsigned short() const
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator unsigned short() const {
         return to_native_int<unsigned short>();
     }
 
     explicit constexpr operator int() const noexcept(
         R.left <= std::numeric_limits<int>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<int>();
     }
 
-    explicit constexpr operator unsigned int() const
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator unsigned int() const {
         return to_native_int<unsigned int>();
     }
 
     explicit constexpr operator long() const noexcept(
         R.left <= std::numeric_limits<long>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<long>();
     }
 
-    explicit constexpr operator unsigned long() const
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator unsigned long() const {
         return to_native_int<unsigned long>();
     }
 
     explicit constexpr operator long long() const noexcept(
         R.left <= std::numeric_limits<long long>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<long long>();
     }
 
-    explicit constexpr operator unsigned long long() const
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator unsigned long long() const {
         return to_native_int<unsigned long long>();
     }
 
 #if defined(__SIZEOF_INT128__)
     explicit constexpr operator __int128_t() const noexcept(
         R.left <= std::numeric_limits<__int128_t>::digits
-    )
-        requires(R.direction == Direction::DOWNTO)
-    {
+    ) {
         return to_native_int<__int128_t>();
     }
 
-    explicit constexpr operator __uint128_t() const
-        requires(R.direction == Direction::DOWNTO)
-    {
-        return to_native_int<__uint128_t>();
-    }
+    explicit constexpr operator __uint128_t() const { return to_native_int<__uint128_t>(); }
 #endif
 
-    explicit constexpr operator float() const noexcept
-        requires(R.direction == Direction::DOWNTO)
-    {
-        return to_native_float<float>();
-    }
+    explicit constexpr operator float() const noexcept { return to_native_float<float>(); }
 
-    explicit constexpr operator double() const noexcept
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator double() const noexcept {
         return to_native_float<double>();
     }
 
-    explicit constexpr operator long double() const noexcept
-        requires(R.direction == Direction::DOWNTO)
-    {
+    explicit constexpr operator long double() const noexcept {
         return to_native_float<long double>();
     }
 
@@ -678,9 +652,11 @@ class Sfixed {
     }
 
     template <Range R2>
-    constexpr std::strong_ordering operator<=>(Sfixed<R2> const& other) const noexcept
-        requires(R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO)
-    {
+    constexpr std::strong_ordering operator<=>(Sfixed<R2> const& other) const noexcept {
+        static_assert(
+            R.direction == Direction::DOWNTO && R2.direction == Direction::DOWNTO,
+            "ordering requires a DOWNTO range; a TO range has no numeric value"
+        );
         static_assert(R == R2, "Comparison requires equal Ranges");
         static_assert(R.length() > 0, "ordering an Sfixed with a null range is undefined");
 

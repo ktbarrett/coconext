@@ -10,9 +10,6 @@
 using namespace coconext::types;
 using namespace coconext::types::literals;
 
-template <typename T>
-concept HasSignedFixedOrdering = requires(T a, T b) { a <=> b; };
-
 TEST(TestSfixed, ReviewRegressions) {
     Sfixed<3, 0> deduced_resize = Sfixed<7, 0>(100).resize();
     EXPECT_EQ(static_cast<int>(deduced_resize), 7);
@@ -70,8 +67,6 @@ TEST(TestSfixed, ReviewRegressions) {
     static_assert(std::is_same_v<decltype(shifted <<= 1), Sfixed<3, 0>&>);
     (shifted <<= 1) <<= 1;
     EXPECT_EQ(static_cast<int>(shifted), 4);
-
-    static_assert(!HasSignedFixedOrdering<Sfixed<0, Direction::TO, 3>>);
 }
 
 TEST(TestSfixed, ZeroWidth) {
