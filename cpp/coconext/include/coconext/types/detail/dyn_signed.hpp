@@ -362,9 +362,7 @@ class DynSigned {
     auto rend() const noexcept { return value_.rend(); }
 
     DynSigned& inplace_not() & {
-        for (auto&& v : *this) {
-            v = ~v;
-        }
+        value_.inplace_not();
         return *this;
     }
 

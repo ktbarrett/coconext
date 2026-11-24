@@ -580,24 +580,27 @@ class DynInt {
         result ^= other;
         return result;
     }
-    DynInt operator~() const {
+    DynInt& inplace_not() {
         if (width_ == 0) {
-            return DynInt(0);
+            return *this;
         }
-        DynInt result(*this);
         if (is_native()) {
-            result.storage_.native_ = ~result.storage_.native_;
+            storage_.native_ = ~storage_.native_;
+            if constexpr (!SignedRepresentation) {
+                storage_.native_ = native_from_logical_bits(storage_.native_);
+            }
         } else {
-            bitnot(WordSpan{result.heap_words(), result.physical_width()});
-        }
-        if constexpr (!SignedRepresentation) {
-            if (result.is_native()) {
-                result.storage_.native_ =
-                    result.native_from_logical_bits(result.storage_.native_);
-            } else {
-                result.canonicalize_padding_bits();
+            bitnot(WordSpan{heap_words(), physical_width()});
+            if constexpr (!SignedRepresentation) {
+                canonicalize_padding_bits();
             }
         }
+        return *this;
+    }
+
+    DynInt operator~() const {
+        DynInt result(*this);
+        result.inplace_not();
         return result;
     }
 
