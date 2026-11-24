@@ -1036,3 +1036,28 @@ TEST(DynFixed, float_conversion_keeps_each_significand_bit) {
         -0x1p54 - 4
     );
 }
+
+TEST(DynFixed, division_guard_bits_come_from_quotient_and_remainder) {
+    auto expect_quotient = [](
+                               auto const& lhs, auto const& rhs, size_t guards, double value
+                           ) {
+        EXPECT_DOUBLE_EQ(
+            static_cast<double>(lhs.divide(rhs, round_mode::round_to_even, guards)), value
+        );
+    };
+    expect_quotient(Ufixed<3, 0>(7), Ufixed<3, 0>(13), 3, 0.5);
+    expect_quotient(Ufixed<3, 0>(7), Ufixed<3, 0>(13), 4, 0.5625);
+    expect_quotient(Ufixed<7, 4>(16), Ufixed<2, 0>(3), 2, 4.0);
+    expect_quotient(Ufixed<7, 4>(16), Ufixed<2, 0>(3), 3, 6.0);
+    expect_quotient(Ufixed<7, 4>(32), Ufixed<1, 0>(3), 2, 8.0);
+    expect_quotient(Ufixed<7, 4>(32), Ufixed<1, 0>(3), 3, 12.0);
+
+    Range const r30{3, Direction::DOWNTO, 0};
+    Range const r74{7, Direction::DOWNTO, 4};
+    expect_quotient(DynUfixed(7, r30), DynUfixed(13, r30), 3, 0.5);
+    expect_quotient(DynUfixed(7, r30), DynUfixed(13, r30), 4, 0.5625);
+    expect_quotient(DynUfixed(16, r74), DynUfixed(3, {2, Direction::DOWNTO, 0}), 2, 4.0);
+    expect_quotient(DynUfixed(16, r74), DynUfixed(3, {2, Direction::DOWNTO, 0}), 3, 6.0);
+    expect_quotient(DynUfixed(32, r74), DynUfixed(3, {1, Direction::DOWNTO, 0}), 2, 8.0);
+    expect_quotient(DynUfixed(32, r74), DynUfixed(3, {1, Direction::DOWNTO, 0}), 3, 12.0);
+}
