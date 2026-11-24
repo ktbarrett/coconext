@@ -571,16 +571,9 @@ class DynInt {
             return result;
         }
         if (is_native()) {
-            Word const source = native_physical_word();
-            Word reversed = 0;
-            reverse_bits_bigint(
-                WordSpan{
-                    std::span<Word>{&reversed, 1},
-                    width_
-            },
-                WordConstSpan{std::span<Word const>{&source, 1}, width_}
+            result.storage_.native_ = result.native_from_logical_bits(
+                reverse_word(logical_native_value()) >> (word_bits - width_)
             );
-            result.storage_.native_ = result.native_from_logical_bits(reversed);
         } else {
             reverse_bits_bigint(result.logical_mut(), logical_cref());
             result.canonicalize_padding_bits();
