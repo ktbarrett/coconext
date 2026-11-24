@@ -640,6 +640,27 @@ constexpr size_t count_trailing_zeros(WordConstSpan v) {
     return v.bit_width();
 }
 
+constexpr bool high_bits_equal(WordConstSpan v, size_t first, bool value) {
+    if (first >= v.bit_width()) {
+        return true;
+    }
+    Word const fill = value ? ~Word{0} : Word{0};
+    size_t const top = (v.bit_width() - 1) / word_bits;
+    for (size_t i = first / word_bits; i <= top; ++i) {
+        Word mask = ~Word{0};
+        if (i == first / word_bits) {
+            mask &= ~Word{0} << (first % word_bits);
+        }
+        if (i == top && v.bit_width() % word_bits != 0) {
+            mask &= (Word{1} << (v.bit_width() % word_bits)) - 1;
+        }
+        if (((v.word(i) ^ fill) & mask) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 constexpr size_t count_leading_zeros(WordConstSpan v) {
     auto d = v.data();
     size_t nw = d.size();
