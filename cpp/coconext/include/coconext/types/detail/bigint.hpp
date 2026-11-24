@@ -1461,12 +1461,7 @@ using SInt = Int<W, true>;
 template <size_t W, bool LhsSigned, bool RhsSigned>
     requires(LhsSigned != RhsSigned)
 constexpr bool operator==(Int<W, LhsSigned> const& lhs, Int<W, RhsSigned> const& rhs) {
-    for (size_t i = 0; i < W; ++i) {
-        if (lhs.get_bit(i) != rhs.get_bit(i)) {
-            return false;
-        }
-    }
-    return true;
+    return lhs.logical_bits() == rhs.logical_bits();
 }
 
 template <size_t Wa, size_t Wb>
