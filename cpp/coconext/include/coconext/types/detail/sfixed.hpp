@@ -210,14 +210,8 @@ class Sfixed {
 
             if (shift_amount > 0) {
                 bool round_bit = abs_value.get_bit(shift_amount - 1);
-                bool sticky_bit = false;
-
-                for (int i = 0; i < shift_amount - 1; ++i) {
-                    if (abs_value.get_bit(i)) {
-                        sticky_bit = true;
-                        break;
-                    }
-                }
+                bool const sticky_bit = abs_value.count_trailing_zeros()
+                                      < static_cast<size_t>(shift_amount - 1);
 
                 if (round_bit && (sticky_bit || (raw_mantissa & 1))) {
                     raw_mantissa += 1;

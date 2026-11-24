@@ -337,15 +337,10 @@ constexpr aligned_magnitude<ResultW> align_floating_magnitude(
     constexpr size_t SignificandW = std::numeric_limits<FloatType>::digits;
     int exponent = 0;
     FloatType const fraction = std::frexp(magnitude, &exponent);
-    FloatType significand = std::ldexp(fraction, static_cast<int>(SignificandW));
-    UInt<SignificandW> significand_bits{};
-    for (size_t bit = 0; bit < SignificandW && significand >= FloatType{1}; ++bit) {
-        FloatType const half = std::floor(significand / FloatType{2});
-        if (significand - half * FloatType{2} >= FloatType{1}) {
-            significand_bits.set_bit(bit, true);
-        }
-        significand = half;
-    }
+    using Significand = std::conditional_t<(SignificandW <= 64), std::uint64_t, wide_uint>;
+    UInt<SignificandW> const significand_bits(
+        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(SignificandW)))
+    );
     Range::value_type const source_right = static_cast<Range::value_type>(exponent)
                                          - static_cast<Range::value_type>(SignificandW);
     return align_magnitude<ResultW>(significand_bits, source_right, target_right);
@@ -475,14 +470,8 @@ class Ufixed {
 
             if (shift_amount > 0) {
                 bool round_bit = value_.get_bit(shift_amount - 1);
-                bool sticky_bit = false;
-
-                for (int i = 0; i < shift_amount - 1; ++i) {
-                    if (value_.get_bit(i)) {
-                        sticky_bit = true;
-                        break;
-                    }
-                }
+                bool const sticky_bit =
+                    value_.count_trailing_zeros() < static_cast<size_t>(shift_amount - 1);
 
                 if (round_bit && (sticky_bit || (raw_mantissa & 1))) {
                     raw_mantissa += 1;

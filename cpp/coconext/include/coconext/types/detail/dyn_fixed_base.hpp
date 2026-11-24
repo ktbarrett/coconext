@@ -330,15 +330,12 @@ inline aligned_magnitude align_floating_magnitude(
     constexpr size_t significand_width = std::numeric_limits<FloatType>::digits;
     int exponent = 0;
     FloatType const fraction = std::frexp(magnitude, &exponent);
-    FloatType significand = std::ldexp(fraction, static_cast<int>(significand_width));
-    DynUInt significand_bits(significand_width);
-    for (size_t bit = 0; bit < significand_width && significand >= FloatType{1}; ++bit) {
-        FloatType const half = std::floor(significand / FloatType{2});
-        if (significand - half * FloatType{2} >= FloatType{1}) {
-            significand_bits.set_bit(bit, true);
-        }
-        significand = half;
-    }
+    using Significand =
+        std::conditional_t<(significand_width <= 64), std::uint64_t, wide_uint>;
+    DynUInt const significand_bits(
+        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(significand_width))),
+        significand_width
+    );
     Range::value_type const source_right =
         static_cast<Range::value_type>(exponent)
         - static_cast<Range::value_type>(significand_width);

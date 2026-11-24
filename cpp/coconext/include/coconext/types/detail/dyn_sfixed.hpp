@@ -85,25 +85,13 @@ class DynSfixed {
         size_t const msb = magnitude.size() - magnitude.count_leading_zeros() - 1;
         size_t constexpr precision = std::numeric_limits<T>::digits;
         size_t const shift = msb >= precision ? msb - precision + 1 : 0;
-        std::uint64_t mantissa = 0;
-        size_t const retained = std::min(precision, magnitude.size() - shift);
-        for (size_t i = 0; i < retained; ++i) {
-            if (magnitude.get_bit(shift + i)) {
-                mantissa |= std::uint64_t{1} << i;
-            }
-        }
-        if (shift > 0) {
-            bool const round_bit = magnitude.get_bit(shift - 1);
-            bool sticky = false;
-            for (size_t i = 0; i + 1 < shift; ++i) {
-                if (magnitude.get_bit(i)) {
-                    sticky = true;
-                    break;
-                }
-            }
-            if (round_bit && (sticky || (mantissa & 1))) {
-                ++mantissa;
-            }
+        bool const round_bit = shift > 0 && magnitude.get_bit(shift - 1);
+        bool const sticky = shift > 1 && magnitude.count_trailing_zeros() < shift - 1;
+        magnitude >>= shift;
+        std::uint64_t mantissa =
+            DynUInt(magnitude, precision).to_native_integer<std::uint64_t>();
+        if (round_bit && (sticky || (mantissa & 1))) {
+            ++mantissa;
         }
         auto const exponent =
             static_cast<long double>(range_.right) + static_cast<long double>(shift);

@@ -1013,3 +1013,26 @@ TEST(DynFixed, scalb_moves_the_range) {
         std::invalid_argument
     );
 }
+
+TEST(DynFixed, float_conversion_keeps_each_significand_bit) {
+    double const odd = 1.0 + std::numeric_limits<double>::epsilon();
+    EXPECT_EQ(static_cast<double>(Ufixed<1, -52>(odd)), odd);
+    EXPECT_EQ(static_cast<double>(DynUfixed(odd, {1, Direction::DOWNTO, -52})), odd);
+
+    unsigned long long const tie = (1ULL << 54) + 2;
+    unsigned long long const above_tie = (1ULL << 54) + 3;
+    EXPECT_EQ(static_cast<double>(Ufixed<199, 0>(tie)), 0x1p54);
+    EXPECT_EQ(static_cast<double>(Ufixed<199, 0>(above_tie)), 0x1p54 + 4);
+    EXPECT_EQ(static_cast<double>(Sfixed<199, 0>(-static_cast<long long>(tie))), -0x1p54);
+    EXPECT_EQ(
+        static_cast<double>(Sfixed<199, 0>(-static_cast<long long>(above_tie))), -0x1p54 - 4
+    );
+    Range const wide{199, Direction::DOWNTO, 0};
+    EXPECT_EQ(static_cast<double>(DynUfixed(tie, wide)), 0x1p54);
+    EXPECT_EQ(static_cast<double>(DynUfixed(above_tie, wide)), 0x1p54 + 4);
+    EXPECT_EQ(static_cast<double>(DynSfixed(-static_cast<long long>(tie), wide)), -0x1p54);
+    EXPECT_EQ(
+        static_cast<double>(DynSfixed(-static_cast<long long>(above_tie), wide)),
+        -0x1p54 - 4
+    );
+}
