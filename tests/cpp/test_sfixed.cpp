@@ -31,7 +31,7 @@ TEST(TestSfixed, ReviewRegressions) {
     double const two_to_80 = std::ldexp(1.0, 80);
     Sfixed<100, 0> float_wide(two_to_80);
     EXPECT_DOUBLE_EQ(static_cast<double>(float_wide), two_to_80);
-    EXPECT_EQ(static_cast<unsigned>(Sfixed<100, -50>(-0.5)), 0U);
+    EXPECT_THROW((void)static_cast<unsigned>(Sfixed<100, -50>(-0.5)), std::out_of_range);
 
     Sfixed<-1, -4> pure_fraction(0);
     EXPECT_DOUBLE_EQ(static_cast<double>(pure_fraction), 0.0);
@@ -260,9 +260,23 @@ TEST(TestSfixed, BooleanConversion) {
 
 TEST(TestSfixed, NumericEgress) {
     Sfixed<4, -4> val(-5.9375);
-    EXPECT_EQ(static_cast<int>(val), -5);
-    EXPECT_EQ(static_cast<short>(val), -5);
-    EXPECT_EQ(static_cast<long long>(val), -5LL);
+    EXPECT_THROW((void)static_cast<int>(val), std::out_of_range);
+    EXPECT_THROW((void)static_cast<long long>(val), std::out_of_range);
+    static_assert(!noexcept(static_cast<int>(val)));
+    EXPECT_EQ(
+        static_cast<int>(
+            val.resize<4, 0>(overflow_mode::saturate, round_mode::round_to_zero)
+        ),
+        -5
+    );
+    EXPECT_EQ(
+        static_cast<int>(val.resize<4, 0>(overflow_mode::saturate, round_mode::truncate)),
+        -6
+    );
+    Sfixed<4, -4> whole(-5.0);
+    EXPECT_EQ(static_cast<int>(whole), -5);
+    EXPECT_EQ(static_cast<short>(whole), -5);
+    EXPECT_EQ(static_cast<long long>(whole), -5LL);
 
     Sfixed<7, 0> val_int(-100);
     EXPECT_EQ(static_cast<signed char>(val_int), -100);
@@ -274,7 +288,8 @@ TEST(TestSfixed, NumericEgress) {
     EXPECT_THROW((void)static_cast<signed char>(large_val), std::out_of_range);
 
     Sfixed<100, -50> wide_val(-5.9375);
-    EXPECT_EQ(static_cast<int>(wide_val), -5);
+    EXPECT_THROW((void)static_cast<int>(wide_val), std::out_of_range);
+    EXPECT_EQ(static_cast<int>(Sfixed<100, -50>(-5.0)), -5);
     Sfixed<100, -50> wide_huge(1);
     wide_huge <<= 65;
     EXPECT_EQ(
@@ -296,8 +311,7 @@ TEST(TestSfixed, FloatEgress) {
     static_assert(noexcept(static_cast<float>(val_m)), "float conversion must be noexcept");
 
     Sfixed<3, -4> val_s(-2.5);
-    EXPECT_EQ(int(val_s), -2);
-    EXPECT_EQ((int)val_s, -2);
+    EXPECT_THROW((void)int(val_s), std::out_of_range);
     EXPECT_DOUBLE_EQ(double(val_s), -2.5);
 
     Sfixed<100, -50> wide_float(-5.0625);

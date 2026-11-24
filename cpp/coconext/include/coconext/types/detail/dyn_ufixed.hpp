@@ -41,6 +41,11 @@ class DynUfixed {
         constexpr size_t target_width = sizeof(T) * CHAR_BIT;
         auto aligned =
             dyn_fixed_detail::align_magnitude(value_, range_.right, 0, target_width + 1);
+        if (aligned.discarded) {
+            throw std::out_of_range(
+                "fixed-point value has a nonzero fraction; resize to an integer range first"
+            );
+        }
         bool const target_signed = std::numeric_limits<T>::is_signed;
         bool out_of_range = aligned.overflow;
         if (target_signed) {

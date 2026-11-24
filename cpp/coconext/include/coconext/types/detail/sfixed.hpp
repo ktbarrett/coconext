@@ -61,6 +61,14 @@ class Sfixed {
         static_assert(
             R.length() > 0, "Sfixed<0> has no integer value, cannot convert to native int"
         );
+        if constexpr (R.right < 0) {
+            if (value_.count_trailing_zeros() < static_cast<size_t>(-R.right)) {
+                throw std::out_of_range(
+                    "fixed-point value has a nonzero fraction; resize to an integer range "
+                    "first"
+                );
+            }
+        }
 
         if constexpr (R.right > 0) {
             constexpr Range IntegerRange{R.left, Direction::DOWNTO, 0};
@@ -536,7 +544,7 @@ class Sfixed {
     }
 
     explicit constexpr operator signed char() const noexcept(
-        R.left <= std::numeric_limits<signed char>::digits
+        R.left <= std::numeric_limits<signed char>::digits && R.right >= 0
     ) {
         return to_native_int<signed char>();
     }
@@ -546,7 +554,7 @@ class Sfixed {
     }
 
     explicit constexpr operator short() const noexcept(
-        R.left <= std::numeric_limits<short>::digits
+        R.left <= std::numeric_limits<short>::digits && R.right >= 0
     ) {
         return to_native_int<short>();
     }
@@ -556,7 +564,7 @@ class Sfixed {
     }
 
     explicit constexpr operator int() const noexcept(
-        R.left <= std::numeric_limits<int>::digits
+        R.left <= std::numeric_limits<int>::digits && R.right >= 0
     ) {
         return to_native_int<int>();
     }
@@ -566,7 +574,7 @@ class Sfixed {
     }
 
     explicit constexpr operator long() const noexcept(
-        R.left <= std::numeric_limits<long>::digits
+        R.left <= std::numeric_limits<long>::digits && R.right >= 0
     ) {
         return to_native_int<long>();
     }
@@ -576,7 +584,7 @@ class Sfixed {
     }
 
     explicit constexpr operator long long() const noexcept(
-        R.left <= std::numeric_limits<long long>::digits
+        R.left <= std::numeric_limits<long long>::digits && R.right >= 0
     ) {
         return to_native_int<long long>();
     }
@@ -587,7 +595,7 @@ class Sfixed {
 
 #if defined(__SIZEOF_INT128__)
     explicit constexpr operator __int128_t() const noexcept(
-        R.left <= std::numeric_limits<__int128_t>::digits
+        R.left <= std::numeric_limits<__int128_t>::digits && R.right >= 0
     ) {
         return to_native_int<__int128_t>();
     }

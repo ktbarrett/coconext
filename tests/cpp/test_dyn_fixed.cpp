@@ -276,14 +276,31 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
     DynUfixed u(5.0625, fractional);
     DynSfixed s(-5.0625, fractional);
 
-    EXPECT_EQ(static_cast<int>(u), 5);
-    EXPECT_EQ(static_cast<int>(s), -5);
-    EXPECT_EQ(static_cast<unsigned>(u), 5U);
+    EXPECT_THROW(static_cast<void>(static_cast<int>(u)), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(static_cast<int>(s)), std::out_of_range);
+    Range const integer_range{4, Direction::DOWNTO, 0};
+    EXPECT_EQ(
+        static_cast<int>(
+            u.resize(integer_range, overflow_mode::saturate, round_mode::truncate)
+        ),
+        5
+    );
+    EXPECT_EQ(
+        static_cast<int>(
+            s.resize(integer_range, overflow_mode::saturate, round_mode::round_to_zero)
+        ),
+        -5
+    );
+    DynUfixed const whole_u(5.0, fractional);
+    DynSfixed const whole_s(-5.0, fractional);
+    EXPECT_EQ(static_cast<int>(whole_u), 5);
+    EXPECT_EQ(static_cast<int>(whole_s), -5);
+    EXPECT_EQ(static_cast<unsigned>(whole_u), 5U);
 #if defined(__SIZEOF_INT128__)
-    EXPECT_TRUE(static_cast<__uint128_t>(u) == __uint128_t{5});
-    EXPECT_TRUE(static_cast<__int128_t>(s) == __int128_t{-5});
+    EXPECT_TRUE(static_cast<__uint128_t>(whole_u) == __uint128_t{5});
+    EXPECT_TRUE(static_cast<__int128_t>(whole_s) == __int128_t{-5});
 #endif
-    EXPECT_THROW(static_cast<void>(static_cast<unsigned>(s)), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(static_cast<unsigned>(whole_s)), std::out_of_range);
     EXPECT_THROW(
         static_cast<void>(
             static_cast<signed char>(DynUfixed(300, {11, Direction::DOWNTO, 0}))
