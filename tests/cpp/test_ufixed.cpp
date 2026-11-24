@@ -314,10 +314,21 @@ TEST(TestUfixed, BooleanConversion) {
 
 TEST(TestUfixed, NumericEgress) {
     Ufixed<3, -4> val(5.9375);
-    EXPECT_EQ(static_cast<int>(val), 5);
-    EXPECT_EQ(static_cast<unsigned int>(val), 5u);
-    EXPECT_EQ(static_cast<short>(val), 5);
-    EXPECT_EQ(static_cast<long long>(val), 5LL);
+    EXPECT_THROW((void)static_cast<int>(val), std::out_of_range);
+    EXPECT_THROW((void)static_cast<unsigned int>(val), std::out_of_range);
+    EXPECT_THROW((void)static_cast<long long>(val), std::out_of_range);
+    static_assert(!noexcept(static_cast<int>(val)));
+    EXPECT_EQ(
+        static_cast<int>(val.resize<3, 0>(overflow_mode::saturate, round_mode::truncate)), 5
+    );
+    EXPECT_EQ(
+        static_cast<int>(val.resize<4, 0>(overflow_mode::saturate, round_mode::round)), 6
+    );
+    Ufixed<3, -4> whole(5.0);
+    EXPECT_EQ(static_cast<int>(whole), 5);
+    EXPECT_EQ(static_cast<unsigned int>(whole), 5u);
+    EXPECT_EQ(static_cast<short>(whole), 5);
+    EXPECT_EQ(static_cast<long long>(whole), 5LL);
 
     Ufixed<7, 0> val_int(200);
     EXPECT_EQ(static_cast<unsigned char>(val_int), 200);
@@ -329,7 +340,8 @@ TEST(TestUfixed, NumericEgress) {
     EXPECT_THROW((void)static_cast<signed char>(large_val), std::out_of_range);
 
     Ufixed<100, -50> wide_val(5.9375);
-    EXPECT_EQ(static_cast<int>(wide_val), 5);
+    EXPECT_THROW((void)static_cast<int>(wide_val), std::out_of_range);
+    EXPECT_EQ(static_cast<int>(Ufixed<100, -50>(5.0)), 5);
     Ufixed<100, -50> wide_huge(1);
     wide_huge <<= 65;
     EXPECT_THROW((void)static_cast<unsigned long long>(wide_huge), std::out_of_range);
@@ -355,9 +367,7 @@ TEST(TestUfixed, FloatEgress) {
     );
 
     Ufixed<3, -4> val_s(2.5);
-    EXPECT_EQ(int(val_s), 2);
-    EXPECT_EQ((int)val_s, 2);
-    EXPECT_EQ(static_cast<int>(val_s), 2);
+    EXPECT_THROW((void)int(val_s), std::out_of_range);
     EXPECT_DOUBLE_EQ(double(val_s), 2.5);
 
     Ufixed<100, -50> wide_float(5.0625);

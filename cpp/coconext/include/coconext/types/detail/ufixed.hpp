@@ -433,6 +433,14 @@ class Ufixed {
         static_assert(
             R.length() > 0, "Ufixed<0> has no integer value, cannot convert to native int"
         );
+        if constexpr (R.right < 0) {
+            if (value_.count_trailing_zeros() < static_cast<size_t>(-R.right)) {
+                throw std::out_of_range(
+                    "fixed-point value has a nonzero fraction; resize to an integer range "
+                    "first"
+                );
+            }
+        }
 
         if constexpr (R.right > 0) {
             constexpr Range IntegerRange{R.left, Direction::DOWNTO, 0};
@@ -787,63 +795,63 @@ class Ufixed {
     }
 
     explicit constexpr operator signed char() const noexcept(
-        R.left < std::numeric_limits<signed char>::digits
+        R.left < std::numeric_limits<signed char>::digits && R.right >= 0
     ) {
         return to_native_int<signed char>();
     }
     explicit constexpr operator unsigned char() const noexcept(
-        R.left < std::numeric_limits<unsigned char>::digits
+        R.left < std::numeric_limits<unsigned char>::digits && R.right >= 0
     ) {
         return to_native_int<unsigned char>();
     }
     explicit constexpr operator short() const noexcept(
-        R.left < std::numeric_limits<short>::digits
+        R.left < std::numeric_limits<short>::digits && R.right >= 0
     ) {
         return to_native_int<short>();
     }
     explicit constexpr operator unsigned short() const noexcept(
-        R.left < std::numeric_limits<unsigned short>::digits
+        R.left < std::numeric_limits<unsigned short>::digits && R.right >= 0
     ) {
         return to_native_int<unsigned short>();
     }
     explicit constexpr operator int() const noexcept(
-        R.left < std::numeric_limits<int>::digits
+        R.left < std::numeric_limits<int>::digits && R.right >= 0
     ) {
         return to_native_int<int>();
     }
     explicit constexpr operator unsigned int() const noexcept(
-        R.left < std::numeric_limits<unsigned int>::digits
+        R.left < std::numeric_limits<unsigned int>::digits && R.right >= 0
     ) {
         return to_native_int<unsigned int>();
     }
     explicit constexpr operator long() const noexcept(
-        R.left < std::numeric_limits<long>::digits
+        R.left < std::numeric_limits<long>::digits && R.right >= 0
     ) {
         return to_native_int<long>();
     }
     explicit constexpr operator unsigned long() const noexcept(
-        R.left < std::numeric_limits<unsigned long>::digits
+        R.left < std::numeric_limits<unsigned long>::digits && R.right >= 0
     ) {
         return to_native_int<unsigned long>();
     }
     explicit constexpr operator long long() const noexcept(
-        R.left < std::numeric_limits<long long>::digits
+        R.left < std::numeric_limits<long long>::digits && R.right >= 0
     ) {
         return to_native_int<long long>();
     }
     explicit constexpr operator unsigned long long() const noexcept(
-        R.left < std::numeric_limits<unsigned long long>::digits
+        R.left < std::numeric_limits<unsigned long long>::digits && R.right >= 0
     ) {
         return to_native_int<unsigned long long>();
     }
 #if defined(__SIZEOF_INT128__)
     explicit constexpr operator __int128_t() const noexcept(
-        R.left < std::numeric_limits<__int128_t>::digits
+        R.left < std::numeric_limits<__int128_t>::digits && R.right >= 0
     ) {
         return to_native_int<__int128_t>();
     }
     explicit constexpr operator __uint128_t() const noexcept(
-        R.left < std::numeric_limits<__uint128_t>::digits
+        R.left < std::numeric_limits<__uint128_t>::digits && R.right >= 0
     ) {
         return to_native_int<__uint128_t>();
     }

@@ -46,6 +46,11 @@ class DynSfixed {
         auto magnitude = dyn_fixed_detail::unsigned_magnitude(value_);
         auto aligned =
             dyn_fixed_detail::align_magnitude(magnitude, range_.right, 0, target_width + 1);
+        if (aligned.discarded) {
+            throw std::out_of_range(
+                "fixed-point value has a nonzero fraction; resize to an integer range first"
+            );
+        }
 
         if constexpr (std::numeric_limits<T>::is_signed) {
             DynUInt limit(target_width + 1);
