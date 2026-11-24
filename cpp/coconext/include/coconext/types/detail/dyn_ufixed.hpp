@@ -235,6 +235,11 @@ class DynUfixed {
         return reinterpreted<DynUfixed>(std::move(*this));
     }
 
+    [[nodiscard]] DynUfixed scalb(Range::value_type n) const {
+        require_downto_operands(range_);
+        return DynUfixed(value_, scaled_range(range_, n));
+    }
+
     [[nodiscard]] DynUfixed resize(
         Range target,
         overflow_mode overflow = overflow_mode::saturate,

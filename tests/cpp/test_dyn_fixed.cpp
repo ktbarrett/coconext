@@ -954,3 +954,51 @@ TEST(DynFixed, bit_containers_from_bit_ranges) {
         BitVector(Ufixed<3, -4>(1.5), Range{3, Direction::DOWNTO, 0}), std::invalid_argument
     );
 }
+
+template <typename T, Range::value_type N>
+concept HasScalb = requires(T const& x) { x.template scalb<N>(); };
+
+TEST(DynFixed, scalb_moves_the_range) {
+    constexpr auto max = std::numeric_limits<Range::value_type>::max();
+    constexpr auto min = std::numeric_limits<Range::value_type>::min();
+
+    Ufixed<2, -2> const half(0.5);
+    auto const two = half.scalb<2>();
+    static_assert(std::is_same_v<decltype(two), Ufixed<4, 0> const>);
+    EXPECT_DOUBLE_EQ(static_cast<double>(two), 2.0);
+    EXPECT_EQ(detail::storage(two), detail::storage(half));
+    EXPECT_DOUBLE_EQ(static_cast<double>(half.scalb<-1>()), 0.25);
+    Sfixed<3, -2> const negative(-1.5);
+    auto const scaled = negative.scalb<3>();
+    static_assert(std::is_same_v<decltype(scaled), Sfixed<6, 1> const>);
+    EXPECT_DOUBLE_EQ(static_cast<double>(scaled), -12.0);
+    static_assert(HasScalb<Ufixed<Range{max, Direction::DOWNTO, max - 3}>, 0>);
+    static_assert(!HasScalb<Ufixed<Range{max, Direction::DOWNTO, max - 3}>, 1>);
+    static_assert(!HasScalb<Sfixed<Range{min + 3, Direction::DOWNTO, min}>, -1>);
+
+    DynUfixed const dyn_half(0.5, {2, Direction::DOWNTO, -2});
+    DynUfixed const dyn_two = dyn_half.scalb(2);
+    EXPECT_EQ(dyn_two.range(), (Range{4, Direction::DOWNTO, 0}));
+    EXPECT_DOUBLE_EQ(static_cast<double>(dyn_two), 2.0);
+    DynSfixed const dyn_scaled = DynSfixed(-1.5, {3, Direction::DOWNTO, -2}).scalb(-3);
+    EXPECT_EQ(dyn_scaled.range(), (Range{0, Direction::DOWNTO, -5}));
+    EXPECT_DOUBLE_EQ(static_cast<double>(dyn_scaled), -0.1875);
+    EXPECT_THROW(
+        static_cast<void>(BitVector("0001", Range{max, Direction::DOWNTO, max - 3})
+                              .as<DynUfixed>()
+                              .scalb(1)),
+        std::overflow_error
+    );
+    EXPECT_THROW(
+        static_cast<void>(BitVector("0001", Range{min + 3, Direction::DOWNTO, min})
+                              .as<DynSfixed>()
+                              .scalb(-1)),
+        std::overflow_error
+    );
+    EXPECT_THROW(
+        static_cast<void>(
+            BitVector("0001", Range{0, Direction::TO, 3}).as<DynUfixed>().scalb(1)
+        ),
+        std::invalid_argument
+    );
+}
