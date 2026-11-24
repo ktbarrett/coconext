@@ -80,51 +80,21 @@ constexpr aligned_magnitude<ResultW> align_magnitude(
 
     if constexpr (SourceW == 0) {
         return result;
-    } else if (source_right >= target_right) {
-        // The destination has at least as many fractional positions, so the
-        // source magnitude is shifted left. Copy only bits represented by the
-        // finite result and inspect the rest directly for overflow.
-        size_t const shift = index_distance(source_right, target_right);
-        size_t const copied_source_bits =
-            shift < ResultW ? std::min(SourceW, ResultW - shift) : 0;
-        for (size_t i = 0; i < copied_source_bits; ++i) {
-            result.bits.set_bit(i + shift, source.get_bit(i));
-        }
-        for (size_t i = copied_source_bits; i < SourceW; ++i) {
-            if (source.get_bit(i)) {
-                result.overflow = true;
-                break;
-            }
-        }
     } else {
-        // The destination has fewer fractional positions. Model a logical
-        // right shift without ever indexing past SourceW, even when the two
-        // ranges are separated by billions of binary positions.
-        size_t const drop = index_distance(target_right, source_right);
-        size_t const remaining = drop < SourceW ? SourceW - drop : 0;
-        size_t const copied_source_bits = std::min(remaining, ResultW);
-        for (size_t i = 0; i < copied_source_bits; ++i) {
-            result.bits.set_bit(i, source.get_bit(i + drop));
+        size_t const source_length = SourceW - source.count_leading_zeros();
+        if (source_right >= target_right) {
+            size_t const shift = index_distance(source_right, target_right);
+            size_t const kept = shift < ResultW ? ResultW - shift : 0;
+            result.bits = UInt<ResultW>(source) << shift;
+            result.overflow = source_length > kept;
+        } else {
+            size_t const drop = index_distance(target_right, source_right);
+            result.bits = UInt<ResultW>(source >> drop);
+            result.overflow = source_length > drop && source_length - drop > ResultW;
+            result.half_bit = drop <= SourceW && source.get_bit(drop - 1);
+            result.lower_bits = source.count_trailing_zeros() < std::min(SourceW, drop - 1);
+            result.discarded = result.half_bit || result.lower_bits;
         }
-        if (remaining > ResultW) {
-            size_t const first_overflow_bit = drop + ResultW;
-            for (size_t i = first_overflow_bit; i < SourceW; ++i) {
-                if (source.get_bit(i)) {
-                    result.overflow = true;
-                    break;
-                }
-            }
-        }
-
-        result.half_bit = drop <= SourceW && source.get_bit(drop - 1);
-        size_t const lower_count = std::min(SourceW, drop - 1);
-        for (size_t i = 0; i < lower_count; ++i) {
-            if (source.get_bit(i)) {
-                result.lower_bits = true;
-                break;
-            }
-        }
-        result.discarded = result.half_bit || result.lower_bits;
     }
 
     return result;

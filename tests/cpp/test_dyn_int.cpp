@@ -1191,3 +1191,21 @@ TYPED_TEST(DynIntegerIteration, to_range_rejects_integer_operations) {
 TEST(DynInt, wrapping_negate_clears_unused_bits) {
     EXPECT_EQ(DynUInt::wrapping_negate(DynUInt(1, 121)), ~DynUInt(121));
 }
+
+TEST(DynInt, extract_reads_a_bit_range) {
+    DynUInt wide(200);
+    for (size_t bit : {69, 70, 100, 135, 199}) {
+        wide.set_bit(bit, true);
+    }
+    auto const middle = wide.extract(70, 66);
+    EXPECT_EQ(middle.size(), 66);
+    EXPECT_EQ(middle.popcount(), 3);
+    EXPECT_TRUE(middle.get_bit(0));
+    EXPECT_TRUE(middle.get_bit(30));
+    EXPECT_TRUE(middle.get_bit(65));
+
+    EXPECT_EQ(wide.extract(190, 20).to_native_integer<uint32_t>(), uint32_t{1} << 9);
+    EXPECT_EQ(wide.extract(200, 8), DynUInt(8));
+    EXPECT_EQ(DynUInt(0b101100, 8).extract(2, 4).to_native_integer<int>(), 0b1011);
+    EXPECT_EQ(DynSInt(-2, 8).extract(1, 3).to_native_integer<int>(), -1);
+}
