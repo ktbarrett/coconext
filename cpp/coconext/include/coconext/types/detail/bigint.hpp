@@ -973,7 +973,12 @@ class Int {
 
     constexpr Int reverse() const {
         Int result;
-        if constexpr (W > 0) {
+        if constexpr (W > 0 && physical_width <= word_bits) {
+            result.storage_ = static_cast<IntType>(
+                reverse_word(static_cast<Word>(logical_native_value())) >> (word_bits - W)
+            );
+            result.canonicalize_padding();
+        } else if constexpr (W > 0) {
             NativeBuffer source_buffer{};
             NativeBuffer result_buffer{};
             reverse_bits_bigint(
