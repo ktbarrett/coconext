@@ -667,6 +667,23 @@ class DynInt {
         return DynInt(*this, target);
     }
 
+    DynInt extract(size_t first, size_t width) const {
+        DynInt result(width);
+        if (width == 0 || first >= width_) {
+            return result;
+        }
+        NativeBuffer source_buffer{};
+        NativeBuffer result_buffer{};
+        WordConstSpan const source{physical_cref(source_buffer).data(), width_};
+        auto output = result.physical_mut(result_buffer);
+        for (size_t i = 0; i < output.num_words(); ++i) {
+            output.data()[i] = extract_bits(source, first + i * word_bits, word_bits);
+        }
+        result.finish_output(result_buffer);
+        result.canonicalize_padding_bits();
+        return result;
+    }
+
     DynInt<false> saturate_unsigned(size_t target) const
         requires(!SignedRepresentation)
     {

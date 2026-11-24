@@ -140,6 +140,7 @@ inline DynSInt shift_left_widened(DynSInt const& value, size_t shift) {
 
 struct aligned_magnitude {
     explicit aligned_magnitude(size_t width) : bits(width) {}
+    explicit aligned_magnitude(DynUInt value) : bits(std::move(value)) {}
 
     DynUInt bits;
     bool overflow = false;
@@ -160,51 +161,23 @@ inline aligned_magnitude align_magnitude(
         );
     }
 
-    aligned_magnitude result(result_width);
     size_t const source_width = source.size();
-    if (source_width == 0) {
-        return result;
-    }
-
+    size_t const source_length = source_width - source.count_leading_zeros();
     if (source_right >= target_right) {
         size_t const shift = index_distance(source_right, target_right);
-        size_t const copied =
-            shift < result_width ? std::min(source_width, result_width - shift) : 0;
-        for (size_t i = 0; i < copied; ++i) {
-            result.bits.set_bit(i + shift, source.get_bit(i));
-        }
-        for (size_t i = copied; i < source_width; ++i) {
-            if (source.get_bit(i)) {
-                result.overflow = true;
-                break;
-            }
-        }
+        size_t const kept = shift < result_width ? result_width - shift : 0;
+        DynUInt bits(source, result_width);
+        bits <<= shift;
+        aligned_magnitude result(std::move(bits));
+        result.overflow = source_length > kept;
         return result;
     }
 
     size_t const drop = index_distance(target_right, source_right);
-    size_t const remaining = drop < source_width ? source_width - drop : 0;
-    size_t const copied = std::min(remaining, result_width);
-    for (size_t i = 0; i < copied; ++i) {
-        result.bits.set_bit(i, source.get_bit(i + drop));
-    }
-    if (remaining > result_width) {
-        for (size_t i = drop + result_width; i < source_width; ++i) {
-            if (source.get_bit(i)) {
-                result.overflow = true;
-                break;
-            }
-        }
-    }
-
+    aligned_magnitude result(source.extract(drop, result_width));
+    result.overflow = source_length > drop && source_length - drop > result_width;
     result.half_bit = drop <= source_width && source.get_bit(drop - 1);
-    size_t const lower_count = std::min(source_width, drop - 1);
-    for (size_t i = 0; i < lower_count; ++i) {
-        if (source.get_bit(i)) {
-            result.lower_bits = true;
-            break;
-        }
-    }
+    result.lower_bits = source.count_trailing_zeros() < std::min(source_width, drop - 1);
     result.discarded = result.half_bit || result.lower_bits;
     return result;
 }

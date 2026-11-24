@@ -333,6 +333,17 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
         ),
         10
     );
+    DynSfixed const wide_negative(-5.25, {9, Direction::DOWNTO, -60});
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(wide_negative.resize({12, Direction::DOWNTO, -70})), -5.25
+    );
+    DynUfixed even_tie(10.5, {10, Direction::DOWNTO, -10});
+    EXPECT_EQ(
+        static_cast<int>(
+            even_tie.resize(integer, overflow_mode::saturate, round_mode::round_to_even)
+        ),
+        10
+    );
 
     DynSfixed negative(-9.5, {10, Direction::DOWNTO, -10});
     EXPECT_EQ(
