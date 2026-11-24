@@ -609,6 +609,7 @@ class DynInt {
                 value.native_from_logical_bits(NativeUInt{0} - value.storage_.native_);
         } else {
             detail::negate(value.heap_physical_mut());
+            value.canonicalize_padding_bits();
         }
         return value;
     }

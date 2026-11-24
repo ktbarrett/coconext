@@ -1172,3 +1172,7 @@ TYPED_TEST(DynIntegerIteration, to_range_rejects_integer_operations) {
     EXPECT_EQ(to_value, to_value);
     EXPECT_TRUE(static_cast<bool>(to_value));
 }
+
+TEST(DynInt, wrapping_negate_clears_unused_bits) {
+    EXPECT_EQ(DynUInt::wrapping_negate(DynUInt(1, 121)), ~DynUInt(121));
+}
