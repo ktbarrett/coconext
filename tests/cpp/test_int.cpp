@@ -42,6 +42,13 @@ TEST(Int, storage_tiers_and_formatting) {
     EXPECT_THROW(detail::UInt<200>("0x" + std::string(51, 'F')), std::out_of_range);
 }
 
+TEST(Int, equality_across_signedness_compares_bits) {
+    static_assert(detail::SInt<7>(-1) == ~detail::UInt<7>{});
+    static_assert(!(detail::SInt<7>(-1) == detail::UInt<7>(1)));
+    EXPECT_TRUE(detail::SInt<129>(-1) == ~detail::UInt<129>{});
+    EXPECT_FALSE(detail::SInt<129>(-2) == ~detail::UInt<129>{});
+}
+
 TEST(Int, runtime_edge_paths) {
     detail::UInt<8> native(0xAB);
     EXPECT_EQ(native.to_binary_string(4), "1010.1011");
