@@ -389,40 +389,25 @@ class DynInt {
             negative = is_negative();
         }
 
-        bool fits = true;
-        if constexpr (target_signed) {
-            if constexpr (SignedRepresentation) {
-                if (width_ > native_bits) {
-                    for (size_t i = native_bits - 1; i < width_; ++i) {
-                        fits &= get_bit(i) == negative;
-                    }
-                }
-            } else if (width_ >= native_bits) {
-                for (size_t i = native_bits - 1; i < width_; ++i) {
-                    fits &= !get_bit(i);
-                }
-            }
-        } else {
-            if constexpr (SignedRepresentation) {
-                fits &= !negative;
-            }
-            if (width_ > native_bits) {
-                for (size_t i = native_bits; i < width_; ++i) {
-                    fits &= !get_bit(i);
-                }
-            }
-        }
+        Word const native_word = is_native() ? native_physical_word() : Word{0};
+        WordConstSpan const view = is_native()
+                                     ? WordConstSpan{std::span<Word const>{&native_word, 1}, width_}
+                                     : logical_cref();
+        bool const fits = target_signed
+                            ? high_bits_equal(view, native_bits - 1, negative)
+                            : !negative && high_bits_equal(view, native_bits, false);
         if (!fits) {
             throw std::out_of_range("Value outside destination native type range");
         }
 
-        wide_uint bits = 0;
-        size_t const bits_to_copy = std::min(width_, native_bits);
-        for (size_t i = 0; i < bits_to_copy; ++i) {
-            if (get_bit(i)) {
-                bits |= wide_uint{1} << i;
+        wide_uint bits = static_cast<wide_uint>(view.word(0));
+#if defined(__SIZEOF_INT128__)
+        if constexpr (native_bits > word_bits) {
+            if (view.num_words() > 1) {
+                bits |= static_cast<wide_uint>(view.word(1)) << word_bits;
             }
         }
+#endif
 
         if constexpr (target_signed) {
             if (negative) {

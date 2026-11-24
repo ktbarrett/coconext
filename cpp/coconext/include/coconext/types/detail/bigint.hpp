@@ -469,29 +469,11 @@ class Int {
             negative = is_negative();
         }
 
-        bool fits = true;
-        if constexpr (target_signed) {
-            if constexpr (SignedRepresentation) {
-                if constexpr (W > native_bits) {
-                    for (size_t i = native_bits - 1; i < W; ++i) {
-                        fits &= get_bit(i) == negative;
-                    }
-                }
-            } else if constexpr (W >= native_bits) {
-                for (size_t i = native_bits - 1; i < W; ++i) {
-                    fits &= !get_bit(i);
-                }
-            }
-        } else {
-            if constexpr (SignedRepresentation) {
-                fits &= !negative;
-            }
-            if constexpr (W > native_bits) {
-                for (size_t i = native_bits; i < W; ++i) {
-                    fits &= !get_bit(i);
-                }
-            }
-        }
+        NativeBuffer buffer{};
+        WordConstSpan const view{physical_wide_cref(buffer).data(), W};
+        bool const fits = target_signed
+                            ? high_bits_equal(view, native_bits - 1, negative)
+                            : !negative && high_bits_equal(view, native_bits, false);
         if (!fits) {
             throw std::out_of_range("Value outside destination native type range");
         }

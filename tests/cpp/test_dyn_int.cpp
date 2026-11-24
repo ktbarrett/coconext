@@ -976,6 +976,23 @@ TEST(DynInt, wrapper_construction_and_shift_errors) {
     );
 }
 
+TEST(DynInt, native_conversion_checks_each_high_bit) {
+    EXPECT_THROW(
+        static_cast<void>((DynUInt(1, 200) << 199).to_native_integer<unsigned long long>()),
+        std::out_of_range
+    );
+    EXPECT_THROW(
+        static_cast<void>(
+            DynSInt(std::uint64_t{1} << 63, 65).to_native_integer<long long>()
+        ),
+        std::out_of_range
+    );
+    EXPECT_EQ(
+        DynSInt(std::numeric_limits<long long>::min(), 65).to_native_integer<long long>(),
+        std::numeric_limits<long long>::min()
+    );
+}
+
 TEST(DynInt, width_above_range_limit_throws) {
     constexpr size_t limit =
         static_cast<size_t>(std::numeric_limits<Range::value_type>::max());
