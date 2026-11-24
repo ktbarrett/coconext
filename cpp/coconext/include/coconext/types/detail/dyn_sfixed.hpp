@@ -335,11 +335,10 @@ class DynSfixed {
     size_t size() const noexcept { return range_.length(); }
 
     DynSfixed reverse() const {
-        auto logical = value_.logical_bits();
-        auto raw = range().direction == Direction::TO
-                     ? detail::dyn_fixed_detail::reverse_bits(logical)
-                     : std::move(logical);
-        return detail::DynSfixed(detail::DynSInt(raw), range().reverse());
+        return DynSfixed(
+            range().direction == Direction::TO ? value_.reverse() : value_,
+            range().reverse()
+        );
     }
 
     Bit and_reduce() const { return value_.popcount() == size() ? Bit::_1 : Bit::_0; }

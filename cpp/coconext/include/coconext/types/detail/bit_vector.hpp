@@ -111,11 +111,7 @@ class Vector<Bit> {
     }
     Vector(char const* s, Range r) : Vector(std::string_view(s), r) {}
 
-    Vector reverse() const {
-        Vector result(range().reverse());
-        std::ranges::reverse_copy(*this, result.begin());
-        return result;
-    }
+    Vector reverse() const { return Vector(value_.reverse(), range().reverse()); }
 
     Vector& inplace_not() & {
         value_.inplace_not();
