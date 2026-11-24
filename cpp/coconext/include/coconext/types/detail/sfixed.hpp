@@ -430,6 +430,12 @@ class Sfixed {
         }
     }
 
+    template <Range::value_type N>
+    [[nodiscard]] constexpr Sfixed<scaled_range(R, N)> scalb() const {
+        require_downto_operands<R>();
+        return Sfixed<scaled_range(R, N)>(value_);
+    }
+
     template <auto... Args>
         requires(sizeof...(Args) > 0 && sizeof...(Args) <= 3)
     [[nodiscard]] constexpr auto resize(

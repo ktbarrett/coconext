@@ -5,6 +5,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 
@@ -34,6 +35,17 @@ inline constexpr bool is_coconext_ufixed_v = false;
 
 template <Range R>
 inline constexpr bool is_coconext_ufixed_v<detail::Ufixed<R>> = true;
+
+constexpr Range scaled_range(Range range, Range::value_type n) {
+    Range::value_type const high = std::max(range.left, range.right);
+    Range::value_type const low = std::min(range.left, range.right);
+    if (n > 0 ? high > std::numeric_limits<Range::value_type>::max() - n
+              : low < std::numeric_limits<Range::value_type>::min() - n)
+    {
+        throw std::overflow_error("scalb result range does not fit in Range::value_type");
+    }
+    return Range{range.left + n, range.direction, range.right + n};
+}
 
 template <size_t W>
 struct aligned_magnitude {
@@ -702,6 +714,12 @@ class Ufixed {
         } else {
             value_ = aligned.bits.template truncate<R.length()>();
         }
+    }
+
+    template <Range::value_type N>
+    [[nodiscard]] constexpr Ufixed<scaled_range(R, N)> scalb() const {
+        require_downto_operands<R>();
+        return Ufixed<scaled_range(R, N)>(value_);
     }
 
     template <auto... Args>
