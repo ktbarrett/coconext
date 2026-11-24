@@ -293,37 +293,32 @@ class Signed {
 #endif
 
     template <NativeInteger ShiftType>
-    constexpr Signed<R> operator<<(ShiftType const& shift_amount) const {
-        require_downto_operands<R>();
-        size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
-
-        if (safe_shift >= R.length()) {
-            return Signed<R>(0);
-        }
-
-        return Signed<R>(value_ << safe_shift);
+    constexpr Signed<R> operator<<(ShiftType const& amount) const {
+        Signed<R> result(*this);
+        result <<= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr Signed<R> operator>>(ShiftType const& shift_amount) const {
-        require_downto_operands<R>();
-        size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
-
-        if (safe_shift >= R.length()) {
-            return Signed<R>(value_ >> (R.length() > 0 ? R.length() - 1 : 0));
-        }
-
-        return Signed<R>(value_ >> safe_shift);
+    constexpr Signed<R> operator>>(ShiftType const& amount) const {
+        Signed<R> result(*this);
+        result >>= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr Signed<R>& operator<<=(ShiftType const& amt) {
-        *this = *this << amt;
+    constexpr Signed<R>& operator<<=(ShiftType const& amount) {
+        require_downto_operands<R>();
+        static_assert(R.length() > 0, "shift on Signed with a null range is undefined");
+        value_ <<= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
+
     template <NativeInteger ShiftType>
-    constexpr Signed<R>& operator>>=(ShiftType const& amt) {
-        *this = *this >> amt;
+    constexpr Signed<R>& operator>>=(ShiftType const& amount) {
+        require_downto_operands<R>();
+        static_assert(R.length() > 0, "shift on Signed with a null range is undefined");
+        value_ >>= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 

@@ -457,23 +457,30 @@ class DynSfixed {
 
     template <NativeInteger ShiftType>
     DynSfixed operator<<(ShiftType const& amount) const {
-        dyn_fixed_detail::require_numeric_range(range_);
-        size_t const shift = normalize_shift_amount(amount, size());
-        return DynSfixed(value_ << shift, range_);
+        DynSfixed result(*this);
+        result <<= amount;
+        return result;
     }
+
     template <NativeInteger ShiftType>
     DynSfixed operator>>(ShiftType const& amount) const {
-        dyn_fixed_detail::require_numeric_range(range_);
-        size_t const shift = normalize_shift_amount(amount, size());
-        return DynSfixed(value_ >> shift, range_);
+        DynSfixed result(*this);
+        result >>= amount;
+        return result;
     }
+
     template <NativeInteger ShiftType>
     DynSfixed& operator<<=(ShiftType const& amount) {
-        return *this = *this << amount;
+        dyn_fixed_detail::require_numeric_range(range_);
+        value_ <<= detail::normalize_shift_amount(amount, size());
+        return *this;
     }
+
     template <NativeInteger ShiftType>
     DynSfixed& operator>>=(ShiftType const& amount) {
-        return *this = *this >> amount;
+        dyn_fixed_detail::require_numeric_range(range_);
+        value_ >>= detail::normalize_shift_amount(amount, size());
+        return *this;
     }
 
     DynSfixed operator+() const {

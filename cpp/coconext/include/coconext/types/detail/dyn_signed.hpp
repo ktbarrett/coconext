@@ -206,42 +206,40 @@ class DynSigned {
     explicit operator long long() const { return to_native_int<long long>(); }
 
     template <NativeInteger ShiftType>
-    DynSigned operator<<(ShiftType const& shift_amount) const {
-        require_downto_operands(range_);
-        size_t const safe_shift = normalize_shift_amount(shift_amount, size());
-
-        if (safe_shift >= size()) {
-            return DynSigned(0, range_);
-        }
-
-        return DynSigned(value_ << safe_shift, range_);
+    DynSigned operator<<(ShiftType const& amount) const {
+        DynSigned result(*this);
+        result <<= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    DynSigned operator>>(ShiftType const& shift_amount) const {
-        require_downto_operands(range_);
-        size_t const safe_shift = normalize_shift_amount(shift_amount, size());
-
-        if (safe_shift >= size()) {
-            if (safe_shift > 0) {
-                return DynSigned(-1, range_);
-            } else {
-                return DynSigned(0, range_);
-            }
-        }
-
-        return DynSigned(value_ >> safe_shift, range_);
+    DynSigned operator>>(ShiftType const& amount) const {
+        DynSigned result(*this);
+        result >>= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr DynSigned& operator<<=(ShiftType const& shift_amount) {
-        *this = *this << shift_amount;
+    DynSigned& operator<<=(ShiftType const& amount) {
+        require_downto_operands(range_);
+        if (size() == 0) {
+            throw std::invalid_argument(
+                "shift on DynSigned with a null range is undefined"
+            );
+        }
+        value_ <<= detail::normalize_shift_amount(amount, size());
         return *this;
     }
 
     template <NativeInteger ShiftType>
-    constexpr DynSigned& operator>>=(ShiftType const& shift_amount) {
-        *this = *this >> shift_amount;
+    DynSigned& operator>>=(ShiftType const& amount) {
+        require_downto_operands(range_);
+        if (size() == 0) {
+            throw std::invalid_argument(
+                "shift on DynSigned with a null range is undefined"
+            );
+        }
+        value_ >>= detail::normalize_shift_amount(amount, size());
         return *this;
     }
 

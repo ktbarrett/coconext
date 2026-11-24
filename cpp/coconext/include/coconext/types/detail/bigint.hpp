@@ -935,87 +935,58 @@ class Int {
         return result;
     }
 
-    constexpr Int operator<<(size_t amount) const {
-        if constexpr (W == 0) {
-            return Int{};
-        } else {
+    constexpr Int& operator<<=(size_t amount) {
+        if constexpr (W > 0) {
             if (amount >= W) {
-                return Int{};
-            }
-            if constexpr (!is_wide) {
-                Int result;
-                result.storage_ = static_cast<IntType>(storage_ << amount);
-                if constexpr (W < physical_width) {
-                    if constexpr (SignedRepresentation) {
-                        IntType const extension = static_cast<IntType>(
-                            IntType{0} - ((result.storage_ >> (W - 1)) & IntType{1})
-                        );
-                        result.storage_ = static_cast<IntType>(
-                            (result.storage_ & logical_mask) | (extension & ~logical_mask)
-                        );
-                    } else {
-                        result.storage_ =
-                            static_cast<IntType>(result.storage_ & logical_mask);
-                    }
-                }
-                return result;
+                *this = Int{};
             } else {
-                Int result(*this);
-                shift_left(
-                    WordSpan{std::span<Word>{result.storage_}, physical_width}, amount
-                );
-                if constexpr (W < physical_width) {
-                    constexpr unsigned valid_bits = W % word_bits;
-                    constexpr Word mask = (Word{1} << valid_bits) - 1;
-                    Word& top = result.storage_.back();
-                    if constexpr (SignedRepresentation) {
-                        Word const extension =
-                            Word{0} - ((top >> (valid_bits - 1)) & Word{1});
-                        top = (top & mask) | (extension & ~mask);
-                    } else {
-                        top &= mask;
-                    }
+                if constexpr (!is_wide) {
+                    storage_ = static_cast<IntType>(storage_ << amount);
+                } else {
+                    shift_left(WordSpan{storage_, physical_width}, amount);
                 }
-                return result;
+                canonicalize_padding();
             }
         }
+        return *this;
     }
-    constexpr Int operator>>(size_t amount) const {
-        if constexpr (W == 0) {
-            return Int{};
-        } else {
+
+    constexpr Int& operator>>=(size_t amount) {
+        if constexpr (W > 0) {
             if (amount >= W) {
                 if constexpr (SignedRepresentation) {
-                    return is_negative() ? ~Int{} : Int{};
+                    *this = is_negative() ? ~Int{} : Int{};
                 } else {
-                    return Int{};
+                    *this = Int{};
                 }
-            }
-            if constexpr (!is_wide) {
-                Int result;
+            } else if constexpr (!is_wide) {
                 if constexpr (SignedRepresentation) {
                     using SignedIntType = typename as_signed<IntType>::type;
-                    result.storage_ = static_cast<IntType>(
+                    storage_ = static_cast<IntType>(
                         static_cast<SignedIntType>(storage_) >> amount
                     );
                 } else {
-                    result.storage_ = static_cast<IntType>(storage_ >> amount);
+                    storage_ = static_cast<IntType>(storage_ >> amount);
                 }
-                return result;
+            } else if constexpr (SignedRepresentation) {
+                shift_right_arith(WordSpan{storage_, physical_width}, amount);
             } else {
-                Int result(*this);
-                if constexpr (SignedRepresentation) {
-                    shift_right_arith(
-                        WordSpan{std::span<Word>{result.storage_}, physical_width}, amount
-                    );
-                } else {
-                    shift_right_logical(
-                        WordSpan{std::span<Word>{result.storage_}, physical_width}, amount
-                    );
-                }
-                return result;
+                shift_right_logical(WordSpan{storage_, physical_width}, amount);
             }
         }
+        return *this;
+    }
+
+    constexpr Int operator<<(size_t amount) const {
+        Int result(*this);
+        result <<= amount;
+        return result;
+    }
+
+    constexpr Int operator>>(size_t amount) const {
+        Int result(*this);
+        result >>= amount;
+        return result;
     }
 
     constexpr Int reverse() const {
