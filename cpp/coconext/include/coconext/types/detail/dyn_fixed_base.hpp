@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <utility>
 
+#include <coconext/types/detail/common_math.hpp>
 #include <coconext/types/detail/dyn_bigint.hpp>
 #include <coconext/types/range.hpp>
 #include <coconext/types/resize_mode.hpp>
@@ -356,64 +357,50 @@ inline std::pair<DynUInt, DynUInt> divide_fixed_magnitudes(
     }
 
     auto [integer_quotient, remainder] = dividend.divrem(divisor);
-    DynUInt const exact_remainder(remainder);
-    aligned_magnitude rounded(checked_size_add(result_width, 1));
-
-    auto integer_bit = [&](size_t index) {
-        return index < integer_quotient.size() && integer_quotient.get_bit(index);
-    };
-
-    if (quotient_right >= 0) {
-        size_t const first = static_cast<size_t>(quotient_right);
-        for (size_t i = 0; i < rounded.bits.size(); ++i) {
-            rounded.bits.set_bit(i, integer_bit(checked_size_add(first, i)));
-        }
+    size_t const bits_width = checked_size_add(result_width, 1);
+    aligned_magnitude rounded(0);
+    if (quotient_right > 0) {
+        size_t const dropped = static_cast<size_t>(quotient_right);
+        size_t const integer_guards = std::min(guard_bits, dropped);
+        rounded.bits = DynUInt(integer_quotient >> dropped, bits_width);
+        rounded.half_bit = guard_bits > 0 && dropped <= integer_quotient.size()
+                        && integer_quotient.get_bit(dropped - 1);
+        rounded.lower_bits =
+            (integer_guards > 1
+             && (integer_quotient >> (dropped - integer_guards)).count_trailing_zeros()
+                    < std::min(integer_guards - 1, integer_quotient.size()))
+            || (guard_bits > integer_guards
+                && scaled_remainder_reaches(
+                    remainder, divisor, divisor.size(), guard_bits - integer_guards
+                ));
     } else {
         size_t const fraction_bits = index_distance(0, quotient_right);
-        for (size_t i = fraction_bits; i < rounded.bits.size(); ++i) {
-            rounded.bits.set_bit(i, integer_bit(i - fraction_bits));
-        }
-    }
-
-    DynUInt const extended_divisor(divisor, divisor.size() + 1);
-    auto next_quotient_bit = [&] {
-        auto doubled = DynUInt(remainder, divisor.size() + 1) << 1;
-        bool const bit = !(doubled < extended_divisor);
-        if (bit) {
-            doubled = DynUInt(doubled - extended_divisor, doubled.size());
-        }
-        remainder = DynUInt(doubled, divisor.size());
-        return bit;
-    };
-
-    if (quotient_right < 0) {
-        size_t const fraction_bits = index_distance(0, quotient_right);
-        for (size_t i = fraction_bits; i > 0; --i) {
-            bool const bit = next_quotient_bit();
-            if (i <= rounded.bits.size()) {
-                rounded.bits.set_bit(i - 1, bit);
+        DynUInt scaled(remainder, checked_size_add(divisor.size(), fraction_bits));
+        scaled <<= fraction_bits;
+        auto [fraction, fraction_remainder] = scaled.divrem(divisor);
+        rounded.bits = DynUInt(integer_quotient, bits_width);
+        rounded.bits <<= fraction_bits;
+        rounded.bits |= DynUInt(fraction, bits_width);
+        if (guard_bits > 0) {
+            DynUInt const extended_divisor(divisor, divisor.size() + 1);
+            DynUInt doubled(fraction_remainder, divisor.size() + 1);
+            doubled <<= 1;
+            rounded.half_bit = !(doubled < extended_divisor);
+            if (rounded.half_bit) {
+                doubled = DynUInt(doubled - extended_divisor, doubled.size());
             }
-        }
-    }
-
-    for (size_t i = 0; i < guard_bits; ++i) {
-        bool bit;
-        if (quotient_right > 0) {
-            size_t const integer_guards = static_cast<size_t>(quotient_right);
-            bit = i < integer_guards ? integer_bit(integer_guards - i - 1)
-                                     : next_quotient_bit();
-        } else {
-            bit = next_quotient_bit();
-        }
-        if (i == 0) {
-            rounded.half_bit = bit;
-        } else {
-            rounded.lower_bits = rounded.lower_bits || bit;
+            rounded.lower_bits = guard_bits > 1
+                              && scaled_remainder_reaches(
+                                     DynUInt(doubled, divisor.size()),
+                                     divisor,
+                                     divisor.size(),
+                                     guard_bits - 1
+                              );
         }
     }
     rounded.discarded = rounded.half_bit || rounded.lower_bits;
     round_magnitude(rounded, rounding, negative);
-    return {DynUInt(rounded.bits, result_width), exact_remainder};
+    return {DynUInt(rounded.bits, result_width), std::move(remainder)};
 }
 
 inline std::pair<DynSInt, DynSInt> divrem_signed_fixed(

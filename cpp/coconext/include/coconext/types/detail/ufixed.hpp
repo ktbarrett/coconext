@@ -204,73 +204,47 @@ constexpr std::pair<UInt<ResultW>, UInt<DivisorW>> divide_fixed_magnitudes(
             throw std::domain_error("Division by zero");
         }
 
-        auto [integer_quotient, remainder] = dividend.divrem(divisor);
-        UInt<DivisorW> const exact_remainder = remainder;
+        auto const [integer_quotient, remainder] = dividend.divrem(divisor);
         aligned_magnitude<ResultW + 1> rounded;
-
-        auto integer_bit = [&](size_t index) {
-            return index < DividendW + 1 && integer_quotient.get_bit(index);
-        };
-
-        // Copy every retained position whose weight is integral. The remaining
-        // retained positions, if any, are generated from the division remainder
-        // below.
-        if constexpr (QuotientRight >= 0) {
-            constexpr size_t FirstIntegerBit = static_cast<size_t>(QuotientRight);
-            for (size_t i = 0; i < ResultW + 1; ++i) {
-                rounded.bits.set_bit(i, integer_bit(FirstIntegerBit + i));
-            }
+        if constexpr (QuotientRight > 0) {
+            constexpr size_t Dropped = static_cast<size_t>(QuotientRight);
+            size_t const integer_guards = std::min(guard_bits, Dropped);
+            rounded.bits = UInt<ResultW + 1>(integer_quotient >> Dropped);
+            rounded.half_bit = guard_bits > 0 && Dropped <= DividendW + 1
+                            && integer_quotient.get_bit(Dropped - 1);
+            rounded.lower_bits =
+                (integer_guards > 1
+                 && (integer_quotient >> (Dropped - integer_guards)).count_trailing_zeros()
+                        < std::min(integer_guards - 1, DividendW + 1))
+                || (guard_bits > integer_guards
+                    && scaled_remainder_reaches(
+                        remainder, divisor, DivisorW, guard_bits - integer_guards
+                    ));
         } else {
             constexpr size_t FractionBits = index_distance(0, QuotientRight);
-            for (size_t i = FractionBits; i < ResultW + 1; ++i) {
-                rounded.bits.set_bit(i, integer_bit(i - FractionBits));
-            }
-        }
-
-        auto const extended_divisor = UInt<DivisorW + 1>(divisor);
-        auto next_quotient_bit = [&] {
-            auto doubled = UInt<DivisorW + 1>(remainder) << 1;
-            bool const quotient_bit = doubled >= extended_divisor;
-            if (quotient_bit) {
-                doubled = UInt<DivisorW + 1>::exact_sub(doubled, extended_divisor);
-            }
-            remainder = doubled.template truncate<DivisorW>();
-            return quotient_bit;
-        };
-
-        if constexpr (QuotientRight < 0) {
-            constexpr size_t FractionBits = index_distance(0, QuotientRight);
-            // Generate the quotient's retained fractional positions from -1
-            // downward. Positions below a null or all-integral result are still
-            // consumed so that guard generation starts at the right weight.
-            for (size_t i = FractionBits; i > 0; --i) {
-                bool const quotient_bit = next_quotient_bit();
-                if (i <= ResultW + 1) {
-                    rounded.bits.set_bit(i - 1, quotient_bit);
+            auto const [fraction, fraction_remainder] =
+                (UInt<DivisorW + FractionBits>(remainder) << FractionBits).divrem(divisor);
+            rounded.bits = (UInt<ResultW + 1>(integer_quotient) << FractionBits)
+                         | UInt<ResultW + 1>(fraction);
+            if (guard_bits > 0) {
+                auto const extended_divisor = UInt<DivisorW + 1>(divisor);
+                auto doubled = UInt<DivisorW + 1>(fraction_remainder) << 1;
+                rounded.half_bit = doubled >= extended_divisor;
+                if (rounded.half_bit) {
+                    doubled = UInt<DivisorW + 1>::exact_sub(doubled, extended_divisor);
                 }
-            }
-        }
-
-        // Generate only the requested guard positions. As in fixed_generic_pkg,
-        // an exact tail beyond the final guard position is not a sticky bit.
-        for (size_t i = 0; i < guard_bits; ++i) {
-            bool quotient_bit;
-            if constexpr (QuotientRight > 0) {
-                constexpr size_t IntegerGuardBits = static_cast<size_t>(QuotientRight);
-                quotient_bit = i < IntegerGuardBits ? integer_bit(IntegerGuardBits - i - 1)
-                                                    : next_quotient_bit();
-            } else {
-                quotient_bit = next_quotient_bit();
-            }
-            if (i == 0) {
-                rounded.half_bit = quotient_bit;
-            } else {
-                rounded.lower_bits = rounded.lower_bits || quotient_bit;
+                rounded.lower_bits = guard_bits > 1
+                                  && scaled_remainder_reaches(
+                                         doubled.template truncate<DivisorW>(),
+                                         divisor,
+                                         DivisorW,
+                                         guard_bits - 1
+                                  );
             }
         }
         rounded.discarded = rounded.half_bit || rounded.lower_bits;
         round_magnitude(rounded, rounding, negative);
-        return {rounded.bits.template truncate<ResultW>(), exact_remainder};
+        return {rounded.bits.template truncate<ResultW>(), remainder};
     }
 }
 

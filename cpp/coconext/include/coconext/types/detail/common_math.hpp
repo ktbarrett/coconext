@@ -66,6 +66,22 @@ inline void require_numeric_operands(std::same_as<Range> auto... ranges) {
     }
 }
 
+// Tells if floor(remainder * 2^count / divisor) is nonzero, for remainder < divisor.
+template <typename Magnitude>
+constexpr bool scaled_remainder_reaches(
+    Magnitude const& remainder, Magnitude const& divisor, size_t width, size_t count
+) {
+    size_t const remainder_length = width - remainder.count_leading_zeros();
+    size_t const divisor_length = width - divisor.count_leading_zeros();
+    if (remainder_length == 0) {
+        return false;
+    }
+    if (count >= divisor_length || remainder_length + count != divisor_length) {
+        return count >= divisor_length || remainder_length + count > divisor_length;
+    }
+    return !((remainder << count) < divisor);
+}
+
 }  // namespace coconext::types::detail
 
 #endif  // COCONEXT_DETAIL_COMMON_MATH_HPP
