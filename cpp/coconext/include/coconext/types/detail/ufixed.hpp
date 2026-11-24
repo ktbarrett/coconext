@@ -883,48 +883,36 @@ class Ufixed {
     }
 
     template <NativeInteger T>
-    constexpr Ufixed operator<<(T amount) const {
-        static_assert(
-            R.direction == Direction::DOWNTO, "Shift operation requires downto Direction"
-        );
-        static_assert(R.length() > 0, "shift on Ufixed with a null range is undefined");
-        size_t const v = detail::normalize_shift_amount(amount, R.length());
-
-        return Ufixed<R>(value_ << v);
+    constexpr Ufixed operator<<(T const& amount) const {
+        Ufixed result(*this);
+        result <<= amount;
+        return result;
     }
 
     template <NativeInteger T>
-    constexpr Ufixed& operator<<=(T amount) {
+    constexpr Ufixed operator>>(T const& amount) const {
+        Ufixed result(*this);
+        result >>= amount;
+        return result;
+    }
+
+    template <NativeInteger T>
+    constexpr Ufixed& operator<<=(T const& amount) {
         static_assert(
             R.direction == Direction::DOWNTO, "Shift operation requires downto Direction"
         );
         static_assert(R.length() > 0, "shift on Ufixed with a null range is undefined");
-        size_t const v = detail::normalize_shift_amount(amount, R.length());
-
-        value_ = value_ << v;
+        value_ <<= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 
     template <NativeInteger T>
-    constexpr Ufixed operator>>(T amount) const {
+    constexpr Ufixed& operator>>=(T const& amount) {
         static_assert(
             R.direction == Direction::DOWNTO, "Shift operation requires downto Direction"
         );
         static_assert(R.length() > 0, "shift on Ufixed with a null range is undefined");
-        size_t const v = detail::normalize_shift_amount(amount, R.length());
-
-        return Ufixed<R>(value_ >> v);
-    }
-
-    template <NativeInteger T>
-    constexpr Ufixed& operator>>=(T amount) {
-        static_assert(
-            R.direction == Direction::DOWNTO, "Shift operation requires downto Direction"
-        );
-        static_assert(R.length() > 0, "shift on Ufixed with a null range is undefined");
-        size_t const v = detail::normalize_shift_amount(amount, R.length());
-
-        value_ = value_ >> v;
+        value_ >>= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 

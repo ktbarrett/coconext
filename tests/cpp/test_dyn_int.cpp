@@ -959,6 +959,15 @@ TEST(DynInt, wrapper_construction_and_shift_errors) {
         negative >> static_cast<long long>(DynSigned(-1, 65)), std::invalid_argument
     );
     EXPECT_THROW(negative /= DynSigned(0, 8), std::domain_error);
+    EXPECT_EQ(static_cast<long long>(DynSigned(5, 8) >> 8), 0);
+    EXPECT_EQ(static_cast<long long>(DynSigned(5, 80) >> 100), 0);
+    EXPECT_EQ(static_cast<long long>(negative >> 100), -1);
+    DynUnsigned null_unsigned(Range{-1, Direction::DOWNTO, 0});
+    DynSigned null_signed(Range{-1, Direction::DOWNTO, 0});
+    EXPECT_THROW(null_unsigned << 1, std::invalid_argument);
+    EXPECT_THROW(null_unsigned >>= 1, std::invalid_argument);
+    EXPECT_THROW(null_signed >> 1, std::invalid_argument);
+    EXPECT_THROW(null_signed <<= 1, std::invalid_argument);
 }
 
 TEST(DynInt, width_above_range_limit_throws) {

@@ -314,38 +314,32 @@ class Unsigned {
 #endif
 
     template <NativeInteger ShiftType>
-    constexpr Unsigned<R> operator<<(ShiftType const& shift_amount) const {
-        require_downto_operands<R>();
-        size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
-
-        if (safe_shift >= R.length()) {
-            return Unsigned<R>(0);
-        }
-
-        return Unsigned<R>(value_ << safe_shift);
+    constexpr Unsigned<R> operator<<(ShiftType const& amount) const {
+        Unsigned<R> result(*this);
+        result <<= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr Unsigned<R> operator>>(ShiftType const& shift_amount) const {
-        require_downto_operands<R>();
-        size_t const safe_shift = detail::normalize_shift_amount(shift_amount, R.length());
-
-        if (safe_shift >= R.length()) {
-            return Unsigned<R>(0);
-        }
-
-        return Unsigned<R>(value_ >> safe_shift);
+    constexpr Unsigned<R> operator>>(ShiftType const& amount) const {
+        Unsigned<R> result(*this);
+        result >>= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr Unsigned<R>& operator<<=(ShiftType const& shift_amount) {
-        *this = *this << shift_amount;
+    constexpr Unsigned<R>& operator<<=(ShiftType const& amount) {
+        require_downto_operands<R>();
+        static_assert(R.length() > 0, "shift on Unsigned with a null range is undefined");
+        value_ <<= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 
     template <NativeInteger ShiftType>
-    constexpr Unsigned<R>& operator>>=(ShiftType const& shift_amount) {
-        *this = *this >> shift_amount;
+    constexpr Unsigned<R>& operator>>=(ShiftType const& amount) {
+        require_downto_operands<R>();
+        static_assert(R.length() > 0, "shift on Unsigned with a null range is undefined");
+        value_ >>= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 

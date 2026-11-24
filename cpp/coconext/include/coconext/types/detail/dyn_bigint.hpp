@@ -614,46 +614,46 @@ class DynInt {
         return value;
     }
 
-    DynInt operator<<(size_t amount) const {
-        if (amount >= width_) {
-            return DynInt(width_);
-        }
-        DynInt result(*this);
+    DynInt& operator<<=(size_t amount) {
         if (is_native()) {
-            result.storage_.native_ <<= amount;
-            result.storage_.native_ =
-                result.native_from_logical_bits(result.storage_.native_);
+            storage_.native_ = amount >= width_
+                                 ? NativeUInt{0}
+                                 : native_from_logical_bits(storage_.native_ << amount);
         } else {
-            shift_left(result.heap_physical_mut(), amount);
-            result.canonicalize_padding_bits();
+            shift_left(heap_physical_mut(), amount);
+            canonicalize_padding_bits();
         }
-        return result;
+        return *this;
     }
-    DynInt operator>>(size_t amount) const {
-        if (width_ == 0) {
-            return DynInt(0);
-        }
-        if (amount >= width_) {
-            if constexpr (SignedRepresentation) {
-                return is_negative() ? ~DynInt(width_) : DynInt(width_);
-            } else {
-                return DynInt(width_);
-            }
-        }
-        DynInt result(*this);
+
+    DynInt& operator>>=(size_t amount) {
         if (is_native()) {
             if constexpr (SignedRepresentation) {
-                result.storage_.native_ = static_cast<NativeUInt>(
-                    static_cast<NativeSInt>(storage_.native_) >> amount
+                storage_.native_ = static_cast<NativeUInt>(
+                    static_cast<NativeSInt>(storage_.native_)
+                    >> std::min(amount, sbo_bits - 1)
                 );
             } else {
-                result.storage_.native_ >>= amount;
+                storage_.native_ =
+                    amount >= width_ ? NativeUInt{0} : storage_.native_ >> amount;
             }
         } else if constexpr (SignedRepresentation) {
-            shift_right_arith(result.heap_physical_mut(), amount);
+            shift_right_arith(heap_physical_mut(), amount);
         } else {
-            shift_right_logical(result.heap_physical_mut(), amount);
+            shift_right_logical(heap_physical_mut(), amount);
         }
+        return *this;
+    }
+
+    DynInt operator<<(size_t amount) const {
+        DynInt result(*this);
+        result <<= amount;
+        return result;
+    }
+
+    DynInt operator>>(size_t amount) const {
+        DynInt result(*this);
+        result >>= amount;
         return result;
     }
 

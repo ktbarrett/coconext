@@ -209,38 +209,40 @@ class DynUnsigned {
     }
 
     template <NativeInteger ShiftType>
-    DynUnsigned operator<<(ShiftType const& shift_amount) const {
-        require_downto_operands(range_);
-        size_t const safe_shift = normalize_shift_amount(shift_amount, size());
-
-        if (safe_shift >= size()) {
-            return DynUnsigned(0, range_);
-        }
-
-        return DynUnsigned(value_ << safe_shift, range_);
+    DynUnsigned operator<<(ShiftType const& amount) const {
+        DynUnsigned result(*this);
+        result <<= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    DynUnsigned operator>>(ShiftType const& shift_amount) const {
-        require_downto_operands(range_);
-        size_t const safe_shift = normalize_shift_amount(shift_amount, size());
-
-        if (safe_shift >= size()) {
-            return DynUnsigned(0, range_);
-        }
-
-        return DynUnsigned(value_ >> safe_shift, range_);
+    DynUnsigned operator>>(ShiftType const& amount) const {
+        DynUnsigned result(*this);
+        result >>= amount;
+        return result;
     }
 
     template <NativeInteger ShiftType>
-    constexpr DynUnsigned& operator<<=(ShiftType const& shift_amount) {
-        *this = *this << shift_amount;
+    DynUnsigned& operator<<=(ShiftType const& amount) {
+        require_downto_operands(range_);
+        if (size() == 0) {
+            throw std::invalid_argument(
+                "shift on DynUnsigned with a null range is undefined"
+            );
+        }
+        value_ <<= detail::normalize_shift_amount(amount, size());
         return *this;
     }
 
     template <NativeInteger ShiftType>
-    constexpr DynUnsigned& operator>>=(ShiftType const& shift_amount) {
-        *this = *this >> shift_amount;
+    DynUnsigned& operator>>=(ShiftType const& amount) {
+        require_downto_operands(range_);
+        if (size() == 0) {
+            throw std::invalid_argument(
+                "shift on DynUnsigned with a null range is undefined"
+            );
+        }
+        value_ >>= detail::normalize_shift_amount(amount, size());
         return *this;
     }
 
