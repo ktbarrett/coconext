@@ -293,10 +293,10 @@ class DynUfixed {
     size_t size() const noexcept { return range_.length(); }
 
     DynUfixed reverse() const {
-        auto raw = range().direction == Direction::TO
-                     ? detail::dyn_fixed_detail::reverse_bits(value_)
-                     : detail::DynUInt(value_, size());
-        return detail::DynUfixed(std::move(raw), range().reverse());
+        return DynUfixed(
+            range().direction == Direction::TO ? value_.reverse() : value_,
+            range().reverse()
+        );
     }
 
     Bit and_reduce() const { return value_.popcount() == size() ? Bit::_1 : Bit::_0; }

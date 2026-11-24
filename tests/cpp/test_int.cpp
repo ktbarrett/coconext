@@ -49,6 +49,12 @@ TEST(Int, equality_across_signedness_compares_bits) {
     EXPECT_FALSE(detail::SInt<129>(-2) == ~detail::UInt<129>{});
 }
 
+TEST(Int, reverse_sign_extends_the_new_top_bit) {
+    static_assert(detail::SInt<7>(1).reverse() == detail::SInt<7>(-64));
+    EXPECT_EQ(detail::SInt<129>(1).reverse(), detail::SInt<129>(1) << 128);
+    EXPECT_EQ(detail::UInt<129>(1).reverse(), detail::UInt<129>(1) << 128);
+}
+
 TEST(Int, runtime_edge_paths) {
     detail::UInt<8> native(0xAB);
     EXPECT_EQ(native.to_binary_string(4), "1010.1011");

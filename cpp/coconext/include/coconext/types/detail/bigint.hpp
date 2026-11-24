@@ -973,32 +973,15 @@ class Int {
 
     constexpr Int reverse() const {
         Int result;
-        if constexpr (W == 0) {
-            return result;
-        } else if constexpr (is_wide) {
-            reverse_bits_bigint(result.logical_wide_mut(), logical_wide_cref());
-        } else {
-            for (size_t i = 0; i < W; ++i) {
-                if (get_bit(i)) {
-                    result.storage_ |= IntType{1} << (W - 1 - i);
-                }
-            }
-        }
-        if constexpr (SignedRepresentation && W < physical_width) {
-            if constexpr (!is_wide) {
-                IntType const extension = static_cast<IntType>(
-                    IntType{0} - ((result.storage_ >> (W - 1)) & IntType{1})
-                );
-                result.storage_ = static_cast<IntType>(
-                    (result.storage_ & logical_mask) | (extension & ~logical_mask)
-                );
-            } else {
-                constexpr unsigned valid_bits = W % word_bits;
-                constexpr Word mask = (Word{1} << valid_bits) - 1;
-                Word& top = result.storage_.back();
-                Word const extension = Word{0} - ((top >> (valid_bits - 1)) & Word{1});
-                top = (top & mask) | (extension & ~mask);
-            }
+        if constexpr (W > 0) {
+            NativeBuffer source_buffer{};
+            NativeBuffer result_buffer{};
+            reverse_bits_bigint(
+                WordSpan{result.physical_mut(result_buffer).data(), W},
+                WordConstSpan{physical_wide_cref(source_buffer).data(), W}
+            );
+            result.finish_output(result_buffer);
+            result.canonicalize_padding();
         }
         return result;
     }

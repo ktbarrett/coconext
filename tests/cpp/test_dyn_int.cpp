@@ -993,6 +993,12 @@ TEST(DynInt, native_conversion_checks_each_high_bit) {
     );
 }
 
+TEST(DynInt, reverse_sign_extends_the_new_top_bit) {
+    EXPECT_EQ(DynSInt(1, 7).reverse(), DynSInt(-64, 7));
+    EXPECT_EQ(DynSInt(1, 129).reverse(), DynSInt(1, 129) << 128);
+    EXPECT_EQ(DynUInt(1, 129).reverse(), DynUInt(1, 129) << 128);
+}
+
 TEST(DynInt, width_above_range_limit_throws) {
     constexpr size_t limit =
         static_cast<size_t>(std::numeric_limits<Range::value_type>::max());

@@ -537,14 +537,6 @@ inline std::string fixed_binary_string(DynUInt const& raw, Range range) {
     return result;
 }
 
-inline DynUInt reverse_bits(DynUInt const& value) {
-    DynUInt result(value.size());
-    for (size_t i = 0; i < value.size(); ++i) {
-        result.set_bit(value.size() - 1 - i, value.get_bit(i));
-    }
-    return result;
-}
-
 }  // namespace dyn_fixed_detail
 
 }  // namespace coconext::types::detail
