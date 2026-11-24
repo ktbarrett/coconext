@@ -937,12 +937,11 @@ constexpr void shift_right_arith(WordSpan v, size_t amount) {
     if (!negative) {
         return;
     }
-    size_t bw = v.bit_width();
-    size_t bits_to_set = (amount < bw) ? amount : bw;
-    size_t start_bit = bw - bits_to_set;
+    size_t const start_bit = v.bit_width() - std::min(amount, v.bit_width());
     auto d = v.data();
-    for (size_t bit = start_bit; bit < bw; ++bit) {
-        d[bit / word_bits] |= (Word(1) << (bit % word_bits));
+    d[start_bit / word_bits] |= ~Word{0} << (start_bit % word_bits);
+    for (size_t i = (start_bit / word_bits) + 1; i < d.size(); ++i) {
+        d[i] = ~Word{0};
     }
     clear_unused_bits(v);
 }
