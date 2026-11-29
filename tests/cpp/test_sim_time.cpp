@@ -49,6 +49,45 @@ static_assert(std::chrono::round<femtoseconds>(2.5_ps) == 2500_fs);
 
 static_assert(!std::is_convertible_v<decltype(1.5_ps), femtoseconds>);
 
+// SimTime concept accepts any std::chrono::duration
+static_assert(SimTime<femtoseconds>);
+static_assert(SimTime<picoseconds>);
+static_assert(SimTime<nanoseconds>);
+static_assert(SimTime<microseconds>);
+static_assert(SimTime<milliseconds>);
+static_assert(SimTime<seconds>);
+
+static_assert(SimTime<picoseconds&>);
+static_assert(SimTime<microseconds&&>);
+static_assert(SimTime<nanoseconds const&>);
+static_assert(SimTime<decltype(1.5_ps)>);
+
+static_assert(!SimTime<int>);
+static_assert(!SimTime<std::int64_t>);
+static_assert(!SimTime<double>);
+static_assert(!SimTime<std::femto>);
+static_assert(!SimTime<std::chrono::steady_clock::time_point>);
+
+// functions maintain caller duration type
+namespace {
+
+constexpr auto passthrough(SimTime auto t) { return t; }
+
+template <typename T>
+concept AcceptedByPassthrough = requires(T t) { passthrough(t); };
+
+}  // namespace
+
+static_assert(AcceptedByPassthrough<nanoseconds>);
+static_assert(AcceptedByPassthrough<decltype(1_fs)>);
+static_assert(!AcceptedByPassthrough<int>);
+static_assert(!AcceptedByPassthrough<double>);
+
+static_assert(std::is_same_v<decltype(passthrough(3_fs)), femtoseconds>);
+static_assert(std::is_same_v<decltype(passthrough(8_ps)), picoseconds>);
+static_assert(std::is_same_v<decltype(passthrough(2ns)), nanoseconds>);
+static_assert(passthrough(1ns) == 1'000'000_fs);
+
 TEST(TestSimTime, Arithmetic) {
     static_assert(2_ps + 500_fs == 2500_fs);
     static_assert(std::is_same_v<decltype(5_ps + 250_fs), femtoseconds>);

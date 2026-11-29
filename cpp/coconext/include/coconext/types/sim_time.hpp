@@ -6,6 +6,7 @@
 #include <limits>
 #include <ratio>
 #include <stdexcept>
+#include <type_traits>
 
 namespace coconext::detail {
 
@@ -16,6 +17,19 @@ inline constexpr auto max_time_literal{
 }  // namespace coconext::detail
 
 namespace coconext::types {
+
+namespace detail {
+
+template <typename T>
+struct is_duration : std::false_type {};
+
+template <typename Rep, typename Period>
+struct is_duration<std::chrono::duration<Rep, Period>> : std::true_type {};
+
+}  // namespace detail
+
+template <typename T>
+concept SimTime = detail::is_duration<std::remove_cvref_t<T>>::value;
 
 using femtoseconds = std::chrono::duration<std::int64_t, std::femto>;
 using picoseconds = std::chrono::duration<std::int64_t, std::pico>;

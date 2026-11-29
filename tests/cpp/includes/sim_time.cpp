@@ -7,6 +7,8 @@
 using namespace coconext::types;
 using namespace coconext::types::literals;
 
+static_assert(SimTime<femtoseconds>);
+
 TEST(Includes, SimTime) {
     femtoseconds fs{5_ps};
     EXPECT_EQ(fs, 5_ps);
