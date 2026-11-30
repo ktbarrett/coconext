@@ -6,6 +6,7 @@
 #include <ratio>
 #include <type_traits>
 
+#include <bits/c++config.h>
 #include <gtest/gtest.h>
 
 #include <coconext/types.hpp>
@@ -112,10 +113,15 @@ TEST(TestSimTime, Comparisons) {
 }
 
 TEST(TestSimTime, Formatter) {
-    EXPECT_EQ(std::format("{}", 2_fs), "2fs");
     EXPECT_EQ(std::format("{}", 5_ps), "5ps");
-    EXPECT_EQ(std::format("{}", femtoseconds{3ns}), "3000000fs");
-    EXPECT_EQ(std::format("{:%Q}", 4_fs), "4");
+    EXPECT_EQ(std::format("{:%Q}", 3_ps), "3");
     EXPECT_EQ(std::format("{:%q}", 1_ps), "ps");
+
+// femtosecond formatting libstdc++ >= 16 only
+// duration_cast<days> leads to std::ratio overflow in libstdc++ < 16
+#if !defined(_GLIBCXX_RELEASE) || _GCLIBCXX_RELEASE >= 16
+    EXPECT_EQ(std::format("{}", 2_fs), "2fs");
+    EXPECT_EQ(std::format("{}", femtoseconds{3ns}), "3000000fs");
+#endif
 }
 // LCOV_EXCL_BR_STOP
