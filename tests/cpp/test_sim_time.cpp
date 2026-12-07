@@ -6,7 +6,6 @@
 #include <ratio>
 #include <type_traits>
 
-#include <bits/c++config.h>
 #include <gtest/gtest.h>
 
 #include <coconext/types.hpp>
