@@ -717,8 +717,8 @@ TEST(DynFixed, NullAndToRangesRetainBitContainerBehavior) {
         std::format_error
     );
 
-    EXPECT_THROW(static_cast<void>(null_u << 1), std::domain_error);
-    EXPECT_THROW(static_cast<void>(null_s >> 1), std::domain_error);
+    EXPECT_THROW(static_cast<void>(null_u << 1), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(null_s >> 1), std::invalid_argument);
 }
 
 // as() between a static and a dynamic type keeps the bits. A dynamic target keeps the range

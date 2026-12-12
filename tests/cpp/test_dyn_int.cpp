@@ -968,6 +968,12 @@ TEST(DynInt, wrapper_construction_and_shift_errors) {
     EXPECT_THROW(null_unsigned >>= 1, std::invalid_argument);
     EXPECT_THROW(null_signed >> 1, std::invalid_argument);
     EXPECT_THROW(null_signed <<= 1, std::invalid_argument);
+    EXPECT_THROW(
+        static_cast<void>(static_cast<long long>(null_unsigned)), std::invalid_argument
+    );
+    EXPECT_THROW(
+        static_cast<void>(static_cast<long long>(null_signed)), std::invalid_argument
+    );
 }
 
 TEST(DynInt, width_above_range_limit_throws) {
