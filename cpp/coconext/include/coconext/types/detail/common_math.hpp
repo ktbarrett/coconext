@@ -48,6 +48,24 @@ inline void require_downto_operands(std::same_as<Range> auto... ranges) {
     }
 }
 
+template <Range... Rs>
+constexpr void require_numeric_operands() {
+    require_downto_operands<Rs...>();
+    static_assert(
+        ((Rs.length() > 0) && ...),
+        "integer operation requires a non-null range; a null range has no numeric value"
+    );
+}
+
+inline void require_numeric_operands(std::same_as<Range> auto... ranges) {
+    require_downto_operands(ranges...);
+    if (((ranges.length() == 0) || ...)) {
+        throw std::invalid_argument(
+            "integer operation requires a non-null range; a null range has no numeric value"
+        );
+    }
+}
+
 }  // namespace coconext::types::detail
 
 #endif  // COCONEXT_DETAIL_COMMON_MATH_HPP

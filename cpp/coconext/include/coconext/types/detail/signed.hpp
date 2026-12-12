@@ -308,16 +308,14 @@ class Signed {
 
     template <NativeInteger ShiftType>
     constexpr Signed<R>& operator<<=(ShiftType const& amount) {
-        require_downto_operands<R>();
-        static_assert(R.length() > 0, "shift on Signed with a null range is undefined");
+        require_numeric_operands<R>();
         value_ <<= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
 
     template <NativeInteger ShiftType>
     constexpr Signed<R>& operator>>=(ShiftType const& amount) {
-        require_downto_operands<R>();
-        static_assert(R.length() > 0, "shift on Signed with a null range is undefined");
+        require_numeric_operands<R>();
         value_ >>= detail::normalize_shift_amount(amount, R.length());
         return *this;
     }
