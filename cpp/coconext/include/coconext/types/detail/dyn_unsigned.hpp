@@ -29,7 +29,7 @@ class DynSigned;
 class DynUnsigned {
     template <typename T>
     T to_native_int() const {
-        require_downto_operands(range_);
+        require_numeric_operands(range_);
         return value_.template to_native_integer<T>();
     }
 

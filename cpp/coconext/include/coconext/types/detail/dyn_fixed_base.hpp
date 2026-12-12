@@ -36,7 +36,7 @@ inline void require_downto(Range range) {
 inline void require_numeric_range(Range range) {
     require_downto(range);
     if (range.length() == 0) {
-        throw std::domain_error("Null-range fixed point has no numeric value");
+        throw std::invalid_argument("Null-range fixed point has no numeric value");
     }
 }
 
