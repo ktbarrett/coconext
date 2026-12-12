@@ -221,24 +221,14 @@ class DynSigned {
 
     template <NativeInteger ShiftType>
     DynSigned& operator<<=(ShiftType const& amount) {
-        require_downto_operands(range_);
-        if (size() == 0) {
-            throw std::invalid_argument(
-                "shift on DynSigned with a null range is undefined"
-            );
-        }
+        require_numeric_operands(range_);
         value_ <<= detail::normalize_shift_amount(amount, size());
         return *this;
     }
 
     template <NativeInteger ShiftType>
     DynSigned& operator>>=(ShiftType const& amount) {
-        require_downto_operands(range_);
-        if (size() == 0) {
-            throw std::invalid_argument(
-                "shift on DynSigned with a null range is undefined"
-            );
-        }
+        require_numeric_operands(range_);
         value_ >>= detail::normalize_shift_amount(amount, size());
         return *this;
     }
