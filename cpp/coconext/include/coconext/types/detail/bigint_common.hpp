@@ -537,12 +537,7 @@ class WordSpan {
   public:
     constexpr WordSpan(std::span<Word> d, size_t bw) : data_(d), bit_width_(bw) {}
 
-    constexpr operator WordConstSpan() const {
-        return WordConstSpan{
-            std::span<Word const>{data_.data(), data_.size()},
-             bit_width_
-        };
-    }
+    constexpr operator WordConstSpan() const { return WordConstSpan{data_, bit_width_}; }
 
     constexpr std::span<Word> data() const { return data_; }
     constexpr size_t bit_width() const { return bit_width_; }
