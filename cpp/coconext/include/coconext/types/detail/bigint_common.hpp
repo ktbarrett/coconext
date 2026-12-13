@@ -167,7 +167,7 @@ constexpr int tc_multiply(
     return overflow;
 }
 
-constexpr void tc_shift_left(std::span<Word> dst, unsigned count) {
+constexpr void tc_shift_left(std::span<Word> dst, size_t count) {
     if (!count) {
         return;
     }
@@ -177,7 +177,7 @@ constexpr void tc_shift_left(std::span<Word> dst, unsigned count) {
     if (word_shift > words) {
         word_shift = words;
     }
-    unsigned bit_shift = count % word_bits;
+    unsigned bit_shift = static_cast<unsigned>(count % word_bits);
 
     if (bit_shift == 0) {
         for (size_t i = words; i-- > word_shift;) {
@@ -197,7 +197,7 @@ constexpr void tc_shift_left(std::span<Word> dst, unsigned count) {
     }
 }
 
-constexpr void tc_shift_right(std::span<Word> dst, unsigned count) {
+constexpr void tc_shift_right(std::span<Word> dst, size_t count) {
     if (!count) {
         return;
     }
@@ -207,7 +207,7 @@ constexpr void tc_shift_right(std::span<Word> dst, unsigned count) {
     if (word_shift > words) {
         word_shift = words;
     }
-    unsigned bit_shift = count % word_bits;
+    unsigned bit_shift = static_cast<unsigned>(count % word_bits);
     size_t words_to_move = words - word_shift;
 
     if (bit_shift == 0) {
@@ -914,7 +914,7 @@ constexpr void shift_left(WordSpan v, size_t amount) {
         }
         return;
     }
-    tc_shift_left(v.data(), static_cast<unsigned>(amount));
+    tc_shift_left(v.data(), amount);
     clear_unused_bits(v);
 }
 
@@ -925,7 +925,7 @@ constexpr void shift_right_logical(WordSpan v, size_t amount) {
         }
         return;
     }
-    tc_shift_right(v.data(), static_cast<unsigned>(amount));
+    tc_shift_right(v.data(), amount);
 }
 
 constexpr void shift_right_arith(WordSpan v, size_t amount) {
@@ -962,7 +962,7 @@ constexpr void reverse_bits_bigint(WordSpan dst, WordConstSpan src) {
         d[i] = (w >> 32) | (w << 32);
     }
     if (n * word_bits > dst.bit_width()) {
-        tc_shift_right(d, static_cast<unsigned>(n * word_bits - dst.bit_width()));
+        tc_shift_right(d, n * word_bits - dst.bit_width());
     }
     clear_unused_bits(dst);
 }
