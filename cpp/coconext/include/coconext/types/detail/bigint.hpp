@@ -229,6 +229,12 @@ class Int {
         return WordConstSpan{storage_, W};
     }
 
+    constexpr WordSpan logical_wide_mut()
+        requires is_wide
+    {
+        return WordSpan{storage_, W};
+    }
+
     static constexpr IntType parse_native(std::string_view str)
         requires(!is_wide && W > 0)
     {
@@ -417,7 +423,7 @@ class Int {
     constexpr Int(std::string_view val) {
         static_assert(W > 0, "zero-width Int has no integer representation");
         if constexpr (is_wide) {
-            parse_into<SignedRepresentation>(WordSpan{storage_, W}, val);
+            parse_into<SignedRepresentation>(logical_wide_mut(), val);
         } else {
             storage_ = parse_native(val);
         }
@@ -988,7 +994,7 @@ class Int {
         if constexpr (W == 0) {
             return result;
         } else if constexpr (is_wide) {
-            reverse_bits_bigint(WordSpan{result.storage_, W}, logical_wide_cref());
+            reverse_bits_bigint(result.logical_wide_mut(), logical_wide_cref());
         } else {
             for (size_t i = 0; i < W; ++i) {
                 if (get_bit(i)) {
