@@ -85,7 +85,7 @@ class DynInt {
         if (is_native()) {
             storage_.native_ = parse_native(str);
         } else {
-            parse_into<SignedRepresentation>(heap_logical_mut(), str);
+            parse_into<SignedRepresentation>(logical_mut(), str);
         }
     }
 
@@ -486,7 +486,7 @@ class DynInt {
             NativeUInt value = logical_native_value();
             return value == 0 ? width_ : std::countr_zero(value);
         }
-        return detail::count_trailing_zeros(heap_logical_cref());
+        return detail::count_trailing_zeros(logical_cref());
     }
 
     bool operator==(DynInt const& other) const {
@@ -516,7 +516,10 @@ class DynInt {
         if (is_native()) {
             storage_.native_ = bitwise<Op>(storage_.native_, other.storage_.native_);
         } else {
-            bitwise_assign<Op>(heap_physical_mut(), other.heap_physical_cref());
+            bitwise_assign<Op>(
+                WordSpan{heap_words(), physical_width()},
+                WordConstSpan{other.heap_words(), other.physical_width()}
+            );
         }
         if constexpr (OtherSigned != SignedRepresentation) {
             canonicalize_padding_bits();
@@ -585,7 +588,7 @@ class DynInt {
         if (is_native()) {
             result.storage_.native_ = ~result.storage_.native_;
         } else {
-            bitnot(result.heap_physical_mut());
+            bitnot(WordSpan{result.heap_words(), result.physical_width()});
         }
         if constexpr (!SignedRepresentation) {
             if (result.is_native()) {
@@ -608,7 +611,7 @@ class DynInt {
             value.storage_.native_ =
                 value.native_from_logical_bits(NativeUInt{0} - value.storage_.native_);
         } else {
-            detail::negate(value.heap_physical_mut());
+            detail::negate(WordSpan{value.heap_words(), value.physical_width()});
             value.canonicalize_padding_bits();
         }
         return value;
@@ -620,7 +623,7 @@ class DynInt {
                                  ? NativeUInt{0}
                                  : native_from_logical_bits(storage_.native_ << amount);
         } else {
-            shift_left(heap_physical_mut(), amount);
+            shift_left(WordSpan{heap_words(), physical_width()}, amount);
             canonicalize_padding_bits();
         }
         return *this;
@@ -638,9 +641,9 @@ class DynInt {
                     amount >= width_ ? NativeUInt{0} : storage_.native_ >> amount;
             }
         } else if constexpr (SignedRepresentation) {
-            shift_right_arith(heap_physical_mut(), amount);
+            shift_right_arith(WordSpan{heap_words(), physical_width()}, amount);
         } else {
-            shift_right_logical(heap_physical_mut(), amount);
+            shift_right_logical(WordSpan{heap_words(), physical_width()}, amount);
         }
         return *this;
     }
@@ -703,7 +706,7 @@ class DynInt {
             return width_ == 0 ? ""
                                : std::format("{:0{}b}", logical_native_value(), width_);
         }
-        return format_power_of_two(heap_logical_cref(), 1, width_, [](uint8_t d) {
+        return format_power_of_two(logical_cref(), 1, width_, [](uint8_t d) {
             return static_cast<char>('0' + d);
         });
     }
@@ -719,7 +722,7 @@ class DynInt {
                      ? std::format("{}", static_cast<NativeSInt>(storage_.native_))
                      : std::format("{}", storage_.native_);
         }
-        return format_decimal(heap_physical_cref(), signed_value);
+        return format_decimal(WordConstSpan{heap_words(), physical_width()}, signed_value);
     }
     std::string to_hexadecimal_string() const {
         if (is_native()) {
@@ -728,9 +731,9 @@ class DynInt {
                      : std::format("{:0{}x}", logical_native_value(), (width_ + 3) / 4);
         }
         char const digits[] = "0123456789abcdef";
-        return format_power_of_two(
-            heap_logical_cref(), 4, (width_ + 3) / 4, [&](uint8_t d) { return digits[d]; }
-        );
+        return format_power_of_two(logical_cref(), 4, (width_ + 3) / 4, [&](uint8_t d) {
+            return digits[d];
+        });
     }
     std::string to_octal_string() const {
         if (is_native()) {
@@ -738,7 +741,7 @@ class DynInt {
                      ? ""
                      : std::format("{:0{}o}", logical_native_value(), (width_ + 2) / 3);
         }
-        return format_power_of_two(heap_logical_cref(), 3, (width_ + 2) / 3, [](uint8_t d) {
+        return format_power_of_two(logical_cref(), 3, (width_ + 2) / 3, [](uint8_t d) {
             return static_cast<char>('0' + d);
         });
     }
@@ -1134,12 +1137,8 @@ class DynInt {
         return value;
     }
 
-    WordConstSpan heap_logical_cref() const { return WordConstSpan{heap_words(), width_}; }
-    WordSpan heap_logical_mut() { return WordSpan{heap_words(), width_}; }
-    WordConstSpan heap_physical_cref() const {
-        return WordConstSpan{heap_words(), physical_width()};
-    }
-    WordSpan heap_physical_mut() { return WordSpan{heap_words(), physical_width()}; }
+    WordConstSpan logical_cref() const { return WordConstSpan{heap_words(), width_}; }
+    WordSpan logical_mut() { return WordSpan{heap_words(), width_}; }
 
     WordConstSpan physical_cref(NativeBuffer& buffer) const {
         if (is_native()) {
@@ -1148,7 +1147,7 @@ class DynInt {
                 std::span<Word const>{buffer}.first(num_words()), physical_width()
             };
         }
-        return heap_physical_cref();
+        return WordConstSpan{heap_words(), physical_width()};
     }
 
     WordSpan physical_mut(NativeBuffer& buffer) {
@@ -1156,7 +1155,7 @@ class DynInt {
             buffer[0] = width_ == 0 ? Word{0} : native_physical_word();
             return WordSpan{std::span<Word>{buffer}.first(num_words()), physical_width()};
         }
-        return heap_physical_mut();
+        return WordSpan{heap_words(), physical_width()};
     }
 
     void finish_output(NativeBuffer const& buffer) {
