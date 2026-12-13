@@ -72,15 +72,6 @@ ENVS = [
         "make-targets": OS_TESTS,
     },
     {
-        # Test macOS 26 (Intel)
-        "python-version": "3.13",
-        "simulator": "nvc",
-        "toplevel_lang": "vhdl",
-        "os": "macos-26-intel",
-        "cxx-standard": "20",
-        "make-targets": OS_TESTS,
-    },
-    {
         # Test C++23
         "python-version": "3.13",
         "simulator-version": "1.23.1",

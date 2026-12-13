@@ -215,8 +215,8 @@ required-imports = ["from __future__ import annotations"]
 # Build for supported platforms only.
 #
 # - CPython on Linux x86_64 with glibc
-# - CPython on macOS x86_64 and arm64
-build = "cp*-manylinux_x86_64 cp*-macosx_x86_64 cp*-macosx_arm64"
+# - CPython on macOS arm64
+build = "cp*-manylinux_x86_64 cp*-macosx_arm64"
 
 # Build with optimizations and debugging
 # -O2   Enables reasonable optimizations. -O3 is unnecessary with the virtual-call-heavy code in the GPI and may bloat binary size.
