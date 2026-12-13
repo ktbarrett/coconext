@@ -179,7 +179,7 @@ class Int {
         if constexpr (physical_width == 0) {
             return WordConstSpan{buffer, 0};
         } else if constexpr (is_wide) {
-            return WordConstSpan{std::span<Word const>{storage_}, physical_width};
+            return WordConstSpan{storage_, physical_width};
         } else {
             buffer = native_word_array();
             return WordConstSpan{buffer, physical_width};
@@ -188,7 +188,7 @@ class Int {
 
     constexpr WordSpan physical_mut(NativeBuffer& buffer) {
         if constexpr (is_wide) {
-            return WordSpan{std::span<Word>{storage_}, physical_width};
+            return WordSpan{storage_, physical_width};
         } else {
             return WordSpan{buffer, physical_width};
         }
@@ -226,7 +226,7 @@ class Int {
     constexpr WordConstSpan logical_wide_cref() const
         requires is_wide
     {
-        return WordConstSpan{std::span<Word const>{storage_}, W};
+        return WordConstSpan{storage_, W};
     }
 
     static constexpr IntType parse_native(std::string_view str)
@@ -395,7 +395,7 @@ class Int {
         if constexpr (!is_wide && W > 0) {
             storage_ = static_cast<IntType>(val);
         } else {
-            auto dst = WordSpan{std::span<Word>{storage_}, physical_width};
+            auto dst = WordSpan{storage_, physical_width};
 #if defined(__SIZEOF_INT128__)
             if constexpr (sizeof(IntT) > sizeof(Word)) {
                 if constexpr (std::is_signed_v<IntT>) {
@@ -417,7 +417,7 @@ class Int {
     constexpr Int(std::string_view val) {
         static_assert(W > 0, "zero-width Int has no integer representation");
         if constexpr (is_wide) {
-            parse_into<SignedRepresentation>(WordSpan{std::span<Word>{storage_}, W}, val);
+            parse_into<SignedRepresentation>(WordSpan{storage_, W}, val);
         } else {
             storage_ = parse_native(val);
         }
@@ -556,9 +556,7 @@ class Int {
         if constexpr (W == 0) {
             return false;
         } else if constexpr (is_wide) {
-            return detail::get_bit(
-                WordConstSpan{std::span<Word const>{storage_}, physical_width}, index
-            );
+            return detail::get_bit(WordConstSpan{storage_, physical_width}, index);
         } else {
             return (storage_ >> index) & IntType{1};
         }
@@ -581,9 +579,7 @@ class Int {
         if constexpr (W == 0) {
             return;
         } else if constexpr (is_wide) {
-            detail::set_bit(
-                WordSpan{std::span<Word>{storage_}, physical_width}, index, val
-            );
+            detail::set_bit(WordSpan{storage_, physical_width}, index, val);
         } else {
             IntType mask = IntType{1} << index;
             storage_ = val ? static_cast<IntType>(storage_ | mask)
@@ -844,8 +840,8 @@ class Int {
             storage_ = bitwise<Op>(storage_, other.storage_);
         } else {
             bitwise_assign<Op>(
-                WordSpan{std::span<Word>{storage_}, physical_width},
-                WordConstSpan{std::span<Word const>{other.storage_}, physical_width}
+                WordSpan{storage_, physical_width},
+                WordConstSpan{other.storage_, physical_width}
             );
         }
         if constexpr (OtherSigned != SignedRepresentation) {
@@ -908,7 +904,7 @@ class Int {
             return result;
         } else {
             Int result(*this);
-            bitnot(WordSpan{std::span<Word>{result.storage_}, physical_width});
+            bitnot(WordSpan{result.storage_, physical_width});
             if constexpr (!SignedRepresentation && W < physical_width) {
                 constexpr unsigned valid_bits = W % word_bits;
                 constexpr Word mask = (Word{1} << valid_bits) - 1;
@@ -928,9 +924,7 @@ class Int {
             result.storage_ =
                 static_cast<typename Result::IntType>(result.storage_ << Amount);
         } else {
-            shift_left(
-                WordSpan{std::span<Word>{result.storage_}, Result::physical_width}, Amount
-            );
+            shift_left(WordSpan{result.storage_, Result::physical_width}, Amount);
         }
         return result;
     }
@@ -994,9 +988,7 @@ class Int {
         if constexpr (W == 0) {
             return result;
         } else if constexpr (is_wide) {
-            reverse_bits_bigint(
-                WordSpan{std::span<Word>{result.storage_}, W}, logical_wide_cref()
-            );
+            reverse_bits_bigint(WordSpan{result.storage_, W}, logical_wide_cref());
         } else {
             for (size_t i = 0; i < W; ++i) {
                 if (get_bit(i)) {
@@ -1094,9 +1086,7 @@ class Int {
         if constexpr (W == 0) {
             return "";
         } else if constexpr (is_wide) {
-            return format_decimal(
-                WordConstSpan{std::span<Word const>{storage_}, physical_width}, signed_value
-            );
+            return format_decimal(WordConstSpan{storage_, physical_width}, signed_value);
         } else if (signed_value) {
             using SignedIntType = typename as_signed<IntType>::type;
             return std::format(
