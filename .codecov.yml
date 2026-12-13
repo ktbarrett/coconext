@@ -8,3 +8,7 @@ coverage:
 codecov:
   notify:
     manual_trigger: true
+
+fixes:
+  # tests/cpp compiles the headers installed in the venv; credit their coverage to the source headers.
+  - ".*/site-packages/coconext/include/::cpp/coconext/include/"
