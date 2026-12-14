@@ -1,12 +1,11 @@
 // Python bindings for coconext range types.
+#include <nanobind/make_iterator.h>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/optional.h>     // IWYU pragma: keep -- std::optional caster
 #include <nanobind/stl/string.h>       // IWYU pragma: keep -- std::string caster
 #include <nanobind/stl/string_view.h>  // IWYU pragma: keep -- std::string_view caster
 
 #include <cstddef>
-#include <cstdint>
-#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -15,59 +14,82 @@
 #include <coconext/types/direction.hpp>
 #include <coconext/types/range.hpp>
 
+#include "common.hpp"
+
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
+using pycoconext::range_repr;
 
-Range slice_range(Range const& r, size_t start, size_t stop) {
-    auto new_left = r[start];
-    auto new_right = r[stop - 1];
-    return Range(new_left, r.direction, new_right);
+namespace {
+
+// A value that is not an index, or that overflows value_type, is in no Range.
+std::optional<Range::value_type> to_value(nb::handle value) {
+    Range::value_type v = 0;
+    if (nb::try_cast(value, v, false)) {
+        return v;
+    }
+    if (PyIndex_Check(value.ptr()) == 0) {  // NOLINT(misc-include-cleaner)
+        return std::nullopt;
+    }
+    nb::object const index =
+        nb::steal(PyNumber_Index(value.ptr()));  // NOLINT(misc-include-cleaner)
+    if (!index.is_valid()) {
+        throw nb::python_error();
+    }
+    // Before Python 3.10, PyNumber_Index can return an int subclass, which only the
+    // converting cast accepts.
+    if (nb::try_cast(index, v, true)) {
+        return v;
+    }
+    return std::nullopt;
 }
 
-void register_range(nb::module_& m) {
-    nb::object range_func = nb::module_::import_("builtins").attr("range");
+}  // namespace
 
+void register_range(nb::module_& m) {
     nb::class_<Range>(m, "Range")
         .def(
             "__init__",
-            [](Range* self, int32_t left, std::string_view direction, int32_t right) {
-                Direction dir = to_direction(direction);
-                new (self) Range(left, dir, right);
+            [](Range* self,
+               Range::value_type left,
+               std::string_view direction,
+               Range::value_type right) {
+                new (self) Range(left, to_direction(direction), right);
             },
             "left"_a.noconvert(),
             "direction"_a,
             "right"_a.noconvert()
         )
-        .def(nb::init<int32_t, int32_t>(), "left"_a.noconvert(), "right"_a.noconvert())
+        .def(
+            nb::init<Range::value_type, Range::value_type>(),
+            "left"_a.noconvert(),
+            "right"_a.noconvert()
+        )
         .def(
             "to_range",
-            [](Range const& self) {
-                auto step_c = (self.direction == Direction::TO) ? 1 : -1;
-                auto start = nb::cast(self.left);
-                auto stop = nb::cast(self.right + step_c);
-                auto step = nb::cast(step_c);
-                auto range_type = nb::module_::import_("builtins").attr("range");
-                return range_type(start, stop, step);
-            }
+            [](Range const& r) {
+                // NOLINTBEGIN(misc-include-cleaner)
+                nb::handle const range_type(reinterpret_cast<PyObject*>(&PyRange_Type));
+                // NOLINTEND(misc-include-cleaner)
+                Range::value_type const step = r.direction == Direction::TO ? 1 : -1;
+                return range_type(r.left, r.right + step, step);
+            },
+            nb::sig("def to_range(self) -> range")
         )
         .def_static(
             "from_range",
-            [](nb::object const& range_obj) {
-                auto start = nb::cast<int32_t>(range_obj.attr("start"));
-                auto stop = nb::cast<int32_t>(range_obj.attr("stop"));
-                auto step = nb::cast<int32_t>(range_obj.attr("step"));
-                Direction direction;
-                if (step == 1) {
-                    direction = Direction::TO;
-                } else if (step == -1) {
-                    direction = Direction::DOWNTO;
-                } else {
-                    throw std::invalid_argument("Invalid step value");
+            [](nb::handle range_obj) {
+                auto const start = nb::cast<Range::value_type>(range_obj.attr("start"));
+                auto const stop = nb::cast<Range::value_type>(range_obj.attr("stop"));
+                auto const step = nb::cast<Range::value_type>(range_obj.attr("step"));
+                if (step != 1 && step != -1) {
+                    throw std::invalid_argument("step must be 1 or -1");
                 }
-                int32_t right = stop - step;
-                return Range(start, direction, right);
+                return Range(
+                    start, step == 1 ? Direction::TO : Direction::DOWNTO, stop - step
+                );
             },
             "range"_a
         )
@@ -76,45 +98,58 @@ void register_range(nb::module_& m) {
         .def_prop_ro(
             "direction", [](Range const& self) { return to_string(self.direction); }
         )
-        .def("__len__", [](Range const& self) { return self.length(); })
+        .def("__len__", &Range::length)
         .def(
             "__contains__",
-            [](Range const& self, int32_t index) {
-                return (self.direction == Direction::TO)
-                         ? (index >= self.left && index <= self.right)
-                         : (index <= self.left && index >= self.right);
-            },
-            nb::arg().noconvert()
+            [](Range const& self, nb::handle value) {
+                auto const v = to_value(value);
+                return v.has_value() && self.contains(*v);
+            }
         )
         .def(
             "__iter__",
-            [range_func](Range const& self) {
-                return nb::iter(range_func(
-                    self.left,
-                    self.right + ((self.direction == Direction::TO) ? 1 : -1),
-                    (self.direction == Direction::TO) ? 1 : -1
-                ));
+            [](Range const& self) {
+                return nb::make_iterator(
+                    nb::type<Range>(), "RangeIterator", self.begin(), self.end()
+                );
             }
         )
         .def(
             "__reversed__",
-            [range_func](Range const& self) {
-                return nb::iter(range_func(
-                    self.right,
-                    self.left - ((self.direction == Direction::TO) ? 1 : -1),
-                    (self.direction == Direction::TO) ? -1 : 1
-                ));
+            [](Range const& self) {
+                return nb::make_iterator(
+                    nb::type<Range>(), "RangeReverseIterator", self.rbegin(), self.rend()
+                );
             }
         )
-        .def("__getitem__", &Range::operator[], nb::arg().noconvert())
         .def(
             "__getitem__",
-            [](Range const& self, nb::slice slice) {
-                auto [start, stop, step, len] = slice.compute(self.length());
-                if (step != 1) {
-                    throw std::invalid_argument("Slicing with step is not supported");
+            [](Range const& self, Range::value_type index) {
+                auto const length = static_cast<Range::value_type>(self.length());
+                if (index < 0) {
+                    index += length;
                 }
-                return slice_range(self, start, stop);
+                if (index < 0 || index >= length) {
+                    throw nb::index_error("range object index out of range");
+                }
+                return self[static_cast<size_t>(index)];
+            },
+            nb::arg().noconvert()
+        )
+        .def(
+            "__getitem__",
+            [](Range const& self, nb::slice const& slice) {
+                auto const [start, stop, step, length] = slice.compute(self.length());
+                if (step != 1 && step != -1) {
+                    throw nb::value_error("step must be 1 or -1");
+                }
+                Range::value_type const dir = self.direction == Direction::TO ? 1 : -1;
+                auto const at = [&](Range::value_type index) {
+                    return self.left + (index * dir);
+                };
+                auto const direction =
+                    step == 1 ? self.direction : self.reverse().direction;
+                return Range(at(start), direction, at(stop - step));
             },
             nb::arg().noconvert()
         )
@@ -124,7 +159,7 @@ void register_range(nb::module_& m) {
             "__eq__",
             [](Range const& self, nb::handle other) -> nb::object {
                 if (!nb::isinstance<Range>(other)) {
-                    return nb::cast<nb::object>(nb::not_implemented());
+                    return nb::borrow(nb::not_implemented());
                 }
                 auto const& rhs = nb::cast<Range const&>(other);
                 auto const len = self.length();
@@ -156,20 +191,13 @@ void register_range(nb::module_& m) {
                 return detail::hash_combine(self.left, self.right, self.direction);
             }
         )
-        .def(
-            "__repr__",
-            [](Range const& self) {
-                return std::format(
-                    "Range({}, '{}', {})", self.left, to_string(self.direction), self.right
-                );
-            }
-        )
+        .def("__repr__", &range_repr)
         .def(
             "index",
             [](Range const& self,
-               int32_t value,
-               std::optional<int32_t> start,
-               std::optional<int32_t> stop) {
+               Range::value_type value,
+               std::optional<Range::value_type> start,
+               std::optional<Range::value_type> stop) {
                 auto offset = self.offset_of(value);
                 if (!offset.has_value()
                     || (start.has_value() && offset.value() < start.value())
@@ -185,14 +213,10 @@ void register_range(nb::module_& m) {
         )
         .def(
             "count",
-            [](Range const& self, int32_t value) noexcept {
-                // TODO Handle the fact that non-integer values should return 0
-                // rather than throwing
-                return (self.direction == Direction::TO)
-                         ? (value >= self.left && value <= self.right ? 1 : 0)
-                         : (value <= self.left && value >= self.right ? 1 : 0);
-            },
-            nb::arg().noconvert()
+            [](Range const& self, nb::handle value) {
+                auto const v = to_value(value);
+                return v.has_value() && self.contains(*v) ? size_t{1} : size_t{0};
+            }
         )
         .def("__copy__", [](Range const& self) { return Range(self); })
         .def("__deepcopy__", [](Range const& self, nb::object const&) {
