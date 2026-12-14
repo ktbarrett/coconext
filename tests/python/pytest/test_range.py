@@ -27,7 +27,7 @@ def test_from_range_to_branch() -> None:
 def test_slice_with_step_not_supported() -> None:
     r = Range(1, "to", 10)
 
-    with pytest.raises(ValueError, match="Slicing with step is not supported"):
+    with pytest.raises(ValueError, match="step must be 1 or -1"):
         r[1:5:2]
 
 
@@ -93,3 +93,42 @@ def test_range_inequality() -> None:
     assert Range(1, "to", 5) != Range(2, "downto", 4)
     # diff, diff, diff, same length
     assert Range(1, "to", 5) != Range(5, "downto", 1)
+
+
+def test_range_wide_bounds() -> None:
+    r = Range(2**40, "to", 2**40 + 1)
+    assert len(r) == 2
+    assert list(r) == [2**40, 2**40 + 1]
+    assert 2**40 in r
+    assert Range.from_range(range(2**40, 2**40 - 2, -1)) == Range(
+        2**40, "downto", 2**40 - 1
+    )
+
+
+def test_range_contains_and_count_any_object() -> None:
+    r = Range(0, "to", 3)
+    assert "a" not in r
+    assert 2**100 not in r
+    assert r.count("a") == 0
+    assert r.count(2) == 1
+    assert r.count(4) == 0
+
+
+def test_range_negative_index() -> None:
+    r = Range(0, "to", 3)
+    assert r[-1] == 3
+    assert r[-4] == 0
+    with pytest.raises(IndexError):
+        r[-5]
+    with pytest.raises(IndexError):
+        r[4]
+
+
+def test_range_slicing_matches_range() -> None:
+    r = Range(0, "to", 3)
+    assert r[0:0] == Range(0, "to", -1)
+    assert len(r[0:0]) == 0
+    assert r[1:3] == Range(1, "to", 2)
+    assert r[::-1] == Range(3, "downto", 0)
+    with pytest.raises(ValueError):
+        r[::2]
