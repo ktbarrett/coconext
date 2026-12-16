@@ -1232,3 +1232,20 @@ TEST(DynInt, extract_reads_a_bit_range) {
     EXPECT_EQ(DynUInt(0b101100, 8).extract(2, 4).to_native_integer<int>(), 0b1011);
     EXPECT_EQ(DynSInt(-2, 8).extract(1, 3).to_native_integer<int>(), -1);
 }
+
+TEST(DynInt, static_and_dynamic_compare_range_and_value) {
+    Range const r{11, Direction::DOWNTO, 0};
+    EXPECT_EQ(Unsigned<12>(4095), DynUnsigned(4095, r));
+    EXPECT_EQ(DynUnsigned(4095, r), Unsigned<12>(4095));
+    EXPECT_NE(Unsigned<12>(4094), DynUnsigned(4095, r));
+    EXPECT_NE(Unsigned<12>(5), DynUnsigned(5, Range{12, Direction::DOWNTO, 1}));
+    EXPECT_NE(Unsigned<12>(5), DynUnsigned(5, 13));
+    EXPECT_EQ(Signed<12>(-1), DynSigned(-1, r));
+    EXPECT_EQ(DynSigned(-1, r), Signed<12>(-1));
+    EXPECT_NE(Signed<12>(-1), DynSigned(1, r));
+    EXPECT_EQ(Signed<70>(-3), DynSigned(-3, 70));
+    EXPECT_NE(Signed<70>(-3), DynSigned(3, 70));
+    EXPECT_EQ(Signed<200>(-3), DynSigned(-3, 200));
+    EXPECT_NE(Signed<200>(-3), DynSigned(-2, 200));
+    EXPECT_EQ(Unsigned<200>(7), DynUnsigned(7, 200));
+}

@@ -726,6 +726,11 @@ class DynSfixed {
     DynSInt value_;
 };
 
+template <Range R>
+bool operator==(DynSfixed const& lhs, Sfixed<R> const& rhs) {
+    return lhs.range() == R && storage(lhs) == DynSInt(storage(rhs));
+}
+
 inline DynUnsigned::DynUnsigned(DynSfixed const& source, Range range)
     : value_([&] {
           dyn_fixed_detail::require_downto(source.range());

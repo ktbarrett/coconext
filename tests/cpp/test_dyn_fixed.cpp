@@ -1061,3 +1061,15 @@ TEST(DynFixed, division_guard_bits_come_from_quotient_and_remainder) {
     expect_quotient(DynUfixed(32, r74), DynUfixed(3, {1, Direction::DOWNTO, 0}), 2, 8.0);
     expect_quotient(DynUfixed(32, r74), DynUfixed(3, {1, Direction::DOWNTO, 0}), 3, 12.0);
 }
+
+TEST(DynFixed, static_and_dynamic_compare_range_and_value) {
+    EXPECT_EQ((Ufixed<3, -4>(1.5)), (Ufixed<3, -4>(1.5).as<DynUfixed>()));
+    EXPECT_EQ((Ufixed<3, -4>(1.5).as<DynUfixed>()), (Ufixed<3, -4>(1.5)));
+    EXPECT_NE((Ufixed<3, -4>(1.5)), (Ufixed<3, -4>(1.25).as<DynUfixed>()));
+    EXPECT_NE((Ufixed<3, -4>(1.5)), (Ufixed<4, -3>(1.5).as<DynUfixed>()));
+    EXPECT_EQ((Ufixed<3, -4>(5)), (DynUfixed(5, {3, Direction::DOWNTO, -4})));
+    EXPECT_EQ((Sfixed<3, -4>(-1.5)), (Sfixed<3, -4>(-1.5).as<DynSfixed>()));
+    EXPECT_EQ((Sfixed<3, -4>(-1.5).as<DynSfixed>()), (Sfixed<3, -4>(-1.5)));
+    EXPECT_NE((Sfixed<3, -4>(-1.5)), (Sfixed<3, -4>(1.5).as<DynSfixed>()));
+    EXPECT_EQ((Sfixed<100, -50>(-0.5)), (Sfixed<100, -50>(-0.5).as<DynSfixed>()));
+}
