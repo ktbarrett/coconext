@@ -1820,3 +1820,18 @@ TEST(TestLogicArray, LogicContainersFromBitRanges) {
     LogicVector const ranged(bits, Range{0, Direction::TO, 3});
     EXPECT_EQ(ranged.range(), (Range{0, Direction::TO, 3}));
 }
+
+TEST(LogicArrayEquality, StaticAndDynamicCompareRangeAndElements) {
+    EXPECT_EQ(BitArray<4>("0101"), BitVector("0101"));
+    EXPECT_EQ(BitVector("0101"), BitArray<4>("0101"));
+    EXPECT_NE(BitArray<4>("0101"), BitVector("0111"));
+    EXPECT_NE(BitArray<4>("0101"), BitVector("0101", Range(0, Direction::TO, 3)));
+    EXPECT_NE(BitArray<4>("0101"), BitVector("00101"));
+    EXPECT_EQ(BitArray<100>{}, BitVector(100));
+    EXPECT_NE(~BitArray<100>{}, BitVector(100));
+    EXPECT_EQ(~BitArray<100>{}, ~BitVector(100));
+    EXPECT_EQ(LogicArray<4>("01XZ"), LogicVector("01XZ"));
+    EXPECT_EQ(LogicVector("01XZ"), LogicArray<4>("01XZ"));
+    EXPECT_NE(LogicArray<4>("01XZ"), LogicVector("01XW"));
+    EXPECT_NE(LogicArray<4>("01XZ"), LogicVector("01XZ", Range(0, Direction::TO, 3)));
+}

@@ -426,6 +426,11 @@ class DynSigned {
     Range range_;
 };
 
+template <Range R>
+bool operator==(DynSigned const& lhs, Signed<R> const& rhs) {
+    return lhs.range() == R && storage(lhs) == DynSInt(storage(rhs));
+}
+
 inline DynUnsigned::DynUnsigned(DynSigned const& source, Range range)
     : value_([&] {
           dyn_fixed_detail::require_downto(source.range());

@@ -416,6 +416,19 @@ constexpr bool operator==(Array<T, R> const& lhs, Array<T, R> const& rhs) noexce
     return std::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
 }
 
+template <typename T, Range R>
+    requires std::equality_comparable<T>
+constexpr bool operator==(Array<T, R> const& lhs, Vector<T> const& rhs) {
+    if (rhs.range() != R) {
+        return false;
+    }
+    if constexpr (HasStorage<Array<T, R>> && HasStorage<Vector<T>>) {
+        return storage(rhs) == std::remove_cvref_t<decltype(storage(rhs))>(storage(lhs));
+    } else {
+        return std::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+    }
+}
+
 template <auto V>
 constexpr bool fits_range_value_type = [] {
     if constexpr (NativeInteger<decltype(V)>) {

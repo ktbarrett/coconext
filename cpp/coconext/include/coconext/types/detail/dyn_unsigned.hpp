@@ -403,6 +403,11 @@ class DynUnsigned {
 };
 
 template <Range R>
+bool operator==(DynUnsigned const& lhs, Unsigned<R> const& rhs) {
+    return lhs.range() == R && storage(lhs) == DynUInt(storage(rhs));
+}
+
+template <Range R>
 Unsigned<R>::Unsigned(DynUnsigned const& source) {
     require_downto_operands<R>();
     dyn_fixed_detail::require_downto(source.range());

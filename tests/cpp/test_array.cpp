@@ -1025,3 +1025,12 @@ TEST(TestVector, IndexOfDynamicSliceOutOfRangeThrows) {
     EXPECT_THROW((void)s.index<4>(), std::out_of_range);
 }
 // LCOV_EXCL_BR_STOP
+
+TEST(TestVector, EqualsStaticArrayWithSameRangeAndElements) {
+    Array<int, 4> const a{1, 2, 3, 4};
+    EXPECT_EQ(a, Vector<int>({1, 2, 3, 4}));
+    EXPECT_EQ(Vector<int>({1, 2, 3, 4}), a);
+    EXPECT_NE(a, Vector<int>({1, 2, 3, 5}));
+    EXPECT_NE(a, Vector<int>({1, 2, 3, 4}, Range(3, Direction::DOWNTO, 0)));
+    EXPECT_NE(a, Vector<int>({1, 2, 3}));
+}
