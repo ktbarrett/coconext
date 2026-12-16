@@ -9,26 +9,13 @@
 
 #include <coconext/types/logic.hpp>
 
+#include "common.hpp"
+
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
-
-static ResolveMethod string_to_resolve_method(std::string_view method) {
-    if (method == "error") {
-        return ResolveMethod::ERROR;
-    } else if (method == "weak") {
-        return ResolveMethod::WEAK;
-    } else if (method == "zeros") {
-        return ResolveMethod::ZEROS;
-    } else if (method == "ones") {
-        return ResolveMethod::ONES;
-    } else if (method == "random") {
-        return ResolveMethod::RANDOM;
-    } else {
-        throw std::invalid_argument("Unknown resolve method");
-    }
-}
+using pycoconext::to_resolve_method;
 
 void register_logic(nb::module_& m) {
     // Using nb::self on the operators confuses nanobind when there is
@@ -42,8 +29,8 @@ void register_logic(nb::module_& m) {
         .value("ONES", ResolveMethod::ONES)
         .value("RANDOM", ResolveMethod::RANDOM);
 
-    nb::class_<Logic>(m, "Logic")
-        .def(nb::init<Logic const&>())
+    nb::class_<Logic> logic(m, "Logic");
+    logic.def(nb::init<Logic const&>())
         .def("__init__", [](Logic* self, Bit const& value) { new (self) Logic(value); })
         .def(
             "__init__", [](Logic* self, std::string_view value) { new (self) Logic(value); }
@@ -128,34 +115,13 @@ void register_logic(nb::module_& m) {
         .def(
             "resolve",
             [](Logic const& self, std::string_view method) {
-                auto m = string_to_resolve_method(method);
-                // Compat shim: pre-branch C++ WEAK mapped L/H -> 0/1, W -> X,
-                // and left other metavalues unchanged. Post-branch C++ returns
-                // nullopt on metavalues under WEAK. Reproduce the old mapping
-                // here so upstream Python (and its integration tests) don't
-                // break.
-                if (m == ResolveMethod::WEAK) {
-                    switch (self.value()) {
-                    case Logic::_0:
-                    case Logic::_1:
-                        return self;
-                    case Logic::L:
-                        return Logic(Logic::_0);
-                    case Logic::H:
-                        return Logic(Logic::_1);
-                    case Logic::W:
-                        return Logic(Logic::X);
-                    default:
-                        return self;
-                    }
-                }
-                auto r = self.resolve(m);
-                if (!r) {
+                auto const resolved = self.resolve(to_resolve_method(method));
+                if (!resolved.has_value()) {
                     throw std::invalid_argument(
                         "Logic value is not resolvable under the given method"
                     );
                 }
-                return Logic(*r);
+                return *resolved;
             }
         )
         .def("__copy__", [](Logic const& self) { return Logic(self); })
@@ -163,8 +129,8 @@ void register_logic(nb::module_& m) {
             return Logic(self);
         });
 
-    nb::class_<Bit>(m, "Bit")
-        .def(nb::init<Bit const&>())
+    nb::class_<Bit> bit(m, "Bit");
+    bit.def(nb::init<Bit const&>())
         .def("__init__", [](Bit* self, Logic const& value) { new (self) Bit(value); })
         .def("__init__", [](Bit* self, std::string_view value) { new (self) Bit(value); })
         .def("__init__", [](Bit* self, long long value) { new (self) Bit(value); })
@@ -248,7 +214,7 @@ void register_logic(nb::module_& m) {
         .def(
             "resolve",
             [](Bit const& self, std::string_view method) {
-                (void)string_to_resolve_method(method);
+                static_cast<void>(to_resolve_method(method));
                 return self;
             }
         )
@@ -256,4 +222,8 @@ void register_logic(nb::module_& m) {
         .def("__deepcopy__", [](Bit const& self, nb::dict /* memo */) {
             return Bit(self);
         });
+
+    // cocotb defines __eq__ without __hash__, so the types are not hashable.
+    logic.attr("__hash__") = nb::none();
+    bit.attr("__hash__") = nb::none();
 }

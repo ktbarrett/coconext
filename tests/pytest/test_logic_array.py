@@ -7,7 +7,7 @@ import copy
 
 import pytest
 
-from coconext.types import Logic, LogicArray, Range
+from coconext.types import BitArray, Logic, LogicArray, Range
 
 
 def test_logic_array_str_construction():
@@ -368,10 +368,12 @@ def test_dont_specify_step():
 
 def test_slice_direction_mismatch():
     a = LogicArray("1010", Range(10, "downto", 7))
-    with pytest.raises(IndexError):
-        a[7:9]
-    with pytest.raises(IndexError):
+    assert a[7:9] == LogicArray("")  # a null slice
+    a[7:9] = ""
+    with pytest.raises(ValueError):
         a[9:10] = "01"
+    with pytest.raises(IndexError):
+        a[11:7]
 
 
 def test_set_slice_wrong_length():
@@ -466,19 +468,30 @@ def test_dont_care_is_not_a_sign(value: str) -> None:
 
 
 def test_resolve():
-    assert LogicArray("UX01ZWLH-").resolve("weak") == LogicArray("UX01ZX01-")
-    assert LogicArray("UX01ZWLH-").resolve("zeros") == LogicArray("000100010")
-    assert LogicArray("UX01ZWLH-").resolve("ones") == LogicArray("110111011")
-    assert LogicArray("01LH").resolve("random") == LogicArray("0101")
+    with pytest.raises(ValueError):
+        LogicArray("UX01ZWLH-").resolve("weak")
+    assert LogicArray("01LH").resolve("weak") == BitArray("0101")
+    assert LogicArray("UX01ZWLH-").resolve("zeros") == BitArray("000100010")
+    assert LogicArray("UX01ZWLH-").resolve("ones") == BitArray("110111011")
+    assert LogicArray("01LH").resolve("random") == BitArray("0101")
     array = LogicArray("UXZW-").resolve("random")
-    assert all(elem in (Logic("0"), Logic("1")) for elem in array)
+    assert isinstance(array, BitArray)
+    assert len(array) == 5
+    assert LogicArray("01", Range(0, "to", 1)).resolve("error") == BitArray(
+        "01", Range(0, "to", 1)
+    )
+    with pytest.raises(ValueError):
+        LogicArray("0L").resolve("error")
 
 
 def test_copy() -> None:
     l = LogicArray("X01Z", Range(-2, "to", 1))
 
-    with pytest.raises(NotImplementedError):
-        copy.copy(l)
+    c = copy.copy(l)
+    assert c == l
+    assert c.range == l.range
+    c[-2] = "0"
+    assert l[-2] == Logic("X")
 
     d = copy.deepcopy(l)
     assert l == d

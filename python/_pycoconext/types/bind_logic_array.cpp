@@ -1,19 +1,19 @@
 // NOLINTBEGIN(misc-include-cleaner)
 #include <nanobind/make_iterator.h>
 #include <nanobind/nanobind.h>
-#include <nanobind/operators.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/string_view.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <format>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -23,71 +23,72 @@
 #include <coconext/types/logic_array.hpp>
 #include <coconext/types/range.hpp>
 
+#include "common.hpp"
+
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
 using namespace coconext::types::detail;
+using pycoconext::range_repr;
+using pycoconext::to_resolve_method;
 
 namespace {
 
-ResolveMethod string_to_resolve_method(std::string_view method) {
-    if (method == "error") {
-        return ResolveMethod::ERROR;
-    } else if (method == "weak") {
-        return ResolveMethod::WEAK;
-    } else if (method == "zeros") {
-        return ResolveMethod::ZEROS;
-    } else if (method == "ones") {
-        return ResolveMethod::ONES;
-    } else if (method == "random") {
-        return ResolveMethod::RANDOM;
-    } else {
-        throw nb::value_error("Unknown resolve method");
-    }
+template <typename VectorT>
+constexpr bool is_logic_vector = std::is_same_v<VectorT, LogicVector>;
+
+template <typename VectorT>
+constexpr char const* py_name() {
+    return is_logic_vector<VectorT> ? "LogicArray" : "BitArray";
 }
 
-// Parse the optional `range` arg of the constructor: a Range, an int (length,
-// DOWNTO default), or None.
-std::optional<Range> parse_range_arg(nb::object const& range_obj) {
+// The optional `range` arg: a Range, an int (length, DOWNTO), or None.
+std::optional<Range> parse_range_arg(nb::handle range_obj) {
     if (range_obj.is_none()) {
         return std::nullopt;
     }
-    // TODO profile try/catch instead, maybe upstream a cast -> std::optional
     if (nb::isinstance<Range>(range_obj)) {
         return nb::cast<Range>(range_obj);
     }
+    // TODO add C++ constructors that take a length in place of a Range.
     if (nb::isinstance<nb::int_>(range_obj)) {
-        auto n = nb::cast<int64_t>(range_obj);
+        auto const n = nb::cast<int64_t>(range_obj);
         if (n < 0) {
             throw nb::value_error("range length must be non-negative");
         }
-        return Range{static_cast<Range::value_type>(n) - 1, Direction::DOWNTO, 0};
+        return logic_downto_range(static_cast<size_t>(n));
     }
     throw nb::type_error("Expected Range or int for parameter 'range'");
 }
 
-// Strip '_' and uppercase a string literal value (cocotb convention).
-std::string normalize_logic_string(std::string_view s) {
-    std::string out;
-    out.reserve(s.size());
-    for (char c : s) {
-        if (c != '_') {
-            out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        }
+Range required_range_arg(nb::handle range_obj) {
+    auto range = parse_range_arg(range_obj);
+    if (!range.has_value()) {
+        throw nb::type_error("Missing required arguments: 'range'");
     }
-    return out;
+    return *range;
 }
 
-// Parse a Python iterable into a std::vector of Logic/Bit.
+// Construct the element through its Python class, so that Python values convert the same
+// way as in `Logic(value)`.
 template <typename Elem>
-std::vector<Elem> parse_iterable(nb::iterable const& value, nb::object const& elem_class) {
-    // TODO iterable -> list -> vector faster?
-    std::vector<Elem> items;
-    for (auto const& v : value) {
-        items.push_back(nb::cast<Elem>(elem_class(v)));
+Elem to_element(nb::handle value) {
+    Elem elem;
+    if (nb::try_cast(value, elem)) {
+        return elem;
     }
-    return items;
+    return nb::cast<Elem>(nb::type<Elem>()(value));
+}
+
+// cocotb compares elements with `==`, which is False for values that do not convert.
+template <typename Elem>
+std::optional<Elem> try_element(nb::handle value) {
+    try {
+        return to_element<Elem>(value);
+    } catch (nb::python_error const&) {
+        return std::nullopt;
+    }
 }
 
 // -- Python int <-> bit patterns ----------------------------------------------
@@ -109,8 +110,8 @@ IntFit parse_on_overflow(std::string_view on_overflow, IntFit strict) {
     throw nb::value_error("Invalid value for on_overflow. Expected 'error' or 'wrap'.");
 }
 
-// Two's-complement pattern of a Python int in `width` bits. The range check
-// runs on the Python int, so the value may be wider than any native type.
+// Two's-complement pattern of a Python int in `width` bits. The range check runs on the
+// Python int, so the value can be wider than any native type.
 DynUInt bits_from_pyint(nb::handle value, size_t width, IntFit fit, std::string_view what) {
     nb::object v = nb::borrow(value);
     if (width == 0) {
@@ -131,7 +132,7 @@ DynUInt bits_from_pyint(nb::handle value, size_t width, IntFit fit, std::string_
                 std::format(
                     "{} {} will not fit in {} bits",
                     what,
-                    nb::cast<std::string>(nb::repr(v)),
+                    nb::cast<std::string_view>(nb::repr(v)),
                     width
                 )
                     .c_str()
@@ -142,7 +143,8 @@ DynUInt bits_from_pyint(nb::handle value, size_t width, IntFit fit, std::string_
     if (width <= 64) {
         return DynUInt(nb::cast<uint64_t>(bits), width);
     }
-    // TODO int -> bytes -> DynUInt?
+    // PyNumber_ToBase gives a "0x" prefix, which the DynUInt parser requires for
+    // hexadecimal.
     nb::str hex = nb::steal<nb::str>(PyNumber_ToBase(bits.ptr(), 16));
     if (!hex.is_valid()) {
         throw nb::python_error();
@@ -151,13 +153,9 @@ DynUInt bits_from_pyint(nb::handle value, size_t width, IntFit fit, std::string_
 }
 
 nb::int_ pyint_from_bits(DynUInt const& bits) {
-    if (bits.size() == 0) {
-        return nb::int_(0);
-    }
     if (bits.size() <= 64) {
         return nb::int_(bits.to_native_integer<uint64_t>());
     }
-    // TODO DynUInt -> bytes -> int faster?
     std::string const hex = bits.to_hexadecimal_string();
     PyObject* result = PyLong_FromString(hex.c_str(), nullptr, 16);
     if (result == nullptr) {
@@ -171,7 +169,6 @@ nb::int_ pyint_from_bits_signed(DynUInt const& bits) {
     if (width <= 64) {
         return nb::int_(DynSInt(bits, width).to_native_integer<int64_t>());
     }
-    // TODO DynUInt -> bytes -> int faster?
     nb::int_ value = pyint_from_bits(bits);
     if (bits.get_bit(width - 1)) {
         return nb::borrow<nb::int_>(value - (nb::int_(1) << nb::int_(width)));
@@ -181,29 +178,24 @@ nb::int_ pyint_from_bits_signed(DynUInt const& bits) {
 
 template <typename VectorT>
 VectorT vector_from_bits(DynUInt&& bits, Range range) {
-    if constexpr (std::is_same_v<VectorT, BitVector>) {
-        return BitVector(std::move(bits), range);
-    } else {
+    if constexpr (is_logic_vector<VectorT>) {
         return LogicVector(BitVector(std::move(bits), range), range);
+    } else {
+        return BitVector(std::move(bits), range);
     }
 }
 
-template <typename VectorT>
-constexpr char const* py_name() {
-    return std::is_same_v<VectorT, BitVector> ? "BitArray" : "LogicArray";
-}
-
-// Resolved bit pattern, or nullopt when the vector holds non-0/1 values.
+// Resolved bit pattern, or nullopt when the vector holds values other than 0, 1, L, and H.
 template <typename VectorT>
 std::optional<DynUInt> bits_of(VectorT const& self) {
-    if constexpr (std::is_same_v<VectorT, BitVector>) {
-        return storage(self);
-    } else {
+    if constexpr (is_logic_vector<VectorT>) {
         auto resolved = self.resolve();
         if (!resolved.has_value()) {
             return std::nullopt;
         }
         return storage(std::move(*resolved));
+    } else {
+        return storage(self);
     }
 }
 
@@ -234,65 +226,119 @@ nb::int_ to_signed(VectorT const& self) {
     return pyint_from_bits_signed(checked_bits(self));
 }
 
-template <typename VectorT>
-bool truthy(VectorT const& self) {
-    if (self.size() == 0) {
-        return false;
-    }
-    return checked_bits(self).popcount() != 0;
-}
-
-LogicVector from_unsigned_pyint(
-    nb::int_ const& value, Range range, std::string_view on_overflow
-) {
-    IntFit const fit = parse_on_overflow(on_overflow, IntFit::UNSIGNED);
-    if (value < nb::int_(0)) {
-        throw nb::value_error("Expected unsigned integer, got negative value");
-    }
-    return vector_from_bits<LogicVector>(
-        bits_from_pyint(value, range.length(), fit, "Unsigned integer"), range
-    );
-}
-
-LogicVector from_signed_pyint(
-    nb::int_ const& value, Range range, std::string_view on_overflow
-) {
-    IntFit const fit = parse_on_overflow(on_overflow, IntFit::SIGNED);
-    return vector_from_bits<LogicVector>(
-        bits_from_pyint(value, range.length(), fit, "Signed integer"), range
-    );
-}
+// -- Construction ----------------------------------------------------------------
 
 template <typename VectorT>
-VectorT from_bytes(
-    nb::object const& value, nb::object const& range_obj, std::string_view byteorder
-) {
-    size_t const width = nb::len(value) * 8;
-    auto range = parse_range_arg(range_obj);
-    if (!range.has_value()) {
-        range = logic_downto_range(width);
-    } else if (range->length() != width) {
-        throw nb::value_error("Range must be exactly equal to bytes width");
+VectorT make_vector(nb::handle value, std::optional<Range> range) {
+    using Elem = typename VectorT::value_type;
+    if (nb::isinstance<nb::str>(value)) {
+        // TODO support '_' separators in the C++ string constructors and remove this.
+        std::string literal(nb::cast<std::string_view>(value));
+        std::erase(literal, '_');
+        return VectorT(
+            std::string_view(literal), range.value_or(logic_downto_range(literal.size()))
+        );
     }
-    nb::handle const int_type(reinterpret_cast<PyObject*>(&PyLong_Type));
-    nb::object const as_int = int_type.attr("from_bytes")(value, byteorder);
-    return vector_from_bits<VectorT>(
-        bits_from_pyint(as_int, width, IntFit::WRAP, "Bytes"), *range
+    if (nb::isinstance<nb::int_>(value)) {
+        if (!range.has_value()) {
+            throw nb::type_error("Missing required arguments: 'range'");
+        }
+        return vector_from_bits<VectorT>(
+            bits_from_pyint(value, range->length(), IntFit::EITHER, "Value"), *range
+        );
+    }
+    if (nb::isinstance<VectorT>(value)) {
+        auto const& other = nb::cast<VectorT const&>(value);
+        return VectorT(other, range.value_or(other.range()));
+    }
+    if (nb::isinstance<nb::iterable>(value)) {
+        std::vector<Elem> items;
+        for (nb::handle item : nb::borrow<nb::iterable>(value)) {
+            items.push_back(to_element<Elem>(item));
+        }
+        return VectorT(items, range.value_or(logic_downto_range(items.size())));
+    }
+    throw nb::type_error(
+        std::format("Unsupported type for {} construction", py_name<VectorT>()).c_str()
     );
 }
 
-template <typename VectorT>
-nb::bytes to_bytes(VectorT const& self, std::string_view byteorder) {
-    if (byteorder != "big" && byteorder != "little") {
-        throw nb::value_error("byteorder must be either 'big' or 'little'");
+// -- Indexing --------------------------------------------------------------------
+
+// The C++ subsequence rule (null slices are allowed), with the IndexError of Python
+// indexing.
+Range slice_range(Range const& r, nb::handle slice) {
+    if (!slice.attr("step").is_none()) {
+        throw nb::index_error("do not specify step");
     }
-    return nb::cast<nb::bytes>(
-        to_unsigned(self).attr("to_bytes")((self.size() + 7) / 8, byteorder)
-    );
+    nb::object const start = slice.attr("start");
+    nb::object const stop = slice.attr("stop");
+    Range const sub{
+        start.is_none() ? r.left : nb::cast<Range::value_type>(start),
+        r.direction,
+        stop.is_none() ? r.right : nb::cast<Range::value_type>(stop)
+    };
+    if (!sub.is_subsequence_of(r)) {
+        throw nb::index_error(
+            std::format(
+                "slice {} is not a subsequence of {}", range_repr(sub), range_repr(r)
+            )
+                .c_str()
+        );
+    }
+    return sub;
 }
 
-// Mirrors cocotb's LogicArray.__format__: pad to the width of the array,
-// then let Python apply the alternate form and digit grouping.
+// -- Comparison ------------------------------------------------------------------
+
+// cocotb compares the values only, not the ranges.
+bool values_equal(LogicVector const& a, LogicVector const& b) {
+    return a.size() == b.size() && std::ranges::equal(a, b);
+}
+
+nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
+    if (nb::isinstance<nb::int_>(other)) {
+        if (self.size() == 0) {
+            return nb::cast(false);
+        }
+        auto const bits = bits_of(self);
+        if (!bits.has_value()) {
+            return nb::cast(false);
+        }
+        nb::int_ const mine =
+            other < nb::int_(0) ? pyint_from_bits_signed(*bits) : pyint_from_bits(*bits);
+        return nb::cast(mine.equal(other));
+    }
+    if (nb::isinstance<nb::str>(other)) {
+        std::string upper(nb::cast<std::string_view>(other));
+        std::ranges::transform(upper, upper.begin(), [](unsigned char c) {
+            return static_cast<char>(std::toupper(c));
+        });
+        return nb::cast(to_string(self) == upper);
+    }
+    if (nb::isinstance<LogicVector>(other)) {
+        return nb::cast(values_equal(self, nb::cast<LogicVector const&>(other)));
+    }
+    if (nb::isinstance<nb::list>(other) || nb::isinstance<nb::tuple>(other)) {
+        try {
+            return nb::cast(
+                values_equal(self, make_vector<LogicVector>(other, std::nullopt))
+            );
+        } catch (nb::python_error const& e) {
+            if (e.matches(PyExc_ValueError)) {
+                return nb::cast(false);
+            }
+            if (e.matches(PyExc_TypeError)) {
+                return nb::borrow(nb::not_implemented());
+            }
+            throw;
+        }
+    }
+    return nb::borrow(nb::not_implemented());
+}
+
+// Mirrors cocotb's LogicArray.__format__: pad to the width of the array, then let Python
+// apply the alternate form and digit grouping.
 template <typename VectorT>
 std::string format_vector(VectorT const& self, std::string_view spec) {
     if (spec.empty()) {
@@ -344,90 +390,53 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
     return prefix + nb::cast<std::string>(out);
 }
 
+// cocotb semantics: start and stop are indexes of the array, and stop is included.
+template <typename VectorT>
+Range::value_type index_in(
+    VectorT const& self,
+    nb::handle value,
+    std::optional<Range::value_type> start,
+    std::optional<Range::value_type> stop
+) {
+    auto const& r = self.range();
+    auto const elem = try_element<typename VectorT::value_type>(value);
+    for (auto idx : Range{start.value_or(r.left), r.direction, stop.value_or(r.right)}) {
+        if (elem == self[idx]) {
+            return idx;
+        }
+    }
+    throw nb::value_error(
+        std::format("{} not in array", nb::cast<std::string_view>(nb::repr(value))).c_str()
+    );
+}
+
 }  // namespace
 
 void register_logic_array(nb::module_& m) {
-    nb::object logic_class = m.attr("Logic");
-    nb::object bit_class = m.attr("Bit");
-
     // -- LogicArray ----------------------------------------------------------
 
-    nb::class_<LogicVector>(m, "LogicArray")
+    nb::class_<LogicVector> logic_array(m, "LogicArray");
+    logic_array
         .def(
             "__init__",
-            [logic_class](
-                LogicVector* self, nb::object const& value, nb::object const& range_obj
-            ) {
-                auto range = parse_range_arg(range_obj);
-
-                if (nb::isinstance<nb::str>(value)) {
-                    auto normalized =
-                        normalize_logic_string(nb::cast<std::string_view>(value));
-                    if (range.has_value()) {
-                        if (range->length() != normalized.size()) {
-                            throw nb::value_error(
-                                "String literal length does not match range length"
-                            );
-                        }
-                        new (self) LogicVector(normalized, *range);
-                    } else {
-                        new (self) LogicVector(normalized);
-                    }
-                } else if (nb::isinstance<LogicVector>(value)) {
-                    auto const& other = nb::cast<LogicVector const&>(value);
-                    if (range.has_value()) {
-                        if (range->length() != other.range().length()) {
-                            throw nb::value_error(
-                                "Length of source does not match range length"
-                            );
-                        }
-                        new (self) LogicVector(other, *range);
-                    } else {
-                        new (self) LogicVector(other);
-                    }
-                } else if (nb::isinstance<nb::int_>(value)) {
-                    if (!range.has_value()) {
-                        throw nb::type_error("Missing required arguments: 'range'");
-                    }
-                    new (self) LogicVector(
-                        vector_from_bits<LogicVector>(
-                            bits_from_pyint(
-                                value, range->length(), IntFit::EITHER, "Value"
-                            ),
-                            *range
-                        )
-                    );
-                } else if (nb::isinstance<nb::iterable>(value)) {
-                    auto items =
-                        parse_iterable<Logic>(nb::cast<nb::iterable>(value), logic_class);
-                    if (range.has_value()) {
-                        if (range->length() != items.size()) {
-                            throw nb::value_error(
-                                "Iterable length does not match range length"
-                            );
-                        }
-                        new (self) LogicVector(items, *range);
-                    } else {
-                        new (self) LogicVector(items);
-                    }
-                } else {
-                    throw nb::type_error("Unsupported type for LogicVector construction");
-                }
+            [](LogicVector* self, nb::handle value, nb::handle range) {
+                new (self)
+                    LogicVector(make_vector<LogicVector>(value, parse_range_arg(range)));
             },
             "value"_a,
             "range"_a = nb::none()
         )
-
         .def_static(
             "from_unsigned",
-            [](nb::int_ const& value,
-               nb::object const& range_obj,
-               std::string_view on_overflow) {
-                auto range = parse_range_arg(range_obj);
-                if (!range.has_value()) {
-                    throw nb::type_error("Missing required arguments: 'range'");
+            [](nb::int_ const& value, nb::handle range_obj, std::string_view on_overflow) {
+                Range const range = required_range_arg(range_obj);
+                IntFit const fit = parse_on_overflow(on_overflow, IntFit::UNSIGNED);
+                if (value < nb::int_(0)) {
+                    throw nb::value_error("Expected unsigned integer, got negative value");
                 }
-                return from_unsigned_pyint(value, *range, on_overflow);
+                return vector_from_bits<LogicVector>(
+                    bits_from_pyint(value, range.length(), fit, "Unsigned integer"), range
+                );
             },
             "value"_a,
             "range"_a,
@@ -436,14 +445,12 @@ void register_logic_array(nb::module_& m) {
         )
         .def_static(
             "from_signed",
-            [](nb::int_ const& value,
-               nb::object const& range_obj,
-               std::string_view on_overflow) {
-                auto range = parse_range_arg(range_obj);
-                if (!range.has_value()) {
-                    throw nb::type_error("Missing required arguments: 'range'");
-                }
-                return from_signed_pyint(value, *range, on_overflow);
+            [](nb::int_ const& value, nb::handle range_obj, std::string_view on_overflow) {
+                Range const range = required_range_arg(range_obj);
+                IntFit const fit = parse_on_overflow(on_overflow, IntFit::SIGNED);
+                return vector_from_bits<LogicVector>(
+                    bits_from_pyint(value, range.length(), fit, "Signed integer"), range
+                );
             },
             "value"_a,
             "range"_a,
@@ -452,7 +459,21 @@ void register_logic_array(nb::module_& m) {
         )
         .def_static(
             "from_bytes",
-            &from_bytes<LogicVector>,
+            [](nb::handle value, nb::handle range_obj, std::string_view byteorder) {
+                size_t const width = nb::len(value) * 8;
+                Range const range =
+                    parse_range_arg(range_obj).value_or(logic_downto_range(width));
+                if (range.length() != width) {
+                    throw nb::value_error("Range must be exactly equal to bytes width");
+                }
+                nb::handle const int_type(reinterpret_cast<PyObject*>(&PyLong_Type));
+                nb::object const as_int = int_type.attr("from_bytes")(
+                    value, nb::str(byteorder.data(), byteorder.size())
+                );
+                return vector_from_bits<LogicVector>(
+                    bits_from_pyint(as_int, width, IntFit::WRAP, "Bytes"), range
+                );
+            },
             "value"_a,
             "range"_a = nb::none(),
             nb::kw_only(),
@@ -462,7 +483,16 @@ void register_logic_array(nb::module_& m) {
         // -- to conversions -----
         .def("to_unsigned", &to_unsigned<LogicVector>)
         .def("to_signed", &to_signed<LogicVector>)
-        .def("to_bytes", &to_bytes<LogicVector>, nb::kw_only(), "byteorder"_a)
+        .def(
+            "to_bytes",
+            [](LogicVector const& self, std::string_view byteorder) {
+                return nb::cast<nb::bytes>(to_unsigned(self).attr("to_bytes")(
+                    (self.size() + 7) / 8, nb::str(byteorder.data(), byteorder.size())
+                ));
+            },
+            nb::kw_only(),
+            "byteorder"_a
+        )
 
         // -- range / left / direction / right / is_resolvable ---------------
         .def_prop_rw(
@@ -478,16 +508,14 @@ void register_logic_array(nb::module_& m) {
         )
         .def_prop_ro(
             "is_resolvable",
-            [](LogicVector const& self) {
-                return self.resolve(ResolveMethod::ERROR).has_value();
-            }
+            [](LogicVector const& self) { return self.resolve().has_value(); }
         )
 
         // -- Container protocol ---------------------------------------------
-        .def("__len__", [](LogicVector const& self) { return self.range().length(); })
+        .def("__len__", [](LogicVector const& self) { return self.size(); })
         .def(
             "__iter__",
-            [](LogicVector& self) {
+            [](LogicVector const& self) {
                 return nb::make_iterator(
                     nb::type<LogicVector>(), "LogicArrayIterator", self.begin(), self.end()
                 );
@@ -496,7 +524,7 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__reversed__",
-            [](LogicVector& self) {
+            [](LogicVector const& self) {
                 return nb::make_iterator(
                     nb::type<LogicVector>(),
                     "LogicArrayReverseIterator",
@@ -508,8 +536,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__contains__",
-            [](LogicVector const& self, Logic const& v) {
-                return std::ranges::find(self, v) != self.end();
+            [](LogicVector const& self, nb::handle value) {
+                auto const elem = try_element<Logic>(value);
+                return elem.has_value() && self.index_of(*elem).has_value();
             }
         )
 
@@ -521,135 +550,41 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__getitem__",
-            [](LogicVector& self, nb::slice slice) {
-                auto r = self.range();
-                Range::value_type start =
-                    slice.attr("start").is_none()
-                        ? r.left
-                        : nb::cast<Range::value_type>(slice.attr("start"));
-                Range::value_type stop =
-                    slice.attr("stop").is_none()
-                        ? r.right
-                        : nb::cast<Range::value_type>(slice.attr("stop"));
-
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-                if (r.direction == Direction::DOWNTO && start < stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start >= "
-                        "stop for DOWNTO)"
-                    );
-                }
-                if (r.direction == Direction::TO && start > stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start <= "
-                        "stop for TO)"
-                    );
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                return LogicVector(slice_view, sub);
+            [](LogicVector const& self, nb::slice slice) {
+                Range const sub = slice_range(self.range(), slice);
+                return LogicVector(self[sub], sub);
             }
         )
         .def(
             "__setitem__",
-            [logic_class](
-                LogicVector& self, Range::value_type idx, nb::object const& value
-            ) { self[idx] = nb::cast<Logic>(logic_class(value)); },
+            [](LogicVector& self, Range::value_type idx, nb::handle value) {
+                self[idx] = to_element<Logic>(value);
+            },
             nb::arg().noconvert(),
             nb::arg()
         )
         .def(
             "__setitem__",
-            [logic_class](LogicVector& self, nb::slice slice, nb::object const& value) {
-                auto r = self.range();
-                Range::value_type start =
-                    slice.attr("start").is_none()
-                        ? r.left
-                        : nb::cast<Range::value_type>(slice.attr("start"));
-                Range::value_type stop =
-                    slice.attr("stop").is_none()
-                        ? r.right
-                        : nb::cast<Range::value_type>(slice.attr("stop"));
-
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                if (r.direction == Direction::DOWNTO && start < stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start >= "
-                        "stop for DOWNTO)"
-                    );
-                }
-                if (r.direction == Direction::TO && start > stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start <= "
-                        "stop for TO)"
-                    );
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                nb::handle la_class = nb::type<LogicVector>();
-                auto rhs = nb::cast<LogicVector>(la_class(value, nb::cast(sub.length())));
-                slice_view = rhs;
+            [](LogicVector& self, nb::slice slice, nb::handle value) {
+                Range const sub = slice_range(self.range(), slice);
+                self[sub] =
+                    make_vector<LogicVector>(value, logic_downto_range(sub.length()));
             }
         )
 
         // -- list-like search methods ---------------------------------------
         .def(
             "index",
-            [logic_class](
-                LogicVector const& self,
-                nb::object const& v,
-                std::optional<int64_t> start,
-                std::optional<int64_t> stop
-            ) {
-                Logic logic_v;
-                try {
-                    logic_v = nb::cast<Logic>(logic_class(v));
-                } catch (...) {
-                    PyErr_Clear();
-                    throw nb::value_error("value not in array");
-                }
-
-                auto r = self.range();
-
-                auto to_offset = [&](std::optional<int64_t> idx, int64_t def) {
-                    if (!idx) {
-                        return def;
-                    }
-                    int64_t off = (r.direction == Direction::DOWNTO) ? (r.left - *idx)
-                                                                     : (*idx - r.left);
-                    return std::max<int64_t>(
-                        0, std::min<int64_t>(off, static_cast<int64_t>(self.size()))
-                    );
-                };
-
-                auto start_it = self.begin() + to_offset(start, 0);
-                auto stop_it = self.begin() + to_offset(stop, self.size());
-
-                auto it = std::find(start_it, stop_it, logic_v);
-
-                if (it == stop_it) {
-                    throw nb::value_error("value not in array");
-                }
-
-                int64_t found_off = std::distance(self.begin(), it);
-                return (r.direction == Direction::DOWNTO) ? (r.left - found_off)
-                                                          : (r.left + found_off);
-            },
+            &index_in<LogicVector>,
             "value"_a,
             "start"_a = nb::none(),
             "stop"_a = nb::none()
         )
         .def(
             "count",
-            [](LogicVector const& self, Logic const& v) {
-                return std::ranges::count(self, v);
+            [](LogicVector const& self, nb::handle value) {
+                auto const elem = try_element<Logic>(value);
+                return elem.has_value() ? std::ranges::count(self, *elem) : 0;
             }
         )
 
@@ -676,52 +611,8 @@ void register_logic_array(nb::module_& m) {
         // -- Comparison -----------------------------------------------------
         .def(
             "__eq__",
-            [](LogicVector const& self, LogicVector const& other) {
-                if (self.size() != other.size()) {
-                    return false;
-                }
-                return std::equal(self.begin(), self.end(), other.begin());
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, std::string_view other) {
-                return to_string(self) == normalize_logic_string(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, nb::int_ const& other) {
-                if (self.size() == 0) {
-                    return false;
-                }
-                auto bits = bits_of(self);
-                if (!bits.has_value()) {
-                    return false;
-                }
-                nb::int_ const mine = other < nb::int_(0) ? pyint_from_bits_signed(*bits)
-                                                          : pyint_from_bits(*bits);
-                return mine.equal(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, nb::handle other) -> nb::object {
-                if (!nb::isinstance<nb::list>(other) && !nb::isinstance<nb::tuple>(other)) {
-                    return nb::not_implemented();
-                }
-                try {
-                    nb::handle la_class = nb::type<LogicVector>();
-                    auto rhs = nb::cast<LogicVector>(
-                        la_class(nb::cast<nb::object>(other), nb::none())
-                    );
-                    return nb::cast(self == rhs);
-                } catch (...) {
-                    return nb::cast(false);
-                }
+            [](LogicVector const& self, nb::handle other) {
+                return nb::borrow<nb::typed<nb::object, bool>>(logic_array_eq(self, other));
             },
             nb::is_operator()
         )
@@ -730,35 +621,13 @@ void register_logic_array(nb::module_& m) {
         .def(
             "resolve",
             [](LogicVector const& self, std::string_view resolver) {
-                auto method = string_to_resolve_method(resolver);
-
-                Vector<Logic> resolved{self.range()};
-                auto out = resolved.begin();
-
-                for (auto const& v : self) {
-                    auto r = v.resolve(method);
-                    Logic l;
-
-                    if (!r) {
-                        if (resolver == "weak") {
-                            if (v == Logic("W")) {
-                                l = Logic("X");
-                            } else {
-                                l = v;
-                            }
-                        } else {
-                            throw nb::value_error(
-                                "Cannot resolve LogicArray with the given resolver."
-                            );
-                        }
-                    } else {
-                        l = Logic(*r);
-                    }
-
-                    *out++ = l;
+                auto resolved = self.resolve(to_resolve_method(resolver));
+                if (!resolved.has_value()) {
+                    throw nb::value_error(
+                        "LogicArray is not resolvable under the given method"
+                    );
                 }
-
-                return resolved;
+                return std::move(*resolved);
             },
             "resolver"_a
         )
@@ -766,98 +635,36 @@ void register_logic_array(nb::module_& m) {
         // -- Special methods ------------------------------------------------
         .def("__str__", [](LogicVector const& self) { return to_string(self); })
         .def("__int__", &to_unsigned<LogicVector>)
-        .def("__bool__", &truthy<LogicVector>)
+        .def(
+            "__bool__",
+            [](LogicVector const& self) {
+                return self.size() != 0 && checked_bits(self).popcount() != 0;
+            }
+        )
         .def("__index__", &to_unsigned<LogicVector>)
         .def(
             "__repr__",
             [](LogicVector const& self) {
                 return std::format(
-                    "LogicArray('{}', Range({}, '{}', {}))",
-                    to_string(self),
-                    self.range().left,
-                    to_string(self.range().direction),
-                    self.range().right
+                    "LogicArray('{}', {})", to_string(self), range_repr(self.range())
                 );
             }
         )
         .def("__format__", &format_vector<LogicVector>)
-        // TODO this should be implemented
-        .def(
-            "__copy__",
-            [](LogicVector const&) -> LogicVector {
-                PyErr_SetString(
-                    PyExc_NotImplementedError, "copy.copy on LogicArray is not supported"
-                );
-                throw nb::python_error();
-            }
-        )
+        .def("__copy__", [](LogicVector const& self) { return LogicVector(self); })
         .def("__deepcopy__", [](LogicVector const& self, nb::dict /* memo */) {
             return LogicVector(self);
         });
+    logic_array.attr("__hash__") = nb::none();
 
     // -- BitArray ------------------------------------------------------------
 
-    nb::class_<BitVector>(m, "BitArray")
+    nb::class_<BitVector> bit_array(m, "BitArray");
+    bit_array
         .def(
             "__init__",
-            [bit_class](
-                BitVector* self, nb::object const& value, nb::object const& range_obj
-            ) {
-                auto range = parse_range_arg(range_obj);
-
-                if (nb::isinstance<nb::str>(value)) {
-                    auto normalized =
-                        normalize_logic_string(nb::cast<std::string_view>(value));
-                    if (range.has_value()) {
-                        if (range->length() != normalized.size()) {
-                            throw nb::value_error(
-                                "String literal length does not match range length"
-                            );
-                        }
-                        new (self) BitVector(normalized, *range);
-                    } else {
-                        new (self) BitVector(normalized);
-                    }
-                } else if (nb::isinstance<BitVector>(value)) {
-                    auto const& other = nb::cast<BitVector const&>(value);
-                    if (range.has_value()) {
-                        if (range->length() != other.range().length()) {
-                            throw nb::value_error(
-                                "Length of source does not match range length"
-                            );
-                        }
-                        new (self) BitVector(other, *range);
-                    } else {
-                        new (self) BitVector(other);
-                    }
-                } else if (nb::isinstance<nb::int_>(value)) {
-                    if (!range.has_value()) {
-                        throw nb::type_error("Missing required arguments: 'range'");
-                    }
-                    new (self) BitVector(
-                        vector_from_bits<BitVector>(
-                            bits_from_pyint(
-                                value, range->length(), IntFit::EITHER, "Value"
-                            ),
-                            *range
-                        )
-                    );
-                } else if (nb::isinstance<nb::iterable>(value)) {
-                    auto items =
-                        parse_iterable<Bit>(nb::cast<nb::iterable>(value), bit_class);
-                    if (range.has_value()) {
-                        if (range->length() != items.size()) {
-                            throw nb::value_error(
-                                "Iterable length does not match range length"
-                            );
-                        }
-                        new (self) BitVector(items, *range);
-                    } else {
-                        new (self) BitVector(items);
-                    }
-                } else {
-                    throw nb::type_error("Unsupported type for LogicVector construction");
-                }
+            [](BitVector* self, nb::handle value, nb::handle range) {
+                new (self) BitVector(make_vector<BitVector>(value, parse_range_arg(range)));
             },
             "value"_a,
             "range"_a = nb::none()
@@ -869,7 +676,7 @@ void register_logic_array(nb::module_& m) {
             "direction",
             [](BitVector const& self) { return to_string(self.range().direction); }
         )
-        .def("__len__", [](BitVector const& self) { return self.range().length(); })
+        .def("__len__", [](BitVector const& self) { return self.size(); })
         .def(
             "__iter__",
             [](BitVector const& self) {
@@ -893,9 +700,7 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__contains__",
-            [](BitVector const& self, Bit const& v) {
-                return std::ranges::find(self, v) != self.end();
-            }
+            [](BitVector const& self, Bit const& v) { return self.index_of(v).has_value(); }
         )
         .def(
             "__getitem__",
@@ -904,106 +709,29 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__getitem__",
-            [](BitVector& self, nb::slice slice) {
-                auto r = self.range();
-                Range::value_type start;
-                Range::value_type stop;
-                if (slice.attr("start").is_none()) {
-                    start = r.left;
-                } else {
-                    start = nb::cast<Range::value_type>(slice.attr("start"));
-                }
-                if (slice.attr("stop").is_none()) {
-                    stop = r.right;
-                } else {
-                    stop = nb::cast<Range::value_type>(slice.attr("stop"));
-                }
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                return BitVector(slice_view, sub);
+            [](BitVector const& self, nb::slice slice) {
+                Range const sub = slice_range(self.range(), slice);
+                return BitVector(self[sub], sub);
             }
         )
         .def(
             "__setitem__",
-            [bit_class](BitVector& self, Range::value_type idx, nb::object const& value) {
-                self[idx] = nb::cast<Bit>(bit_class(value));
+            [](BitVector& self, Range::value_type idx, nb::handle value) {
+                self[idx] = to_element<Bit>(value);
             },
             nb::arg().noconvert(),
             nb::arg()
         )
         .def(
             "__setitem__",
-            [bit_class](BitVector& self, nb::slice slice, nb::object const& value) {
-                auto r = self.range();
-                Range::value_type start;
-                Range::value_type stop;
-                if (slice.attr("start").is_none()) {
-                    start = r.left;
-                } else {
-                    start = nb::cast<Range::value_type>(slice.attr("start"));
-                }
-                if (slice.attr("stop").is_none()) {
-                    stop = r.right;
-                } else {
-                    stop = nb::cast<Range::value_type>(slice.attr("stop"));
-                }
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                nb::handle ba_class = nb::type<BitVector>();
-                auto rhs = nb::cast<BitVector>(ba_class(value, nb::cast(sub.length())));
-                slice_view = rhs;
+            [](BitVector& self, nb::slice slice, nb::handle value) {
+                Range const sub = slice_range(self.range(), slice);
+                self[sub] = make_vector<BitVector>(value, logic_downto_range(sub.length()));
             }
         )
         .def(
             "index",
-            [bit_class](
-                BitVector const& self,
-                nb::object const& v,
-                std::optional<int64_t> start,
-                std::optional<int64_t> stop
-            ) {
-                Bit bit_v;
-                try {
-                    bit_v = nb::cast<Bit>(bit_class(v));
-                } catch (...) {
-                    PyErr_Clear();
-                    throw nb::value_error("value not in array");
-                }
-
-                auto r = self.range();
-
-                auto to_offset = [&](std::optional<int64_t> idx, int64_t def) {
-                    if (!idx) {
-                        return def;
-                    }
-                    int64_t off = (r.direction == Direction::DOWNTO) ? (r.left - *idx)
-                                                                     : (*idx - r.left);
-                    return std::max<int64_t>(
-                        0, std::min<int64_t>(off, static_cast<int64_t>(self.size()))
-                    );
-                };
-
-                auto start_it = self.begin() + to_offset(start, 0);
-                auto stop_it = self.begin() + to_offset(stop, self.size());
-
-                auto it = std::find(start_it, stop_it, bit_v);
-
-                if (it == stop_it) {
-                    throw nb::value_error("value not in array");
-                }
-
-                int64_t found_off = std::distance(self.begin(), it);
-                return (r.direction == Direction::DOWNTO) ? (r.left - found_off)
-                                                          : (r.left + found_off);
-            },
+            &index_in<BitVector>,
             "value"_a,
             "start"_a = nb::none(),
             "stop"_a = nb::none()
@@ -1032,39 +760,14 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__eq__",
-            [](BitVector const& self, BitVector const& other) {
-                if (self.size() != other.size()) {
-                    return false;
-                }
-                return std::equal(self.begin(), self.end(), other.begin());
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](BitVector const& self, std::string_view other) {
-                return to_string(self) == normalize_logic_string(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](BitVector const& self, nb::handle other) {
-                if (!nb::isinstance<nb::list>(other) && !nb::isinstance<nb::tuple>(other)) {
-                    return false;
-                }
-                nb::handle ba_class = nb::type<BitVector>();
-                auto rhs =
-                    nb::cast<BitVector>(ba_class(nb::cast<nb::object>(other), nb::none()));
-                return self == rhs;
-            },
+            [](BitVector const& a, BitVector const& b) { return a == b; },
             nb::is_operator()
         )
         .def(
             "resolve",
             [](BitVector const& self, std::string_view resolver) {
-                auto result = self.resolve(string_to_resolve_method(resolver));
-                return result.value();
+                static_cast<void>(to_resolve_method(resolver));
+                return self;
             },
             "resolver"_a
         )
@@ -1073,11 +776,7 @@ void register_logic_array(nb::module_& m) {
             "__repr__",
             [](BitVector const& self) {
                 return std::format(
-                    "BitArray('{}', Range({}, '{}', {}))",
-                    to_string(self),
-                    self.range().left,
-                    to_string(self.range().direction),
-                    self.range().right
+                    "BitArray('{}', {})", to_string(self), range_repr(self.range())
                 );
             }
         )
@@ -1086,6 +785,7 @@ void register_logic_array(nb::module_& m) {
         .def("__deepcopy__", [](BitVector const& self, nb::dict /* memo */) {
             return BitVector(self);
         });
+    bit_array.attr("__hash__") = nb::none();
 }
 
 // NOLINTEND(misc-include-cleaner)

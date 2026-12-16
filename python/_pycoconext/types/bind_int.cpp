@@ -166,7 +166,8 @@ void register_unsigned(nb::module_& m) {
 
         .def(
             "__eq__",
-            [](DynUnsigned const& self, DynUnsigned const& other) { return self == other; }
+            [](DynUnsigned const& self, DynUnsigned const& other) { return self == other; },
+            nb::is_operator()
         )
         .def(
             "__eq__",
@@ -469,7 +470,8 @@ void register_signed(nb::module_& m) {
 
         .def(
             "__eq__",
-            [](DynSigned const& self, DynSigned const& other) { return self == other; }
+            [](DynSigned const& self, DynSigned const& other) { return self == other; },
+            nb::is_operator()
         )
         .def(
             "__eq__",

@@ -162,24 +162,24 @@ def test_logic_invert():
 
 
 def test_resolve():
-    for inp, exp in zip("UX01ZWLH-", "UX01ZX01-"):
-        assert Logic(inp).resolve("weak") == Logic(exp)
+    for inp, exp in zip("01LH", "0101"):
+        assert Logic(inp).resolve("weak") == Bit(exp)
+    for inp in "UXZW-":
+        with pytest.raises(ValueError):
+            Logic(inp).resolve("weak")
 
     for inp, exp in zip("UX01ZWLH-", "000100010"):
-        assert Logic(inp).resolve("zeros") == Logic(exp)
+        assert Logic(inp).resolve("zeros") == Bit(exp)
 
     for inp, exp in zip("UX01ZWLH-", "110111011"):
-        assert Logic(inp).resolve("ones") == Logic(exp)
+        assert Logic(inp).resolve("ones") == Bit(exp)
 
-    assert Logic("U").resolve("random") in (Logic("0"), Logic("1"))
-    assert Logic("X").resolve("random") in (Logic("0"), Logic("1"))
-    assert Logic("0").resolve("random") == Logic("0")
-    assert Logic("1").resolve("random") == Logic("1")
-    assert Logic("Z").resolve("random") in (Logic("0"), Logic("1"))
-    assert Logic("W").resolve("random") in (Logic("0"), Logic("1"))
-    assert Logic("L").resolve("random") == Logic("0")
-    assert Logic("H").resolve("random") == Logic("1")
-    assert Logic("-").resolve("random") in (Logic("0"), Logic("1"))
+    for inp in "UXZW-":
+        assert type(Logic(inp).resolve("random")) is Bit
+    assert Logic("0").resolve("random") == Bit("0")
+    assert Logic("1").resolve("random") == Bit("1")
+    assert Logic("L").resolve("random") == Bit("0")
+    assert Logic("H").resolve("random") == Bit("1")
 
 
 def test_logic_is_resolvable() -> None:
