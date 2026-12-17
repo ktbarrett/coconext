@@ -152,8 +152,18 @@ def test_range_setter_relabels() -> None:
 
 def test_range_setter_length_mismatch() -> None:
     la = LogicArray("1010")
-    with pytest.raises(ValueError, match="Range size mismatch"):
+    with pytest.raises(ValueError, match="does not match current range length"):
         la.range = Range(0, "to", 7)
+
+
+def test_iterate_after_range_change() -> None:
+    la = LogicArray("1010")
+    it = iter(la)
+    rit = reversed(la)
+    la.range = Range(0, "to", 3)
+    la[0] = "X"
+    assert list(it) == [Logic("X"), Logic("0"), Logic("1"), Logic("0")]
+    assert list(rit) == [Logic("0"), Logic("1"), Logic("0"), Logic("X")]
 
 
 def test_is_resolvable() -> None:

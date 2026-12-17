@@ -1034,3 +1034,15 @@ TEST(TestVector, EqualsStaticArrayWithSameRangeAndElements) {
     EXPECT_NE(a, Vector<int>({1, 2, 3, 4}, Range(3, Direction::DOWNTO, 0)));
     EXPECT_NE(a, Vector<int>({1, 2, 3}));
 }
+
+TEST(TestVector, SetRangeRelabelsInPlace) {
+    Vector<int> a({10, 20, 30, 40});
+    auto const* const data = &*a.begin();
+    a.set_range(Range(7, Direction::DOWNTO, 4));
+    EXPECT_EQ(a.range(), Range(7, Direction::DOWNTO, 4));
+    EXPECT_EQ(a[7], 10);
+    EXPECT_EQ(a[4], 40);
+    EXPECT_EQ(&*a.begin(), data);
+    EXPECT_THROW(a.set_range(Range(2, Direction::DOWNTO, 0)), std::invalid_argument);
+    EXPECT_EQ(a.range(), Range(7, Direction::DOWNTO, 4));
+}
