@@ -690,7 +690,7 @@ def test_format_bit_array():
     assert f"{l:#_b}" == "0b000_0110_1001"
     assert f"{l:#x}" == "0x069"
     assert f"{l:#_X}" == "0X069"
-    assert f"{l:#_o}" == "0o0_0151"
+    assert f"{l:#_o}" == "0o0151"
     assert f"{l:#,d}" == "0d0,105"
 
 

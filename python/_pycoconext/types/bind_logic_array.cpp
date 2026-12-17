@@ -7,6 +7,7 @@
 #include <nanobind/stl/string_view.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <iterator>
@@ -321,15 +322,15 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
     if (spec == "b") {
         length = n + (grouping.empty() ? 0 : (n - 1) / 4) + base_len;
     } else if (spec == "d") {
-        length = (n + 9) / 10;
-        length += (grouping.empty() ? 0 : (length - 1) / 3) + base_len;
+        length = static_cast<size_t>(static_cast<double>(n) * std::log10(2.0)) + 1;
+        length += grouping.empty() ? 0 : (length - 1) / 3;
         if (!alternate.empty()) {
             prefix = "0d";
             alternate.clear();
         }
     } else if (spec == "o") {
-        length = (n + 2) / 3 + base_len;
-        length += grouping.empty() ? 0 : (length - 1) / 4;
+        length = (n + 2) / 3;
+        length += (grouping.empty() ? 0 : (length - 1) / 4) + base_len;
     } else {
         length = (n + 3) / 4;
         length += (grouping.empty() ? 0 : (length - 1) / 4) + base_len;
