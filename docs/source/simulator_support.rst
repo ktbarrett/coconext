@@ -10,8 +10,8 @@ and documents specifics, limitations, workarounds etc.
 In general, cocotb can be used with any simulator supporting the industry-standard VPI, VHPI or FLI interfaces.
 However, in practice simulators exhibit small differences in behavior that cocotb mostly takes care of.
 
-If a simulator you would like to use with cocotb is not listed on this page
-open an issue at the `cocotb GitHub issue tracker <https://github.com/cocotb/cocotb/issues>`_.
+If a simulator you would like to use with cocotb is not listed on this page,
+see :ref:`sim-other`.
 
 
 .. _sim-icarus:
@@ -175,6 +175,36 @@ The resulting file will be :file:`dump.saif` which can be processed by most synt
     For any given build, only one output format (VCD, FST, or SAIF) can be used.
     If both waveform tracing and activity tracing are needed, they should be done with different builds.
 
+.. _sim-verilator-debugging:
+
+Debugging
+---------
+
+Verilator can print detailed runtime debug output, such as evaluation steps and VPI calls.
+
+To enable it when using the Makefiles, set :make:var:`VERILATOR_SIM_DEBUG` to ``1`` and start from a clean build:
+
+.. code-block:: bash
+
+    make SIM=verilator clean
+    make SIM=verilator VERILATOR_SIM_DEBUG=1
+
+If you are using the runner, define ``VL_DEBUG`` when building and pass ``--debug`` when running the test.
+
+.. code-block:: python
+
+    runner.build(
+        build_args=["-CFLAGS", "-DVL_DEBUG"],
+    )
+    runner.test(
+        test_args=["--debug"],
+    )
+
+The same build can be run without ``--debug`` to turn the debug output off.
+
+.. versionadded:: 2.2
+    The ``--debug`` runtime option.
+
 .. _sim-verilator-issues:
 
 Reported Issues for this Simulator
@@ -243,8 +273,14 @@ see :class:`cocotb_tools.runner.Riviera`.
 
    Support for Riviera-PRO was previously available with ``SIM=aldec``.
 
-The :envvar:`LICENSE_QUEUE` environment variable can be used for this simulator –
-this setting will be mirrored in the TCL ``license_queue`` variable to control runtime license checkouts.
+.. envvar:: LICENSE_QUEUE
+
+    Enable license queuing in Riviera-PRO,
+    i.e. let the simulator wait for a license to become available when none is free.
+
+
+    This variable is only used by the Makefile-based flow for Riviera-PRO;
+    it is not supported by the :ref:`Python Runner <howto-python-runner>`.
 
 
 .. _sim-aldec-issues:
@@ -646,3 +682,24 @@ Reported Issues for this Simulator
 * `All issues with label category:simulators:dsim <https://github.com/cocotb/cocotb/issues?q=is%3Aissue+-label%3Astatus%3Aduplicate+label%3Acategory%3Asimulators%3Adsim>`_
 
 .. versionadded:: 2.0
+
+
+.. _sim-other:
+
+Other Simulators
+================
+
+cocotb rarely adds support for new simulators.
+Every simulator listed on this page needs its own Makefile, Python runner, CI testing,
+and workarounds for the ways its VPI, VHPI or FLI differs from the standard,
+and that is a lot for the cocotb maintainers to take on.
+
+A simulator that implements VPI, VHPI or FLI can still be used with cocotb.
+Set :envvar:`GPI_IMPL` to the :term:`GPI Implementation Library` of the supported simulator
+whose interface behaves most like it, using ``$(cocotb-config --gpi-impl SIMULATOR INTERFACE)``,
+and set up the rest of the flow as described in :ref:`custom-flows`.
+A Makefile or Python runner for the simulator can be maintained as a separate package.
+Limited cocotb support for Vivado is provided by `cocotb-vivado <https://github.com/themperek/cocotb-vivado>`_.
+
+If none of the existing GPI Implementation Libraries works with your simulator,
+open an issue at the `cocotb GitHub issue tracker <https://github.com/cocotb/cocotb/issues>`_.

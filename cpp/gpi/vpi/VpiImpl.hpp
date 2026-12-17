@@ -207,6 +207,8 @@ class VpiObjHdl : public GpiObjHdl {
     VpiObjHdl(GpiImplInterface *impl, vpiHandle hdl, gpi_objtype objtype,
               bool owns_handle = true)
         : GpiObjHdl(impl, hdl, objtype, false, owns_handle) {}
+    // An interface-array port pseudo-object with its declared bounds.
+    VpiObjHdl(GpiImplInterface *impl, vpiHandle hdl, int left, int right);
     ~VpiObjHdl() override;
 
     const char *get_definition_name() override;
@@ -255,9 +257,10 @@ class VpiIterator : public GpiIterator {
 
   private:
     vpiHandle m_iterator;
+    int64_t m_next_index = 0;
     static std::map<int32_t, std::vector<int32_t>>
-        iterate_over;               /* Possible mappings */
-    std::vector<int32_t> *selected; /* Mapping currently in use */
+        iterate_over;                         /* Possible mappings */
+    std::vector<int32_t> *selected = nullptr; /* Mapping currently in use */
     std::vector<int32_t>::iterator one2many;
 };
 
@@ -359,6 +362,7 @@ class VpiImpl : public GpiImplInterface {
 
     /* Hierarchy related */
     GpiObjHdl *get_root_handle(const char *name) override;
+    GpiObjHdl *get_actual(GpiObjHdl *obj_hdl) override;
     GpiIterator *iterate_handle(GpiObjHdl *obj_hdl,
                                 gpi_iterator_sel type) override;
     GpiObjHdl *next_handle(GpiIterator *iter);
@@ -381,16 +385,16 @@ class VpiImpl : public GpiImplInterface {
     GpiObjHdl *get_child_by_index(int32_t index, GpiObjHdl *parent) override;
     GpiObjHdl *get_child_from_handle(void *raw_hdl, GpiObjHdl *parent) override;
     static const char *reason_to_string(int reason);
+
     /** Wrap a VPI handle in a GPI object.
      *
      * On success the returned object takes ownership of new_hdl when
      * owns_handle is true. On failure (NULL return) the caller still owns
      * new_hdl.
      */
-    GpiObjHdl *create_gpi_obj_from_handle(vpiHandle new_hdl,
-                                          const std::string &name,
-                                          const std::string &fq_name,
-                                          bool owns_handle = true);
+    GpiObjHdl *create_gpi_obj_from_handle(
+        vpiHandle new_hdl, const std::string &name, const std::string &fq_name,
+        bool owns_handle = true, gpi_objtype packed_kind_hint = GPI_UNKNOWN);
 
     static bool compare_generate_labels(const std::string &a,
                                         const std::string &b);
@@ -398,6 +402,14 @@ class VpiImpl : public GpiImplInterface {
     const char *get_type_delimiter(GpiObjHdl *obj_hdl);
 
   private:
+    /** Full name of an object in the simulator's namespace.
+     *
+     * It differs from the GPI full name when the object was reached through
+     * an interface reference, because the handle is always the actual object.
+     * It is computed from the handle, so handles do not store a second path.
+     */
+    std::string get_actual_path(GpiObjHdl *obj_hdl);
+
     std::string m_product;
     std::string m_version;
     int m_argc = 0;

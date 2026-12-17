@@ -268,6 +268,19 @@ def test_equality():
     assert LogicArray("0111") != -6
 
 
+def test_equality_weak_values_after_int_conversion():
+    # Converting to int resolves L and H, but equality between LogicArrays doesn't.
+    a = LogicArray("L1")
+    assert a.to_unsigned() == 1
+    assert a == 1
+    assert a != LogicArray(1, 2)
+    assert a != LogicArray.from_unsigned(1, 2)
+    assert a == LogicArray("L1")
+    b = LogicArray(["H", "0"])
+    assert b.to_signed() == -2
+    assert b != LogicArray(0b10, 2)
+
+
 def test_repr_eval():
     r = LogicArray("X01Z")
     assert eval(repr(r)) == r
@@ -502,8 +515,21 @@ def test_format():
     assert f"{l:#_b}" == "0b000_0110_1001"
     assert f"{l:#x}" == "0x069"
     assert f"{l:#_X}" == "0X069"
-    assert f"{l:#_o}" == "0o0_0151"
+    assert f"{l:#_o}" == "0o0151"
     assert f"{l:#,d}" == "0d0,105"
+
+    # Padded to the number of digits of the largest value, with or without "#".
+    l = LogicArray.from_unsigned(5, 32)
+    assert f"{l:d}" == "0000000005"
+    assert f"{l:#d}" == "0d0000000005"
+    assert f"{l:_d}" == "0_000_000_005"
+    assert f"{l:o}" == "00000000005"
+    assert f"{l:#_o}" == "0o000_0000_0005"
+    l = LogicArray("0000")
+    assert f"{l:d}" == "00"
+    assert f"{l:#d}" == "0d00"
+    # The width is computed without converting 2**20000 - 1 to a string.
+    assert f"{LogicArray.from_unsigned(5, 20000):d}" == "5".rjust(6021, "0")
 
 
 def test_from_signed_wrap():

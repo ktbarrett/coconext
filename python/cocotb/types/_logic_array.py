@@ -6,15 +6,15 @@ from __future__ import annotations
 import copy
 import sys
 from collections.abc import Iterable, Iterator
-from math import ceil
+from math import ceil, log10
 from typing import Any, Literal, cast, overload
 
 from cocotb._deprecation import deprecated
-from cocotb.preview import Feature, is_enabled
 from cocotb.types._abstract_array import AbstractMutableArray
 from cocotb.types._logic import Logic, LogicConstructibleT
 from cocotb.types._range import Range
 from cocotb.types._resolve import RESOLVE_X, ResolverLiteral, get_str_resolver
+from cocotb_previews import Feature, is_enabled
 
 if sys.version_info >= (3, 10):
     from typing import TypeAlias
@@ -608,34 +608,12 @@ class LogicArray(AbstractMutableArray[Logic]):
         elif isinstance(other, LogicArray):
             if len(self) != len(other):
                 return False
-            # Complex, but efficient chain of checking logic.
-            # Avoid conversions if it can help it at first.
-            # Prefers checking against str vs any type since that is going to be the
-            #   most common type and also the "middle" type for conversions.
-            # Always converts away from ints to prevent issues with non-0/1 data.
-            if self._value_as_str is not None and other._value_as_str is not None:
-                # (STR, STR)
-                return self._value_as_str == other._value_as_str
-            elif self._value_as_array is not None and other._value_as_array is not None:
-                # (ARRAY, ARRAY)
+            # Compare as arrays if both are arrays, otherwise as strings. Never
+            # compare cached ints: converting to int resolves L and H to 0 and
+            # 1, so an int can be equal where the values aren't.
+            if self._value_as_array is not None and other._value_as_array is not None:
                 return self._value_as_array == other._value_as_array
-            elif self._value_as_int is not None and other._value_as_int is not None:
-                # (INT, INT)
-                return self._value_as_int == other._value_as_int
-            elif self._value_as_str is not None:
-                # (STR, INT)
-                # (STR, ARRAY)
-                return self._value_as_str == other._get_str()
-            elif other._value_as_str is not None:
-                # (INT, STR)
-                # (ARRAY, STR)
-                return self._get_str() == other._value_as_str
-            elif self._value_as_array is not None:
-                # (ARRAY, INT)
-                return self._value_as_array == other._get_array()
-            else:
-                # (INT, ARRAY)
-                return self._get_array() == other._value_as_array
+            return self._get_str() == other._get_str()
         elif isinstance(other, (list, tuple)):
             try:
                 other = LogicArray(other)
@@ -994,12 +972,14 @@ class LogicArray(AbstractMutableArray[Logic]):
             ValueError: Invalid *resolver* value.
             TypeError: Unsupported *value* type.
         """
-        # TODO Returning BitArray won't require this check
-        if is_enabled(Feature.STRICT_RESOLVE):
-            if not self.is_resolvable and resolver == "weak" or resolver == "error":
-                raise ValueError
+        resolved = get_str_resolver(resolver)(str(self))
 
-        return LogicArray(get_str_resolver(resolver)(str(self)), self.range)
+        # TODO Returning BitArray won't require this check
+        if is_enabled(Feature.STRICT_RESOLVE) and resolved.strip("01"):
+            raise ValueError(
+                f"{self!r} does not resolve to only 0 and 1 with resolver {resolver!r}"
+            )
+        return LogicArray(resolved, self.range)
 
     def __copy__(self) -> LogicArray:
         raise NotImplementedError("`copy.copy` on LogicArray is not supported")
@@ -1044,24 +1024,24 @@ class LogicArray(AbstractMutableArray[Logic]):
             hex_len += base_len
             return f"{int(self):{alternate}0{hex_len}{grouping}{spec}}"
         elif spec == "d":
-            # fast ceil(len(self) / 10)
-            dec_len = (len(self) + 9) // 10
+            # number of digits of the largest value, 2**len(self) - 1
+            dec_len = int(len(self) * log10(2)) + 1
             # length operator doesn't take grouping's effect on overall length into account
             if grouping:
                 dec_len += (dec_len - 1) // 3
-            dec_len += base_len
             # integer alternate form for "d" doesn't add any prefix, but we need it to
             # ensure people know it isn't hex or octal.
+            # The prefix is added outside of the format, so it doesn't count towards the length.
             if alternate:
                 alternate = "0d"
             return f"{alternate}{int(self):0{dec_len}{grouping}d}"
         elif spec == "o":
-            # fast ceil(len(self) / 8)
+            # fast ceil(len(self) / 3)
             oct_len = (len(self) + 2) // 3
-            oct_len += base_len
             # length operator doesn't take grouping's effect on overall length into account
             if grouping:
                 oct_len += (oct_len - 1) // 4
+            oct_len += base_len
             return f"{int(self):{alternate}0{oct_len}{grouping}o}"
         else:
             raise ValueError(f"Unsupported format specifier: {spec!r}")

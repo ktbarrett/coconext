@@ -23,5 +23,6 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "cocotb/**" = ["D"]
+"cocotb_previews/**" = ["D"]
 "cocotb_tools/**" = ["D"]
 "pygpi/**" = ["D"]

@@ -150,6 +150,17 @@ int VhpiImpl::get_simulator_args(int *argc, char const *const **argv) {
     return 0;
 }
 
+static void release_prefix_handle(vhpiHandleT hdl) {
+#ifdef ALDEC
+    // Releasing handles obtained through vhpiPrefix corrupts handles that are
+    // still in use in Riviera-PRO (objects are discovered with garbage names
+    // and the simulator crashes on exit), so leak them instead.
+    (void)hdl;
+#else
+    vhpi_release_handle(hdl);
+#endif
+}
+
 // Determine whether a VHPI object type is a constant or not
 bool is_const(vhpiHandleT hdl) {
     vhpiHandleT tmp = hdl;
@@ -166,11 +177,11 @@ bool is_const(vhpiHandleT hdl) {
         }
         vhpiHandleT prefix = vhpi_handle(vhpiPrefix, tmp);
         // hdl is borrowed from the caller; every prefix handle is ours.
-        if (tmp != hdl) vhpi_release_handle(tmp);
+        if (tmp != hdl) release_prefix_handle(tmp);
         tmp = prefix;
     } while (tmp != NULL);
 
-    if (tmp != NULL && tmp != hdl) vhpi_release_handle(tmp);
+    if (tmp != NULL && tmp != hdl) release_prefix_handle(tmp);
 
     return result;
 }
@@ -589,6 +600,15 @@ GpiObjHdl *VhpiImpl::get_child_by_name(const std::string &name,
     writable.push_back('\0');
 
     new_hdl = vhpi_handle_by_name(&writable[0], NULL);
+
+    /* The fallbacks below iterate over the parent, which is only possible if
+     * the parent is from this implementation: the parent's handle is not a
+     * VHPI handle otherwise. */
+    if (new_hdl == NULL && !parent->is_this_impl(this)) {
+        LOG_DEBUG("VHPI: Unable to query vhpi_handle_by_name %s",
+                  fq_name.c_str());
+        return NULL;
+    }
 
     if (new_hdl == NULL && parent->get_type() == GPI_STRUCTURE) {
         /* vhpi_handle_by_name() doesn't always work for records, specifically

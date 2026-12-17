@@ -69,6 +69,7 @@ cmake.args = []
 build.verbose = false
 wheel.packages = [
     "python/cocotb",
+    "python/cocotb_previews",
     "python/cocotb_tools",
     "python/pygpi",
     "python/coconext",
@@ -201,6 +202,7 @@ ignore = [
 [tool.ruff.lint.isort]
 known-first-party = [
     "cocotb",
+    "cocotb_previews",
     "cocotb_tools",
     "coconext",
     "coconext_tools",
