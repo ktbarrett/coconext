@@ -1835,3 +1835,20 @@ TEST(LogicArrayEquality, StaticAndDynamicCompareRangeAndElements) {
     EXPECT_NE(LogicArray<4>("01XZ"), LogicVector("01XW"));
     EXPECT_NE(LogicArray<4>("01XZ"), LogicVector("01XZ", Range(0, Direction::TO, 3)));
 }
+
+TEST(LogicVectorSetRange, RelabelsInPlace) {
+    LogicVector l("01XZ");
+    l.set_range(Range(0, Direction::TO, 3));
+    EXPECT_EQ(l.range(), Range(0, Direction::TO, 3));
+    EXPECT_EQ(l[0], Logic('0'));
+    EXPECT_EQ(l[3], Logic('Z'));
+    EXPECT_THROW(l.set_range(Range(4, Direction::DOWNTO, 0)), std::invalid_argument);
+
+    BitVector b("0011");
+    b.set_range(Range(10, Direction::DOWNTO, 7));
+    EXPECT_EQ(b.range(), Range(10, Direction::DOWNTO, 7));
+    EXPECT_EQ(b[10], Bit('0'));
+    EXPECT_EQ(b[7], Bit('1'));
+    EXPECT_EQ(to_string(b), "0011");
+    EXPECT_THROW(b.set_range(Range(2, Direction::DOWNTO, 0)), std::invalid_argument);
+}

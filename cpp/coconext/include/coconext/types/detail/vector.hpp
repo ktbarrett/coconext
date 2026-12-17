@@ -132,6 +132,16 @@ class VectorImpl {
     constexpr Range const& range() const noexcept { return range_; }
     constexpr size_t size() const noexcept { return range_.length(); }
 
+    constexpr void set_range(Range const& range) {
+        if (range.length() != range_.length()) {
+            throw std::invalid_argument(
+                "New range length " + std::to_string(range.length())
+                + " does not match current range length " + std::to_string(range_.length())
+            );
+        }
+        range_ = range;
+    }
+
     auto reverse() const {
         Vector<ValueT> result(range().reverse());
         std::ranges::reverse_copy(*this, result.begin());

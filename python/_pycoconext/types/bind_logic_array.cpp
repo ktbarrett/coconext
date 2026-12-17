@@ -464,22 +464,10 @@ void register_logic_array(nb::module_& m) {
         .def("to_bytes", &to_bytes<LogicVector>, nb::kw_only(), "byteorder"_a)
 
         // -- range / left / direction / right / is_resolvable ---------------
-        // NOTE: set_range is removed; Vectors are immutable in size.
         .def_prop_rw(
             "range",
             [](LogicVector const& self) { return self.range(); },
-            [](LogicVector& self, nb::object new_range_obj) {
-                if (!nb::isinstance<Range>(new_range_obj)) {
-                    throw nb::type_error("range argument must be of type 'Range'");
-                }
-
-                Range new_range = nb::cast<Range>(new_range_obj);
-                if (new_range.length() != self.size()) {
-                    throw nb::value_error("Range size mismatch");
-                }
-
-                self = LogicVector(self, new_range);
-            }
+            [](LogicVector& self, Range const& new_range) { self.set_range(new_range); }
         )
         .def_prop_ro("left", [](LogicVector const& self) { return self.range().left; })
         .def_prop_ro("right", [](LogicVector const& self) { return self.range().right; })

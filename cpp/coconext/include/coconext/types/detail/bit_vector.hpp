@@ -159,6 +159,16 @@ class Vector<Bit> {
     Range const& range() const noexcept { return range_; }
     size_t size() const noexcept { return range_.length(); }
 
+    void set_range(Range const& range) {
+        if (range.length() != range_.length()) {
+            throw std::invalid_argument(
+                "New range length " + std::to_string(range.length())
+                + " does not match current range length " + std::to_string(range_.length())
+            );
+        }
+        range_ = range;
+    }
+
     reference operator[](index_type idx) {
         auto const offset = range_.offset_of(idx);
         if (!offset.has_value()) {
