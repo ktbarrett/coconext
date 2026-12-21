@@ -7,7 +7,7 @@ default_language_version:
 repos:
 # ruff with --fix should run before other formatting tools
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: "v0.17.7"
+  rev: "v0.17.8"
   hooks:
     - id: "ruff"
       args:
@@ -16,7 +16,7 @@ repos:
     - id: ruff-format
 
 - repo: "https://github.com/pre-commit/mirrors-clang-format"
-  rev: "v23.1.5"
+  rev: "v23.1.8"
   hooks:
   - id: "clang-format"
     exclude: "^cpp/gpi/_vendor/"
@@ -37,7 +37,7 @@ repos:
   - id: check-added-large-files
 
 - repo: https://github.com/henryiii/validate-pyproject-schema-store
-  rev: "2026.12.13"
+  rev: "2026.12.19"
   hooks:
     - id: validate-pyproject
 
@@ -49,7 +49,7 @@ repos:
       - tomli
 
 - repo: https://github.com/pre-commit/mirrors-mypy
-  rev: v2.4.1
+  rev: v2.5.0
   hooks:
   - id: mypy
     pass_filenames: false
@@ -58,7 +58,7 @@ repos:
     - sphinx
 
 - repo: https://github.com/astral-sh/uv-pre-commit
-  rev: 0.13.15
+  rev: 0.14.0
   hooks:
     - id: uv-lock
 
