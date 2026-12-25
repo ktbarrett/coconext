@@ -218,6 +218,27 @@ concept LogicArrayType =
 
 namespace detail {
 
+constexpr size_t count_non_underscore(std::string_view s) {
+    return s.size() - static_cast<size_t>(std::ranges::count(s, '_'));
+}
+
+template <typename ArrayT>
+constexpr void parse_elements(ArrayT& out, std::string_view s) {
+    auto const length = count_non_underscore(s);
+    if (length != out.range().length()) {
+        throw std::invalid_argument(
+            "String of length " + std::to_string(length) + " does not match Range length "
+            + std::to_string(out.range().length())
+        );
+    }
+    auto it = out.begin();
+    for (char c : s) {
+        if (c != '_') {
+            *it++ = std::ranges::range_value_t<ArrayT>(c);
+        }
+    }
+}
+
 template <RangedSequence ArrayT, typename OutIt>
     requires LogicType<std::ranges::range_value_t<ArrayT>>
 OutIt format_logic_array(std::string_view prefix, ArrayT const& arr, OutIt out) {

@@ -17,6 +17,7 @@
 #include <coconext/types/detail/dyn_bigint.hpp>
 #include <coconext/types/detail/logic.hpp>
 #include <coconext/types/detail/logic_array_base.hpp>
+#include <coconext/types/detail/string_literal.hpp>
 #include <coconext/types/range.hpp>
 
 namespace coconext::types {
@@ -94,21 +95,11 @@ class Vector<Bit> {
         }
     }
 
-    explicit Vector(std::string_view s) : Vector(s, detail::logic_downto_range(s.size())) {}
+    explicit Vector(std::string_view s)
+        : Vector(s, detail::logic_downto_range(detail::count_non_underscore(s))) {}
     explicit Vector(char const* s) : Vector(std::string_view(s)) {}
 
-    Vector(std::string_view s, Range r) : Vector(r) {
-        if (s.size() != r.length()) {
-            throw std::invalid_argument(
-                "String of length " + std::to_string(s.size())
-                + " does not match Range length " + std::to_string(r.length())
-            );
-        }
-        auto out = this->begin();
-        for (char c : s) {
-            *out++ = Bit(c);
-        }
-    }
+    Vector(std::string_view s, Range r) : Vector(r) { detail::parse_elements(*this, s); }
     Vector(char const* s, Range r) : Vector(std::string_view(s), r) {}
 
     Vector reverse() const { return Vector(value_.reverse(), range().reverse()); }
