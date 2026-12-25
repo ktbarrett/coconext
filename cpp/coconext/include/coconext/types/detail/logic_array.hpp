@@ -2,10 +2,7 @@
 #define COCONEXT_DETAIL_LOGIC_ARRAY_HPP
 
 #include <cstddef>
-#include <limits>
 #include <optional>
-#include <stdexcept>
-#include <string>
 #include <string_view>
 
 #include <coconext/types/detail/array.hpp>
@@ -13,7 +10,6 @@
 #include <coconext/types/detail/logic.hpp>
 #include <coconext/types/detail/logic_array_base.hpp>
 #include <coconext/types/detail/string_literal.hpp>
-#include <coconext/types/direction.hpp>
 #include <coconext/types/range.hpp>
 
 namespace coconext::types {
@@ -27,16 +23,7 @@ class Array<Logic, R> : public ArrayImpl<Logic, R> {
     using ArrayImpl<Logic, R>::operator=;
 
     explicit constexpr Array(std::string_view s) : ArrayImpl<Logic, R>() {
-        if (s.size() != R.length()) {
-            throw std::invalid_argument(
-                "String of length " + std::to_string(s.size())
-                + " does not match Array length " + std::to_string(R.length())
-            );
-        }
-        auto out = this->begin();
-        for (char c : s) {
-            *out++ = Logic(c);
-        }
+        detail::parse_elements(*this, s);
     }
     explicit constexpr Array(char const* s) : Array(std::string_view(s)) {}
 
@@ -106,26 +93,11 @@ namespace coconext::types::literals {
 
 template <coconext::types::StringLiteral S>
 consteval auto operator""_l() {
-    constexpr auto N = coconext::types::detail::count_non_underscore<S>();
-    static_assert(
-        N <= static_cast<size_t>(
-            std::numeric_limits<coconext::types::Range::value_type>::max()
-        ),
-        "logic literal too long for Range::value_type"
+    constexpr std::string_view s(S.data, S.size);
+    constexpr auto R = coconext::types::detail::logic_downto_range(
+        coconext::types::detail::count_non_underscore(s)
     );
-    constexpr coconext::types::Range R{
-        static_cast<coconext::types::Range::value_type>(N) - 1,
-        coconext::types::Direction::DOWNTO,
-        0
-    };
-    coconext::types::LogicArray<R> result{};
-    auto out = result.begin();
-    for (auto in = S.data; in != S.data + S.size; ++in) {
-        if (*in != '_') {
-            *out++ = coconext::types::Logic(*in);
-        }
-    }
-    return result;
+    return coconext::types::LogicArray<R>(s);
 }
 
 }  // namespace coconext::types::literals

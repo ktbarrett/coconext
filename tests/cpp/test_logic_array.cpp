@@ -362,9 +362,24 @@ TEST(TestLogicArray, ToLogicArrayCaseInsensitive) {
     EXPECT_EQ(a[0], '-'_l);
 }
 
-TEST(TestLogicArray, ToLogicArrayUnderscoreRejected) {
-    // `_` is not a valid Logic character; the runtime string ctor throws.
-    EXPECT_THROW((void)Vector<Logic>("01_XZ"), std::invalid_argument);
+TEST(TestLogicArray, ToLogicArrayUnderscoreSeparators) {
+    auto a = Vector<Logic>("01_X__Z_");
+    EXPECT_EQ(a.range(), (Range{3, Direction::DOWNTO, 0}));
+    EXPECT_EQ(a, Vector<Logic>("01XZ"));
+
+    auto b = Vector<Logic>("01_XZ", Range{0, Direction::TO, 3});
+    EXPECT_EQ(b[0], '0'_l);
+    EXPECT_EQ(b[3], 'Z'_l);
+
+    EXPECT_THROW(
+        (void)Vector<Logic>("01_X", Range{3, Direction::DOWNTO, 0}), std::invalid_argument
+    );
+    EXPECT_EQ(Vector<Logic>("__").range().length(), 0U);
+
+    LogicArray<4> c("01_XZ");
+    EXPECT_EQ(c[3], '0'_l);
+    EXPECT_EQ(c[0], 'Z'_l);
+    EXPECT_THROW((void)LogicArray<4>("01_X"), std::invalid_argument);
 }
 
 TEST(TestLogicArray, ToLogicArrayEmpty) {
@@ -1552,9 +1567,23 @@ TEST(TestBitArray, ToBitArray) {
     EXPECT_EQ(a[0], '0'_b);
 }
 
-TEST(TestBitArray, ToBitArrayUnderscoreRejected) {
-    // `_` is not a valid Bit character; the runtime string ctor throws.
-    EXPECT_THROW((void)Vector<Bit>("01_10"), std::invalid_argument);
+TEST(TestBitArray, ToBitArrayUnderscoreSeparators) {
+    auto a = Vector<Bit>("01_1__0_");
+    EXPECT_EQ(a.range(), (Range{3, Direction::DOWNTO, 0}));
+    EXPECT_EQ(a, Vector<Bit>("0110"));
+
+    auto b = Vector<Bit>("01_10", Range{0, Direction::TO, 3});
+    EXPECT_EQ(b[0], '0'_b);
+    EXPECT_EQ(b[1], '1'_b);
+
+    EXPECT_THROW(
+        (void)Vector<Bit>("01_1", Range{3, Direction::DOWNTO, 0}), std::invalid_argument
+    );
+    EXPECT_EQ(Vector<Bit>("__").range().length(), 0U);
+
+    BitArray<4> c("01_10");
+    EXPECT_EQ(c, "0110"_b);
+    EXPECT_THROW((void)BitArray<4>("01_1"), std::invalid_argument);
 }
 
 TEST(TestBitArray, ToBitArrayEmpty) {
@@ -1636,6 +1665,22 @@ TEST(TestBitArray, UdlBitUnderscore) {
     EXPECT_EQ(a[2], '1'_b);
     EXPECT_EQ(a[1], '1'_b);
     EXPECT_EQ(a[0], '0'_b);
+}
+
+TEST(TestBitArray, UdlBitEmpty) {
+    auto a = ""_b;
+    static_assert(std::is_same_v<decltype(a), BitArray<Range{-1, Direction::DOWNTO, 0}>>);
+    EXPECT_EQ(a.range().length(), 0U);
+    static_assert(std::is_same_v<decltype("____"_b), decltype(a)>);
+}
+
+TEST(TestBitArray, UdlBitWide) {
+    constexpr auto a =
+        "1000_0001__0000000000000000_0000000000000000_0000000000000000_0000000000000010"_b;
+    static_assert(a.range() == Range{71, Direction::DOWNTO, 0});
+    for (Range::value_type i : a.range()) {
+        EXPECT_EQ(a[i], Bit(i == 71 || i == 64 || i == 1)) << i;
+    }
 }
 
 // Note: "<bad>"_b is a compile-time error (throw in constant evaluation), so

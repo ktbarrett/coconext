@@ -24,18 +24,7 @@ class Array<Bit, R> {
 
     constexpr Array() = default;
 
-    explicit constexpr Array(std::string_view s) {
-        if (s.size() != R.length()) {
-            throw std::invalid_argument(
-                "String of length " + std::to_string(s.size())
-                + " does not match Array length " + std::to_string(R.length())
-            );
-        }
-        auto out = this->begin();
-        for (char c : s) {
-            *out++ = Bit(c);
-        }
-    }
+    explicit constexpr Array(std::string_view s) { detail::parse_elements(*this, s); }
 
     explicit constexpr Array(char const* s) : Array(std::string_view(s)) {}
 
@@ -209,35 +198,12 @@ using BitArray = detail::Array<Bit, detail::make_logic_static_range<Args...>()>;
 namespace coconext::types::literals {
 
 template <coconext::types::StringLiteral S>
-constexpr auto operator""_b() {
-    constexpr auto N = coconext::types::detail::count_non_underscore<S>();
-    static_assert(
-        N <= static_cast<size_t>(
-            std::numeric_limits<coconext::types::Range::value_type>::max()
-        ),
-        "bit literal too long for Range::value_type"
+consteval auto operator""_b() {
+    constexpr std::string_view s(S.data, S.size);
+    constexpr auto R = coconext::types::detail::logic_downto_range(
+        coconext::types::detail::count_non_underscore(s)
     );
-    constexpr coconext::types::Range R{
-        static_cast<coconext::types::Range::value_type>(N) - 1,
-        coconext::types::Direction::DOWNTO,
-        0
-    };
-
-    ::coconext::types::detail::UInt<N> packed_val{};
-    if constexpr (N > 0) {
-        ::coconext::types::detail::UInt<N> one(1);
-        size_t bit_pos = N - 1;
-        for (auto in = S.data; in != S.data + S.size; ++in) {
-            if (*in != '_') {
-                if (static_cast<bool>(::coconext::types::Bit(*in))) {
-                    packed_val = packed_val | (one << bit_pos);
-                }
-                bit_pos--;
-            }
-        }
-    }
-
-    return ::coconext::types::detail::Array<::coconext::types::Bit, R>(packed_val);
+    return coconext::types::BitArray<R>(s);
 }
 
 }  // namespace coconext::types::literals

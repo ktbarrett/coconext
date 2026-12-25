@@ -6,8 +6,6 @@
 #include <initializer_list>
 #include <optional>
 #include <ranges>
-#include <stdexcept>
-#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -15,6 +13,7 @@
 #include <coconext/types/detail/bit_vector.hpp>
 #include <coconext/types/detail/logic.hpp>
 #include <coconext/types/detail/logic_array_base.hpp>
+#include <coconext/types/detail/string_literal.hpp>
 #include <coconext/types/detail/vector.hpp>
 #include <coconext/types/range.hpp>
 
@@ -49,22 +48,13 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
           ) {}
 
     explicit COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(std::string_view s)
-        : Vector(s, detail::logic_downto_range(s.size())) {}
+        : Vector(s, detail::logic_downto_range(detail::count_non_underscore(s))) {}
     explicit COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(char const* s)
         : Vector(std::string_view(s)) {}
 
     COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(std::string_view s, Range r)
         : detail::VectorImpl<Logic>(r) {
-        if (s.size() != r.length()) {
-            throw std::invalid_argument(
-                "String of length " + std::to_string(s.size())
-                + " does not match Range length " + std::to_string(r.length())
-            );
-        }
-        auto out = this->begin();
-        for (char c : s) {
-            *out++ = Logic(c);
-        }
+        detail::parse_elements(*this, s);
     }
     COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(char const* s, Range r)
         : Vector(std::string_view(s), r) {}
