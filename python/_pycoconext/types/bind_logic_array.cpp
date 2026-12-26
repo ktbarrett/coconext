@@ -662,35 +662,13 @@ void register_logic_array(nb::module_& m) {
         .def(
             "resolve",
             [](LogicVector const& self, std::string_view resolver) {
-                auto method = to_resolve_method(resolver);
-
-                Vector<Logic> resolved{self.range()};
-                auto out = resolved.begin();
-
-                for (auto const& v : self) {
-                    auto r = v.resolve(method);
-                    Logic l;
-
-                    if (!r) {
-                        if (resolver == "weak") {
-                            if (v == Logic("W")) {
-                                l = Logic("X");
-                            } else {
-                                l = v;
-                            }
-                        } else {
-                            throw nb::value_error(
-                                "Cannot resolve LogicArray with the given resolver."
-                            );
-                        }
-                    } else {
-                        l = Logic(*r);
-                    }
-
-                    *out++ = l;
+                auto resolved = self.resolve(to_resolve_method(resolver));
+                if (!resolved.has_value()) {
+                    throw nb::value_error(
+                        "LogicArray is not resolvable under the given method"
+                    );
                 }
-
-                return resolved;
+                return std::move(*resolved);
             },
             "resolver"_a
         )

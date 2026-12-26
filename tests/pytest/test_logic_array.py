@@ -466,10 +466,10 @@ def test_dont_care_is_not_a_sign(value: str) -> None:
 
 
 def test_resolve():
-    assert LogicArray("UX01ZWLH-").resolve("weak") == LogicArray("UX01ZX01-")
-    assert LogicArray("UX01ZWLH-").resolve("zeros") == LogicArray("000100010")
-    assert LogicArray("UX01ZWLH-").resolve("ones") == LogicArray("110111011")
-    assert LogicArray("01LH").resolve("random") == LogicArray("0101")
+    assert str(LogicArray("01LH").resolve("weak")) == "0101"
+    assert str(LogicArray("UX01ZWLH-").resolve("zeros")) == "000100010"
+    assert str(LogicArray("UX01ZWLH-").resolve("ones")) == "110111011"
+    assert str(LogicArray("01LH").resolve("random")) == "0101"
     array = LogicArray("UXZW-").resolve("random")
     assert all(elem in (Logic("0"), Logic("1")) for elem in array)
 

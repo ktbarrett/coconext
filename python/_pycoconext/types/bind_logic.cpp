@@ -115,34 +115,13 @@ void register_logic(nb::module_& m) {
         .def(
             "resolve",
             [](Logic const& self, std::string_view method) {
-                auto m = to_resolve_method(method);
-                // Compat shim: pre-branch C++ WEAK mapped L/H -> 0/1, W -> X,
-                // and left other metavalues unchanged. Post-branch C++ returns
-                // nullopt on metavalues under WEAK. Reproduce the old mapping
-                // here so upstream Python (and its integration tests) don't
-                // break.
-                if (m == ResolveMethod::WEAK) {
-                    switch (self.value()) {
-                    case Logic::_0:
-                    case Logic::_1:
-                        return self;
-                    case Logic::L:
-                        return Logic(Logic::_0);
-                    case Logic::H:
-                        return Logic(Logic::_1);
-                    case Logic::W:
-                        return Logic(Logic::X);
-                    default:
-                        return self;
-                    }
-                }
-                auto r = self.resolve(m);
-                if (!r) {
+                auto const resolved = self.resolve(to_resolve_method(method));
+                if (!resolved.has_value()) {
                     throw std::invalid_argument(
                         "Logic value is not resolvable under the given method"
                     );
                 }
-                return Logic(*r);
+                return *resolved;
             }
         )
         .def("__copy__", [](Logic const& self) { return Logic(self); })
