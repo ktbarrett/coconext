@@ -1,7 +1,6 @@
 #ifndef COCONEXT_DETAIL_LOGIC_ARRAY_HPP
 #define COCONEXT_DETAIL_LOGIC_ARRAY_HPP
 
-#include <cstddef>
 #include <optional>
 #include <string_view>
 
