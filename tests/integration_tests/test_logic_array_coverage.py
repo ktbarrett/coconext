@@ -739,6 +739,15 @@ def test_index_stop_is_inclusive() -> None:
         la.index("1", 0, 3)  # null range: wrong direction
 
 
+def test_eq_list_ignores_range() -> None:
+    assert LogicArray("10", Range(0, "to", 1)) == ["1", "0"]
+    assert LogicArray("10") != [1, "Q"]
+
+
+def test_eq_str_does_not_strip_underscores() -> None:
+    assert LogicArray("10") != "1_0"
+
+
 def test_count_and_contains_convert_values() -> None:
     la = LogicArray("1X10")
     assert la.count("1") == 2
