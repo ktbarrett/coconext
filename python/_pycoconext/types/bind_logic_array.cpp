@@ -297,6 +297,54 @@ std::string normalize_logic_string(std::string_view s) {
     return out;
 }
 
+// -- Comparison ------------------------------------------------------------------
+
+// cocotb compares the values only, not the ranges.
+bool values_equal(LogicVector const& a, LogicVector const& b) {
+    return a.size() == b.size() && std::ranges::equal(a, b);
+}
+
+nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
+    if (nb::isinstance<nb::int_>(other)) {
+        if (self.size() == 0) {
+            return nb::cast(false);
+        }
+        auto const bits = bits_of(self);
+        if (!bits.has_value()) {
+            return nb::cast(false);
+        }
+        nb::int_ const mine =
+            other < nb::int_(0) ? pyint_from_bits_signed(*bits) : pyint_from_bits(*bits);
+        return nb::cast(mine.equal(other));
+    }
+    if (nb::isinstance<nb::str>(other)) {
+        std::string upper(nb::cast<std::string_view>(other));
+        std::ranges::transform(upper, upper.begin(), [](unsigned char c) {
+            return static_cast<char>(std::toupper(c));
+        });
+        return nb::cast(to_string(self) == upper);
+    }
+    if (nb::isinstance<LogicVector>(other)) {
+        return nb::cast(values_equal(self, nb::cast<LogicVector const&>(other)));
+    }
+    if (nb::isinstance<nb::list>(other) || nb::isinstance<nb::tuple>(other)) {
+        try {
+            return nb::cast(
+                values_equal(self, make_vector<LogicVector>(other, std::nullopt))
+            );
+        } catch (nb::python_error const& e) {
+            if (e.matches(PyExc_ValueError)) {
+                return nb::cast(false);
+            }
+            if (e.matches(PyExc_TypeError)) {
+                return nb::borrow(nb::not_implemented());
+            }
+            throw;
+        }
+    }
+    return nb::borrow(nb::not_implemented());
+}
+
 // Mirrors cocotb's LogicArray.__format__: pad to the width of the array, then let Python
 // apply the alternate form and digit grouping.
 template <typename VectorT>
@@ -571,52 +619,8 @@ void register_logic_array(nb::module_& m) {
         // -- Comparison -----------------------------------------------------
         .def(
             "__eq__",
-            [](LogicVector const& self, LogicVector const& other) {
-                if (self.size() != other.size()) {
-                    return false;
-                }
-                return std::equal(self.begin(), self.end(), other.begin());
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, std::string_view other) {
-                return to_string(self) == normalize_logic_string(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, nb::int_ const& other) {
-                if (self.size() == 0) {
-                    return false;
-                }
-                auto bits = bits_of(self);
-                if (!bits.has_value()) {
-                    return false;
-                }
-                nb::int_ const mine = other < nb::int_(0) ? pyint_from_bits_signed(*bits)
-                                                          : pyint_from_bits(*bits);
-                return mine.equal(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](LogicVector const& self, nb::handle other) -> nb::object {
-                if (!nb::isinstance<nb::list>(other) && !nb::isinstance<nb::tuple>(other)) {
-                    return nb::not_implemented();
-                }
-                try {
-                    nb::handle la_class = nb::type<LogicVector>();
-                    auto rhs = nb::cast<LogicVector>(
-                        la_class(nb::cast<nb::object>(other), nb::none())
-                    );
-                    return nb::cast(self == rhs);
-                } catch (...) {
-                    return nb::cast(false);
-                }
+            [](LogicVector const& self, nb::handle other) {
+                return nb::borrow<nb::typed<nb::object, bool>>(logic_array_eq(self, other));
             },
             nb::is_operator()
         )
