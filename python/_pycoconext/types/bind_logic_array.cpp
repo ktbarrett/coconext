@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -80,6 +79,16 @@ Elem to_element(nb::handle value) {
         return elem;
     }
     return nb::cast<Elem>(nb::type<Elem>()(value));
+}
+
+// cocotb compares elements with `==`, which is False for values that do not convert.
+template <typename Elem>
+std::optional<Elem> try_element(nb::handle value) {
+    try {
+        return to_element<Elem>(value);
+    } catch (nb::python_error const&) {
+        return std::nullopt;
+    }
 }
 
 // -- Python int <-> bit patterns ----------------------------------------------
@@ -341,6 +350,26 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
     return prefix + nb::cast<std::string>(out);
 }
 
+// cocotb semantics: start and stop are indexes of the array, and stop is included.
+template <typename VectorT>
+Range::value_type index_in(
+    VectorT const& self,
+    nb::handle value,
+    std::optional<Range::value_type> start,
+    std::optional<Range::value_type> stop
+) {
+    auto const& r = self.range();
+    auto const elem = try_element<typename VectorT::value_type>(value);
+    for (auto idx : Range{start.value_or(r.left), r.direction, stop.value_or(r.right)}) {
+        if (elem == self[idx]) {
+            return idx;
+        }
+    }
+    throw nb::value_error(
+        std::format("{} not in array", nb::cast<std::string_view>(nb::repr(value))).c_str()
+    );
+}
+
 }  // namespace
 
 void register_logic_array(nb::module_& m) {
@@ -505,44 +534,7 @@ void register_logic_array(nb::module_& m) {
         // -- list-like search methods ---------------------------------------
         .def(
             "index",
-            [](LogicVector const& self,
-               nb::object const& v,
-               std::optional<int64_t> start,
-               std::optional<int64_t> stop) {
-                Logic logic_v;
-                try {
-                    logic_v = to_element<Logic>(v);
-                } catch (...) {
-                    PyErr_Clear();
-                    throw nb::value_error("value not in array");
-                }
-
-                auto r = self.range();
-
-                auto to_offset = [&](std::optional<int64_t> idx, int64_t def) {
-                    if (!idx) {
-                        return def;
-                    }
-                    int64_t off = (r.direction == Direction::DOWNTO) ? (r.left - *idx)
-                                                                     : (*idx - r.left);
-                    return std::max<int64_t>(
-                        0, std::min<int64_t>(off, static_cast<int64_t>(self.size()))
-                    );
-                };
-
-                auto start_it = self.begin() + to_offset(start, 0);
-                auto stop_it = self.begin() + to_offset(stop, self.size());
-
-                auto it = std::find(start_it, stop_it, logic_v);
-
-                if (it == stop_it) {
-                    throw nb::value_error("value not in array");
-                }
-
-                int64_t found_off = std::distance(self.begin(), it);
-                return (r.direction == Direction::DOWNTO) ? (r.left - found_off)
-                                                          : (r.left + found_off);
-            },
+            &index_in<LogicVector>,
             "value"_a,
             "start"_a = nb::none(),
             "stop"_a = nb::none()
@@ -750,44 +742,7 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "index",
-            [](BitVector const& self,
-               nb::object const& v,
-               std::optional<int64_t> start,
-               std::optional<int64_t> stop) {
-                Bit bit_v;
-                try {
-                    bit_v = to_element<Bit>(v);
-                } catch (...) {
-                    PyErr_Clear();
-                    throw nb::value_error("value not in array");
-                }
-
-                auto r = self.range();
-
-                auto to_offset = [&](std::optional<int64_t> idx, int64_t def) {
-                    if (!idx) {
-                        return def;
-                    }
-                    int64_t off = (r.direction == Direction::DOWNTO) ? (r.left - *idx)
-                                                                     : (*idx - r.left);
-                    return std::max<int64_t>(
-                        0, std::min<int64_t>(off, static_cast<int64_t>(self.size()))
-                    );
-                };
-
-                auto start_it = self.begin() + to_offset(start, 0);
-                auto stop_it = self.begin() + to_offset(stop, self.size());
-
-                auto it = std::find(start_it, stop_it, bit_v);
-
-                if (it == stop_it) {
-                    throw nb::value_error("value not in array");
-                }
-
-                int64_t found_off = std::distance(self.begin(), it);
-                return (r.direction == Direction::DOWNTO) ? (r.left - found_off)
-                                                          : (r.left + found_off);
-            },
+            &index_in<BitVector>,
             "value"_a,
             "start"_a = nb::none(),
             "stop"_a = nb::none()
