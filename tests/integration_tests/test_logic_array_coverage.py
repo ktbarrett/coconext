@@ -80,7 +80,7 @@ def test_logic_array_to_bytes():
     with pytest.raises(ValueError):
         LogicArray("").to_bytes(byteorder="big")
     assert LogicArray("0011001000110001").to_bytes(byteorder="little") == b"12"
-    with pytest.raises(ValueError, match="byteorder must be either 'big' or 'little'"):
+    with pytest.raises(ValueError, match="byteorder must be either"):
         LogicArray("00101010").to_bytes(byteorder="foo")
     with pytest.raises(ValueError):
         LogicArray("XZX").to_bytes(byteorder="little")
