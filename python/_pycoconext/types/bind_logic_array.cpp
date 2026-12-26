@@ -250,6 +250,32 @@ VectorT make_vector(nb::handle value, std::optional<Range> range) {
     );
 }
 
+// -- Indexing --------------------------------------------------------------------
+
+// The C++ subsequence rule (null slices are allowed), with the IndexError of Python
+// indexing.
+Range slice_range(Range const& r, nb::handle slice) {
+    if (!slice.attr("step").is_none()) {
+        throw nb::index_error("do not specify step");
+    }
+    nb::object const start = slice.attr("start");
+    nb::object const stop = slice.attr("stop");
+    Range const sub{
+        start.is_none() ? r.left : nb::cast<Range::value_type>(start),
+        r.direction,
+        stop.is_none() ? r.right : nb::cast<Range::value_type>(stop)
+    };
+    if (!sub.is_subsequence_of(r)) {
+        throw nb::index_error(
+            std::format(
+                "slice {} is not a subsequence of {}", range_repr(sub), range_repr(r)
+            )
+                .c_str()
+        );
+    }
+    return sub;
+}
+
 // Strip '_' and uppercase a string literal value (cocotb convention).
 std::string normalize_logic_string(std::string_view s) {
     std::string out;
@@ -454,36 +480,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__getitem__",
-            [](LogicVector& self, nb::slice slice) {
-                auto r = self.range();
-                Range::value_type start =
-                    slice.attr("start").is_none()
-                        ? r.left
-                        : nb::cast<Range::value_type>(slice.attr("start"));
-                Range::value_type stop =
-                    slice.attr("stop").is_none()
-                        ? r.right
-                        : nb::cast<Range::value_type>(slice.attr("stop"));
-
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-                if (r.direction == Direction::DOWNTO && start < stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start >= "
-                        "stop for DOWNTO)"
-                    );
-                }
-                if (r.direction == Direction::TO && start > stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start <= "
-                        "stop for TO)"
-                    );
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                return LogicVector(slice_view, sub);
+            [](LogicVector const& self, nb::slice slice) {
+                Range const sub = slice_range(self.range(), slice);
+                return LogicVector(self[sub], sub);
             }
         )
         .def(
@@ -496,37 +495,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__setitem__",
-            [](LogicVector& self, nb::slice slice, nb::object const& value) {
-                auto r = self.range();
-                Range::value_type start =
-                    slice.attr("start").is_none()
-                        ? r.left
-                        : nb::cast<Range::value_type>(slice.attr("start"));
-                Range::value_type stop =
-                    slice.attr("stop").is_none()
-                        ? r.right
-                        : nb::cast<Range::value_type>(slice.attr("stop"));
-
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                if (r.direction == Direction::DOWNTO && start < stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start >= "
-                        "stop for DOWNTO)"
-                    );
-                }
-                if (r.direction == Direction::TO && start > stop) {
-                    throw nb::index_error(
-                        "slice direction does not match array direction (expected start <= "
-                        "stop for TO)"
-                    );
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                slice_view =
+            [](LogicVector& self, nb::slice slice, nb::handle value) {
+                Range const sub = slice_range(self.range(), slice);
+                self[sub] =
                     make_vector<LogicVector>(value, logic_downto_range(sub.length()));
             }
         )
@@ -757,27 +728,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__getitem__",
-            [](BitVector& self, nb::slice slice) {
-                auto r = self.range();
-                Range::value_type start;
-                Range::value_type stop;
-                if (slice.attr("start").is_none()) {
-                    start = r.left;
-                } else {
-                    start = nb::cast<Range::value_type>(slice.attr("start"));
-                }
-                if (slice.attr("stop").is_none()) {
-                    stop = r.right;
-                } else {
-                    stop = nb::cast<Range::value_type>(slice.attr("stop"));
-                }
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                return BitVector(slice_view, sub);
+            [](BitVector const& self, nb::slice slice) {
+                Range const sub = slice_range(self.range(), slice);
+                return BitVector(self[sub], sub);
             }
         )
         .def(
@@ -790,28 +743,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__setitem__",
-            [](BitVector& self, nb::slice slice, nb::object const& value) {
-                auto r = self.range();
-                Range::value_type start;
-                Range::value_type stop;
-                if (slice.attr("start").is_none()) {
-                    start = r.left;
-                } else {
-                    start = nb::cast<Range::value_type>(slice.attr("start"));
-                }
-                if (slice.attr("stop").is_none()) {
-                    stop = r.right;
-                } else {
-                    stop = nb::cast<Range::value_type>(slice.attr("stop"));
-                }
-                if (!slice.attr("step").is_none()) {
-                    throw nb::index_error("do not specify step");
-                }
-
-                Range sub{start, r.direction, stop};
-                auto slice_view = self[sub];
-                slice_view =
-                    make_vector<BitVector>(value, logic_downto_range(sub.length()));
+            [](BitVector& self, nb::slice slice, nb::handle value) {
+                Range const sub = slice_range(self.range(), slice);
+                self[sub] = make_vector<BitVector>(value, logic_downto_range(sub.length()));
             }
         )
         .def(

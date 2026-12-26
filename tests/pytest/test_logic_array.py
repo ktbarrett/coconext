@@ -368,9 +368,8 @@ def test_dont_specify_step():
 
 def test_slice_direction_mismatch():
     a = LogicArray("1010", Range(10, "downto", 7))
-    with pytest.raises(IndexError):
-        a[7:9]
-    with pytest.raises(IndexError):
+    assert len(a[7:9]) == 0
+    with pytest.raises(ValueError):
         a[9:10] = "01"
 
 

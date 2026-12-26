@@ -87,10 +87,12 @@ def test_logic_array_to_bytes():
 
 
 def test_logic_array_invalid_slicing():
+    assert len(LogicArray("10001", Range(0, "to", 4))[4:2]) == 0  # a null slice
+    LogicArray("10001", Range(0, "to", 4))[4:2] = ""
     with pytest.raises(IndexError):
-        LogicArray("10001", Range(0, "to", 4))[4:2]
+        LogicArray("10001", Range(0, "to", 4))[2:6]
     with pytest.raises(IndexError):
-        LogicArray("10001", Range(0, "to", 4))[4:2] = "10"
+        LogicArray("10001", Range(0, "to", 4))[2:6] = "10101"
 
 
 def test_index_invalid():
@@ -734,3 +736,12 @@ def test_arrays_are_not_hashable() -> None:
         hash(LogicArray("1"))
     with pytest.raises(TypeError):
         hash(BitArray("1"))
+
+
+def test_set_slice_from_same_array() -> None:
+    la = LogicArray("10XZ")
+    la[1:0] = la[3:2]
+    assert la == "1010"
+    ba = BitArray("1100")
+    ba[3:0] = ba
+    assert ba == BitArray("1100")
