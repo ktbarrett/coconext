@@ -736,6 +736,18 @@ def test_index_stop_is_inclusive() -> None:
         la.index("1", 0, 3)  # null range: wrong direction
 
 
+def test_count_and_contains_convert_values() -> None:
+    la = LogicArray("1X10")
+    assert la.count("1") == 2
+    assert la.count(1) == 2
+    assert la.count(object()) == 0
+    assert "x" in la
+    assert 0 in la
+    assert "Z" not in la
+    assert object() not in la
+    assert Bit(1) in la
+
+
 def test_is_resolvable_accepts_weak_values() -> None:
     assert LogicArray("HL01").is_resolvable
     assert not LogicArray("HX").is_resolvable
