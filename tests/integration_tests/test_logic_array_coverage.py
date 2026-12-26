@@ -724,6 +724,11 @@ def test_index_invalid_bit_array():
 # -- cocotb parity ----------------------------------------------------------
 
 
+def test_is_resolvable_accepts_weak_values() -> None:
+    assert LogicArray("HL01").is_resolvable
+    assert not LogicArray("HX").is_resolvable
+
+
 def test_arrays_are_not_hashable() -> None:
     with pytest.raises(TypeError):
         hash(LogicArray("1"))

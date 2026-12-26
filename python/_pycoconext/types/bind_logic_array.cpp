@@ -413,9 +413,7 @@ void register_logic_array(nb::module_& m) {
         )
         .def_prop_ro(
             "is_resolvable",
-            [](LogicVector const& self) {
-                return self.resolve(ResolveMethod::ERROR).has_value();
-            }
+            [](LogicVector const& self) { return self.resolve().has_value(); }
         )
 
         // -- Container protocol ---------------------------------------------
