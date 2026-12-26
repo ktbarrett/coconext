@@ -718,12 +718,22 @@ def test_direction_string():
 def test_index_invalid_bit_array():
     r = BitArray("0001101", Range(1, "to", 7))
     assert r.index(Logic("1"), 5, 7) == 5
+    assert r.index(Logic("1"), 5, 5) == 5
 
     with pytest.raises(ValueError):
-        r.index(Logic("1"), 5, 5)
+        r.index(Logic("1"), 6, 6)
 
 
 # -- cocotb parity ----------------------------------------------------------
+
+
+def test_index_stop_is_inclusive() -> None:
+    la = LogicArray("1010")
+    assert la.index("0", 3, 2) == 2
+    with pytest.raises(IndexError):
+        la.index("1", 5, 0)
+    with pytest.raises(ValueError):
+        la.index("1", 0, 3)  # null range: wrong direction
 
 
 def test_is_resolvable_accepts_weak_values() -> None:
