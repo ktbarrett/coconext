@@ -496,8 +496,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__contains__",
-            [](LogicVector const& self, Logic const& v) {
-                return self.index_of(v).has_value();
+            [](LogicVector const& self, nb::handle value) {
+                auto const elem = try_element<Logic>(value);
+                return elem.has_value() && self.index_of(*elem).has_value();
             }
         )
 
@@ -541,8 +542,9 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "count",
-            [](LogicVector const& self, Logic const& v) {
-                return std::ranges::count(self, v);
+            [](LogicVector const& self, nb::handle value) {
+                auto const elem = try_element<Logic>(value);
+                return elem.has_value() ? std::ranges::count(self, *elem) : 0;
             }
         )
 
