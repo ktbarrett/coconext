@@ -82,7 +82,7 @@ def test_operations_keep_ranges(integer_type):
         assert operation(integer_type(10, bounds), integer_type(1, 8)).range == bounds
     for operation in (operator.ilshift, operator.irshift):
         assert operation(integer_type(10, bounds), 1).range == bounds
-    assert number == 10
+    assert int(number) == 10
 
 
 @pytest.mark.parametrize("integer_type", [Unsigned, Signed])

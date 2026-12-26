@@ -166,17 +166,7 @@ void register_unsigned(nb::module_& m) {
 
         .def(
             "__eq__",
-            [](DynUnsigned const& self, DynUnsigned const& other) { return self == other; }
-        )
-        .def(
-            "__eq__",
-            [](DynUnsigned const& self, nb::int_ other) {
-                try {
-                    return self == DynUnsigned(nb::cast<uint64_t>(other), self.range());
-                } catch (...) {
-                    return false;
-                }
-            },
+            [](DynUnsigned const& self, DynUnsigned const& other) { return self == other; },
             nb::is_operator()
         )
 
@@ -469,17 +459,7 @@ void register_signed(nb::module_& m) {
 
         .def(
             "__eq__",
-            [](DynSigned const& self, DynSigned const& other) { return self == other; }
-        )
-        .def(
-            "__eq__",
-            [](DynSigned const& self, nb::int_ other) {
-                try {
-                    return self == DynSigned(nb::cast<int64_t>(other), self.range());
-                } catch (...) {
-                    return false;
-                }
-            },
+            [](DynSigned const& self, DynSigned const& other) { return self == other; },
             nb::is_operator()
         )
 

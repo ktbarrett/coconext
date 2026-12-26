@@ -11,7 +11,7 @@ import copy
 
 import pytest
 
-from coconext.types import Bit, BitArray, Logic, LogicArray, Range
+from coconext.types import Bit, BitArray, Logic, LogicArray, Range, Signed, Unsigned
 
 # -- Construction ----------------------------------------------------------
 
@@ -377,9 +377,11 @@ def test_deepcopy_works() -> None:
 
 
 def test_bit_array_str_construction():
-    assert BitArray("1010", Range(0, "to", 3)) == BitArray("1010")
+    assert BitArray("1010", Range(0, "to", 3)) == BitArray("1010", Range(0, "to", 3))
     assert BitArray("1010", 4) == BitArray("1010")
-    assert BitArray("1010", range=Range(0, "to", 3)) == BitArray("1010")
+    assert BitArray("1010", range=Range(0, "to", 3)) == BitArray(
+        "1010", Range(0, "to", 3)
+    )
 
     with pytest.raises(ValueError):
         BitArray("101010", Range(0, "to", 0))
@@ -397,9 +399,13 @@ def test_bit_array_rejects_logic_string() -> None:
 
 def test_bit_array_iterable_construction():
     assert BitArray(["1", False, 1, "0", Bit("1"), True]) == BitArray("101011")
-    assert BitArray((1, 0, 1, 0), Range(0, "to", 3)) == BitArray("1010")
+    assert BitArray((1, 0, 1, 0), Range(0, "to", 3)) == BitArray(
+        "1010", Range(0, "to", 3)
+    )
     assert BitArray((1, 0, 1, 0), 4) == BitArray("1010")
-    assert BitArray((1, 0, 1, 0), range=Range(0, "to", 3)) == BitArray("1010")
+    assert BitArray((1, 0, 1, 0), range=Range(0, "to", 3)) == BitArray(
+        "1010", Range(0, "to", 3)
+    )
 
     def gen():
         yield True
@@ -441,7 +447,7 @@ def test_bit_array_copy_construction():
     assert l2 == l
     assert l2.range == l.range
     l3 = BitArray(l, Range(7, "downto", 3))
-    assert l3 == l
+    assert str(l3) == str(l)
     assert l3.range == Range(7, "downto", 3)
     l4 = BitArray(l, 5)
     assert l4 == l
@@ -531,12 +537,10 @@ def test_equality():
     assert BitArray([0, 1, 0, 1], Range(0, 'to', 3)) == BitArray("0101", Range(0, 'to', 3))
     assert BitArray([0, 1, 0, 1], Range(0, 'to', 3)) == BitArray(0b0101, Range(0, 'to', 3))
     assert BitArray([0, 1, 0, 1], Range(0, 'to', 3)) == BitArray([0, 1, 0, 1], Range(0, 'to', 3))
-    assert BitArray("0101", Range(0, 'to', 3)) == BitArray("0101", Range(7, 'downto', 4)) # equality works regardless of range
+    assert BitArray("0101", Range(0, 'to', 3)) != BitArray("0101", Range(7, 'downto', 4))  # the range is part of the value
     assert BitArray("0101", Range(0, 'to', 3)) != BitArray("1010", Range(0, 'to', 3))  # wrong value same lengths
     assert BitArray("0101", Range(0, 'to', 3)) != BitArray("010101")  # different lengths
     # fmt: on
-    assert BitArray("0101") == "0101"
-    assert BitArray("0101") == [0, 1, 0, 1]
     assert BitArray("101") != object()
 
 
@@ -604,7 +608,7 @@ def test_slicing():
     b = a[5:1]
     assert b.left == 5
     assert b.right == 1
-    assert b == BitArray("10110")
+    assert b == BitArray("10110", Range(5, "downto", 1))
     a[3:0] = "0000"
     assert a == BitArray("01100000")
     a[7:4] = 0b1010
@@ -664,8 +668,6 @@ def test_null_vector():
     assert null_vector != 0
     assert null_vector != 1
     assert null_vector != -1
-    assert null_vector == ""
-    assert null_vector == []
 
 
 def test_resolve():
@@ -779,3 +781,20 @@ def test_set_slice_from_same_array() -> None:
     ba = BitArray("1100")
     ba[3:0] = ba
     assert ba == BitArray("1100")
+
+
+def test_bit_array_eq() -> None:
+    a = BitArray("0101")
+    assert a == BitArray("0101")
+    assert a != BitArray("0101", Range(0, "to", 3))
+    assert a != BitArray("0111")
+    # Only BitArray compares equal; convert other values first.
+    assert a != LogicArray("0101")
+    assert LogicArray("0101") != a
+    assert a != Unsigned(5, Range(3, "downto", 0))
+    assert Unsigned(5, Range(3, "downto", 0)) != a
+    assert BitArray("1111") != Signed(-1, Range(3, "downto", 0))
+    assert Signed(-1, Range(3, "downto", 0)) != BitArray("1111")
+    assert a != 5
+    assert a != "0101"
+    assert a != [0, 1, 0, 1]
