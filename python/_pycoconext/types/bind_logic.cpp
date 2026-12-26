@@ -9,26 +9,13 @@
 
 #include <coconext/types/logic.hpp>
 
+#include "common.hpp"
+
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
-
-static ResolveMethod string_to_resolve_method(std::string_view method) {
-    if (method == "error") {
-        return ResolveMethod::ERROR;
-    } else if (method == "weak") {
-        return ResolveMethod::WEAK;
-    } else if (method == "zeros") {
-        return ResolveMethod::ZEROS;
-    } else if (method == "ones") {
-        return ResolveMethod::ONES;
-    } else if (method == "random") {
-        return ResolveMethod::RANDOM;
-    } else {
-        throw std::invalid_argument("Unknown resolve method");
-    }
-}
+using pycoconext::to_resolve_method;
 
 void register_logic(nb::module_& m) {
     // Using nb::self on the operators confuses nanobind when there is
@@ -128,7 +115,7 @@ void register_logic(nb::module_& m) {
         .def(
             "resolve",
             [](Logic const& self, std::string_view method) {
-                auto m = string_to_resolve_method(method);
+                auto m = to_resolve_method(method);
                 // Compat shim: pre-branch C++ WEAK mapped L/H -> 0/1, W -> X,
                 // and left other metavalues unchanged. Post-branch C++ returns
                 // nullopt on metavalues under WEAK. Reproduce the old mapping
@@ -248,7 +235,7 @@ void register_logic(nb::module_& m) {
         .def(
             "resolve",
             [](Bit const& self, std::string_view method) {
-                (void)string_to_resolve_method(method);
+                static_cast<void>(to_resolve_method(method));
                 return self;
             }
         )
