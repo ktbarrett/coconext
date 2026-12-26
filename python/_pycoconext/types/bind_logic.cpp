@@ -29,8 +29,8 @@ void register_logic(nb::module_& m) {
         .value("ONES", ResolveMethod::ONES)
         .value("RANDOM", ResolveMethod::RANDOM);
 
-    nb::class_<Logic>(m, "Logic")
-        .def(nb::init<Logic const&>())
+    nb::class_<Logic> logic(m, "Logic");
+    logic.def(nb::init<Logic const&>())
         .def("__init__", [](Logic* self, Bit const& value) { new (self) Logic(value); })
         .def(
             "__init__", [](Logic* self, std::string_view value) { new (self) Logic(value); }
@@ -150,8 +150,8 @@ void register_logic(nb::module_& m) {
             return Logic(self);
         });
 
-    nb::class_<Bit>(m, "Bit")
-        .def(nb::init<Bit const&>())
+    nb::class_<Bit> bit(m, "Bit");
+    bit.def(nb::init<Bit const&>())
         .def("__init__", [](Bit* self, Logic const& value) { new (self) Bit(value); })
         .def("__init__", [](Bit* self, std::string_view value) { new (self) Bit(value); })
         .def("__init__", [](Bit* self, long long value) { new (self) Bit(value); })
@@ -243,4 +243,8 @@ void register_logic(nb::module_& m) {
         .def("__deepcopy__", [](Bit const& self, nb::dict /* memo */) {
             return Bit(self);
         });
+
+    // cocotb defines __eq__ without __hash__, so the types are not hashable.
+    logic.attr("__hash__") = nb::none();
+    bit.attr("__hash__") = nb::none();
 }

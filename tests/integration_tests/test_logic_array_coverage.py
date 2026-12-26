@@ -704,3 +704,13 @@ def test_index_invalid_bit_array():
 
     with pytest.raises(ValueError):
         r.index(Logic("1"), 5, 5)
+
+
+# -- cocotb parity ----------------------------------------------------------
+
+
+def test_arrays_are_not_hashable() -> None:
+    with pytest.raises(TypeError):
+        hash(LogicArray("1"))
+    with pytest.raises(TypeError):
+        hash(BitArray("1"))

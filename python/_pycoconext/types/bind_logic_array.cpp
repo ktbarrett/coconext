@@ -320,7 +320,8 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
 void register_logic_array(nb::module_& m) {
     // -- LogicArray ----------------------------------------------------------
 
-    nb::class_<LogicVector>(m, "LogicArray")
+    nb::class_<LogicVector> logic_array(m, "LogicArray");
+    logic_array
         .def(
             "__init__",
             [](LogicVector* self, nb::handle value, nb::handle range) {
@@ -726,10 +727,12 @@ void register_logic_array(nb::module_& m) {
         .def("__deepcopy__", [](LogicVector const& self, nb::dict /* memo */) {
             return LogicVector(self);
         });
+    logic_array.attr("__hash__") = nb::none();
 
     // -- BitArray ------------------------------------------------------------
 
-    nb::class_<BitVector>(m, "BitArray")
+    nb::class_<BitVector> bit_array(m, "BitArray");
+    bit_array
         .def(
             "__init__",
             [](BitVector* self, nb::handle value, nb::handle range) {
@@ -953,6 +956,7 @@ void register_logic_array(nb::module_& m) {
         .def("__deepcopy__", [](BitVector const& self, nb::dict /* memo */) {
             return BitVector(self);
         });
+    bit_array.attr("__hash__") = nb::none();
 }
 
 // NOLINTEND(misc-include-cleaner)
