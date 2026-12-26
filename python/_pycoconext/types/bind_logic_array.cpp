@@ -655,16 +655,7 @@ void register_logic_array(nb::module_& m) {
             }
         )
         .def("__format__", &format_vector<LogicVector>)
-        // TODO this should be implemented
-        .def(
-            "__copy__",
-            [](LogicVector const&) -> LogicVector {
-                PyErr_SetString(
-                    PyExc_NotImplementedError, "copy.copy on LogicArray is not supported"
-                );
-                throw nb::python_error();
-            }
-        )
+        .def("__copy__", [](LogicVector const& self) { return LogicVector(self); })
         .def("__deepcopy__", [](LogicVector const& self, nb::dict /* memo */) {
             return LogicVector(self);
         });

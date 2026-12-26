@@ -476,8 +476,7 @@ def test_resolve():
 def test_copy() -> None:
     l = LogicArray("X01Z", Range(-2, "to", 1))
 
-    with pytest.raises(NotImplementedError):
-        copy.copy(l)
+    assert copy.copy(l) == l
 
     d = copy.deepcopy(l)
     assert l == d
