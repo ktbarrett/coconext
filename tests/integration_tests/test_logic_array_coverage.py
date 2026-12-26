@@ -322,8 +322,23 @@ def test_resolve_invalid() -> None:
         la.resolve("bogus")
     with pytest.raises(ValueError):
         la.resolve("error")
+    with pytest.raises(ValueError):
+        la.resolve("weak")
 
-    assert LogicArray("101001").resolve("error") == LogicArray("101001")
+    assert LogicArray("101001").resolve("error") == BitArray("101001")
+
+
+def test_resolve_returns_bit_array() -> None:
+    assert LogicArray("01LH").resolve("weak") == BitArray("0101")
+    assert LogicArray("UX01ZWLH-").resolve("zeros") == BitArray("000100010")
+    assert LogicArray("UX01ZWLH-").resolve("ones") == BitArray("110111011")
+    array = LogicArray("UXZW-").resolve("random")
+    assert isinstance(array, BitArray)
+    assert len(array) == 5
+    r = Range(0, "to", 1)
+    assert LogicArray("01", r).resolve("error") == BitArray("01", r)
+    with pytest.raises(ValueError):
+        LogicArray("0L").resolve("error")
 
 
 # -- Repr / format / copy --------------------------------------------------
