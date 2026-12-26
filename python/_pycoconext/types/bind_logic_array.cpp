@@ -285,18 +285,6 @@ Range slice_range(Range const& r, nb::handle slice) {
     return sub;
 }
 
-// Strip '_' and uppercase a string literal value (cocotb convention).
-std::string normalize_logic_string(std::string_view s) {
-    std::string out;
-    out.reserve(s.size());
-    for (char c : s) {
-        if (c != '_') {
-            out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        }
-    }
-    return out;
-}
-
 // -- Comparison ------------------------------------------------------------------
 
 // cocotb compares the values only, not the ranges.
@@ -768,32 +756,7 @@ void register_logic_array(nb::module_& m) {
         )
         .def(
             "__eq__",
-            [](BitVector const& self, BitVector const& other) {
-                if (self.size() != other.size()) {
-                    return false;
-                }
-                return std::equal(self.begin(), self.end(), other.begin());
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](BitVector const& self, std::string_view other) {
-                return to_string(self) == normalize_logic_string(other);
-            },
-            nb::is_operator()
-        )
-        .def(
-            "__eq__",
-            [](BitVector const& self, nb::handle other) {
-                if (!nb::isinstance<nb::list>(other) && !nb::isinstance<nb::tuple>(other)) {
-                    return false;
-                }
-                nb::handle ba_class = nb::type<BitVector>();
-                auto rhs =
-                    nb::cast<BitVector>(ba_class(nb::cast<nb::object>(other), nb::none()));
-                return self == rhs;
-            },
+            [](BitVector const& a, BitVector const& b) { return a == b; },
             nb::is_operator()
         )
         .def(
