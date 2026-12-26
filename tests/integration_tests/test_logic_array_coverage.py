@@ -356,10 +356,13 @@ def test_format_empty_spec() -> None:
     assert f"{la}" == "1010"
 
 
-def test_copy_not_supported() -> None:
+def test_copy_is_independent() -> None:
     la = LogicArray("1010")
-    with pytest.raises(NotImplementedError):
-        copy.copy(la)
+    other = copy.copy(la)
+    assert other == la
+    assert other.range == la.range
+    other[3] = Logic("0")
+    assert la[3] == Logic("1")
 
 
 def test_deepcopy_works() -> None:
