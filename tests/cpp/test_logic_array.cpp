@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -1806,6 +1807,49 @@ TEST(TestBitArray, BitVectorStringLengthMismatchThrows) {
     EXPECT_THROW(
         (void)Vector<Bit>("011", Range{3, Direction::DOWNTO, 0}), std::invalid_argument
     );
+}
+
+TEST(TestBitArray, BitVectorStringAcrossWords) {
+    for (size_t width : {1, 7, 8, 9, 63, 64, 65, 130}) {
+        std::string bits;
+        for (size_t i = 0; i < width; ++i) {
+            bits += (i * 7 + i / 3) % 3 == 0 ? '1' : '0';
+        }
+        std::string grouped;
+        for (size_t i = 0; i < width; ++i) {
+            if (i != 0 && i % 5 == 0) {
+                grouped += '_';
+            }
+            grouped += bits[i];
+        }
+        auto const range =
+            Range{static_cast<Range::value_type>(width) - 1, Direction::DOWNTO, 0};
+        for (std::string const& text : {bits, grouped}) {
+            Vector<Bit> const a(text, range);
+            for (size_t i = 0; i < width; ++i) {
+                auto const index = static_cast<Range::value_type>(width - 1 - i);
+                EXPECT_EQ(a[index], Bit(bits[i]))
+                    << "width " << width << " index " << index;
+            }
+        }
+    }
+}
+
+TEST(TestBitArray, BitVectorStringReportsFirstInvalidCharacter) {
+    auto const range = Range{10, Direction::DOWNTO, 0};
+    for (auto const& [text, message] :
+         {
+             std::pair{"0101010101X", "Invalid bit value: 'X'"},
+             std::pair{"01010Y1010Z", "Invalid bit value: 'Y'"}
+    })
+    {
+        try {
+            (void)Vector<Bit>(text, range);
+            ADD_FAILURE() << "no exception for " << text;
+        } catch (std::invalid_argument const& e) {
+            EXPECT_STREQ(e.what(), message);
+        }
+    }
 }
 
 // -- Array<Logic/Bit, R>(string) static ctors ------------------------------

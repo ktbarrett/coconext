@@ -218,15 +218,19 @@ concept LogicArrayType =
 
 namespace detail {
 
-template <typename ArrayT>
-constexpr void parse_elements(ArrayT& out, std::string_view s) {
+constexpr void require_element_count(std::string_view s, size_t range_length) {
     auto const length = count_non_underscore(s);
-    if (length != out.range().length()) {
+    if (length != range_length) {
         throw std::invalid_argument(
             "String of length " + std::to_string(length) + " does not match Range length "
-            + std::to_string(out.range().length())
+            + std::to_string(range_length)
         );
     }
+}
+
+template <typename ArrayT>
+constexpr void parse_elements(ArrayT& out, std::string_view s) {
+    require_element_count(s, out.range().length());
     auto it = out.begin();
     for (char c : s) {
         if (c != '_') {

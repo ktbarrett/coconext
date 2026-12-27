@@ -22,6 +22,25 @@
 
 namespace coconext::types {
 
+namespace detail {
+
+// Packs 8 characters of '0' and '1' into a byte, with the first character as the most
+// significant bit. Returns false if a character is not '0' or '1'.
+inline bool parse_bit_group(char const* chars, Word& group) {
+    Word bytes = 0;
+    for (size_t i = 0; i < 8; ++i) {
+        bytes = (bytes << 8) | static_cast<unsigned char>(chars[i]);
+    }
+    bytes ^= 0x3030303030303030;
+    if ((bytes & ~Word{0x0101010101010101}) != 0) {
+        return false;
+    }
+    group = (bytes * 0x0102040810204080) >> 56;
+    return true;
+}
+
+}  // namespace detail
+
 template <>
 class Vector<Bit> {
   public:
@@ -99,7 +118,39 @@ class Vector<Bit> {
         : Vector(s, detail::logic_downto_range(detail::count_non_underscore(s))) {}
     explicit Vector(char const* s) : Vector(std::string_view(s)) {}
 
-    Vector(std::string_view s, Range r) : Vector(r) { detail::parse_elements(*this, s); }
+    Vector(std::string_view s, Range r) : Vector(r) {
+        detail::require_element_count(s, r.length());
+        // The first character is the most significant bit, and the most significant word
+        // can be partly used.
+        size_t word_index = value_.num_words();
+        size_t chunk =
+            word_index == 0 ? 0 : r.length() - (word_index - 1) * detail::word_bits;
+        detail::Word word = 0;
+        size_t filled = 0;
+        for (size_t i = 0; i < s.size();) {
+            detail::Word group = 0;
+            if (filled + 8 <= chunk && s.size() - i >= 8
+                && detail::parse_bit_group(s.data() + i, group))
+            {
+                word = (word << 8) | group;
+                filled += 8;
+                i += 8;
+            } else {
+                char const c = s[i++];
+                if (c == '_') {
+                    continue;
+                }
+                word = (word << 1) | static_cast<detail::Word>(static_cast<bool>(Bit(c)));
+                ++filled;
+            }
+            if (filled == chunk) {
+                value_.set_word(--word_index, word);
+                word = 0;
+                filled = 0;
+                chunk = detail::word_bits;
+            }
+        }
+    }
     Vector(char const* s, Range r) : Vector(std::string_view(s), r) {}
 
     Vector reverse() const { return Vector(value_.reverse(), range().reverse()); }
