@@ -527,10 +527,20 @@ std::string to_string(T const& arr) {
     if constexpr (detail::HasDynamicStorage<T>) {
         return detail::storage(arr).to_binary_string();
     }
+    // Fast path for elements of only 0 and 1.
     std::string result(arr.range().length(), '\0');
-    std::ranges::transform(arr, result.begin(), [](auto const& elem) {
-        return char(elem);
-    });
+    unsigned seen = 0;
+    auto out = result.begin();
+    for (std::ranges::range_value_t<T> const elem : arr) {
+        auto const value = static_cast<unsigned>(elem.value());
+        seen |= value;
+        *out++ = static_cast<char>('0' + (value & 1U));
+    }
+    if (seen > 1) {
+        std::ranges::transform(arr, result.begin(), [](auto const& elem) {
+            return char(elem);
+        });
+    }
     return result;
 }
 
