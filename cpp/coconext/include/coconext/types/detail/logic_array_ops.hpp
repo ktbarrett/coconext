@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <ranges>
@@ -71,6 +72,23 @@ namespace detail {
     );
 }
 
+// For elements of only 0 and 1, the Logic operation gives the same result as the operation
+// on the integer values. Returns false if an element is not 0 or 1; then the output is not
+// complete.
+template <typename LhsIt, typename RhsIt, typename OutIt, typename AssignOp>
+constexpr bool binop_on_values(LhsIt lhs, RhsIt rhs, OutIt out, size_t n, AssignOp assign) {
+    using Out = std::iter_value_t<OutIt>;
+    unsigned seen = 0;
+    for (size_t i = 0; i < n; ++i, ++lhs, ++rhs, ++out) {
+        auto value = static_cast<unsigned>(std::iter_value_t<LhsIt>(*lhs).value());
+        auto const other = static_cast<unsigned>(std::iter_value_t<RhsIt>(*rhs).value());
+        seen |= value | other;
+        assign(value, other);
+        *out = Out(static_cast<typename Out::value_type>(value));
+    }
+    return seen <= 1;
+}
+
 template <RangedSequence LHS, RangedSequence RHS, typename Op, typename AssignOp>
     requires LogicType<std::ranges::range_value_t<LHS>>
           && LogicType<std::ranges::range_value_t<RHS>>
@@ -127,13 +145,22 @@ auto logic_binop(LHS const& lhs, RHS const& rhs, Op op, AssignOp assign) {
         } else {
             auto const n = static_cast<Range::value_type>(lhs.range().length());
             Vector<result_elem> result(Range{n - 1, Direction::DOWNTO, 0});
-            std::transform(
-                std::ranges::begin(lhs),
-                std::ranges::end(lhs),
-                std::ranges::begin(rhs),
-                result.begin(),
-                op
-            );
+            if (!binop_on_values(
+                    std::ranges::begin(lhs),
+                    std::ranges::begin(rhs),
+                    result.begin(),
+                    lhs.range().length(),
+                    assign
+                ))
+            {
+                std::transform(
+                    std::ranges::begin(lhs),
+                    std::ranges::end(lhs),
+                    std::ranges::begin(rhs),
+                    result.begin(),
+                    op
+                );
+            }
             return result;
         }
     }
@@ -472,12 +499,22 @@ auto operator~(T const& arr) {
     } else {
         auto const n = static_cast<Range::value_type>(arr.range().length());
         Vector<elem_t> result(Range{n - 1, Direction::DOWNTO, 0});
-        std::transform(
-            std::ranges::begin(arr),
-            std::ranges::end(arr),
-            result.begin(),
-            [](auto const& v) { return ~v; }
-        );
+        // For elements of only 0 and 1, the inversion is an exclusive OR with 1.
+        unsigned seen = 0;
+        auto out = result.begin();
+        for (elem_t const v : arr) {
+            auto const value = static_cast<unsigned>(v.value());
+            seen |= value;
+            *out++ = elem_t(static_cast<typename elem_t::value_type>(value ^ 1U));
+        }
+        if (seen > 1) {
+            std::transform(
+                std::ranges::begin(arr),
+                std::ranges::end(arr),
+                result.begin(),
+                [](auto const& v) { return ~v; }
+            );
+        }
         return result;
     }
 }

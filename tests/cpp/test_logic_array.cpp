@@ -170,6 +170,57 @@ TEST(TestLogicArray, NotEmpty) {
 
 // -- Bitwise operations: edge cases -----------------------------------------
 
+TEST(TestLogicArray, VectorBitwiseMatchesScalarOperators) {
+    std::string const chars = "01XZUWLH-";
+    std::string lhs_text;
+    std::string rhs_text;
+    for (char a : chars) {
+        for (char b : chars) {
+            lhs_text += a;
+            rhs_text += b;
+        }
+    }
+    Vector<Logic> const lhs(lhs_text);
+    Vector<Logic> const rhs(rhs_text);
+    auto const and_result = lhs & rhs;
+    auto const or_result = lhs | rhs;
+    auto const xor_result = lhs ^ rhs;
+    auto const not_result = ~lhs;
+    for (auto const index : lhs.range()) {
+        EXPECT_EQ(and_result[index], lhs[index] & rhs[index]);
+        EXPECT_EQ(or_result[index], lhs[index] | rhs[index]);
+        EXPECT_EQ(xor_result[index], lhs[index] ^ rhs[index]);
+        EXPECT_EQ(not_result[index], ~lhs[index]);
+    }
+}
+
+TEST(TestLogicArray, VectorBitwiseOfZerosAndOnes) {
+    std::string lhs_text;
+    std::string rhs_text;
+    for (size_t i = 0; i < 70; ++i) {
+        lhs_text += i % 2 == 0 ? '1' : '0';
+        rhs_text += i % 3 == 0 ? '1' : '0';
+    }
+    std::string and_text;
+    std::string or_text;
+    std::string xor_text;
+    std::string not_text;
+    for (size_t i = 0; i < 70; ++i) {
+        bool const a = lhs_text[i] == '1';
+        bool const b = rhs_text[i] == '1';
+        and_text += a && b ? '1' : '0';
+        or_text += a || b ? '1' : '0';
+        xor_text += a != b ? '1' : '0';
+        not_text += a ? '0' : '1';
+    }
+    Vector<Logic> const lhs(lhs_text);
+    Vector<Logic> const rhs(rhs_text);
+    EXPECT_EQ(to_string(lhs & rhs), and_text);
+    EXPECT_EQ(to_string(lhs | rhs), or_text);
+    EXPECT_EQ(to_string(lhs ^ rhs), xor_text);
+    EXPECT_EQ(to_string(~lhs), not_text);
+}
+
 TEST(TestLogicArray, BitwiseLengthMismatch) {
     Vector<Logic> a({'0'_l, '1'_l});
     Vector<Logic> b({'0'_l, '1'_l, 'X'_l});
