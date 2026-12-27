@@ -9,7 +9,6 @@
 #include <format>
 #include <stdexcept>
 #include <string>
-#include <utility>
 
 #include <coconext/types/detail/bigint.hpp>
 #include <coconext/types/detail/common_math.hpp>
@@ -34,36 +33,23 @@ using coconext::python::to_element;
 
 namespace {
 
+// Raises the same errors as the C++ constructors from a native integer.
 template <typename Integer>
 Integer integer_from_python(nb::int_ value, Range range) {
+    constexpr bool is_signed = std::same_as<Integer, DynSigned>;
+    require_downto_operands(range);
     if (range.length() == 0) {
-        throw std::overflow_error("Integer value does not fit in provided range");
+        throw std::invalid_argument(
+            is_signed ? "DynSigned(0) has no integer representation"
+                      : "DynUnsigned(0) has no integer representation"
+        );
     }
-    constexpr auto fit =
-        std::same_as<Integer, DynSigned> ? IntFit::SIGNED : IntFit::UNSIGNED;
+    constexpr auto fit = is_signed ? IntFit::SIGNED : IntFit::UNSIGNED;
     try {
-        DynUInt bits = bits_from_pyint(value, range.length(), fit, "Integer value");
-        require_downto_operands(range);
-        return Integer(std::move(bits), range);
-    } catch (nb::builtin_exception const&) {
-        throw std::overflow_error("Integer value does not fit in provided range");
+        return Integer(bits_from_pyint(value, range.length(), fit, "Integer value"), range);
+    } catch (nb::builtin_exception const& e) {
+        throw std::overflow_error(e.what());
     }
-}
-
-template <typename Integer>
-Integer integer_from_python(nb::int_ value, size_t width) {
-    Range const range = int_downto_range(width);
-    nb::object const limit = nb::int_(1) << nb::int_(width);
-    if (value <= -limit || value >= limit) {
-        throw std::out_of_range("Integer value does not fit in provided width");
-    }
-    if constexpr (std::same_as<Integer, DynSigned>) {
-        nb::object const half = limit >> nb::int_(1);
-        if (value < -half || value >= half) {
-            throw std::invalid_argument("Signed value does not fit in provided width");
-        }
-    }
-    return Integer(bits_from_pyint(value, width, IntFit::WRAP, "Integer value"), range);
 }
 
 }  // namespace
@@ -125,7 +111,9 @@ void register_unsigned(nb::module_& m) {
         .def(
             "__init__",
             [](DynUnsigned* self, nb::int_ value, size_t width) {
-                new (self) DynUnsigned(integer_from_python<DynUnsigned>(value, width));
+                new (self) DynUnsigned(
+                    integer_from_python<DynUnsigned>(value, int_downto_range(width))
+                );
             }
         )
 
@@ -396,7 +384,9 @@ void register_signed(nb::module_& m) {
         .def(
             "__init__",
             [](DynSigned* self, nb::int_ value, size_t width) {
-                new (self) DynSigned(integer_from_python<DynSigned>(value, width));
+                new (self) DynSigned(
+                    integer_from_python<DynSigned>(value, int_downto_range(width))
+                );
             }
         )
 
