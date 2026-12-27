@@ -422,26 +422,6 @@ def test_index_operator():
         _ = a[4]
 
 
-def test_formatter():
-    small = Unsigned(102, 10)
-    mid = Unsigned(0x0AFFFE9001, 39)
-
-    assert format(small, "b") == "Unsigned[9 downto 0]{0001100110}"
-    assert (
-        format(mid, "b")
-        == "Unsigned[38 downto 0]{000101011111111111111101001000000000001}"
-    )
-
-    assert format(small) == "Unsigned[9 downto 0]{102}"
-    assert format(mid) == "Unsigned[38 downto 0]{47244546049}"
-
-    assert format(small, "o") == "Unsigned[9 downto 0]{0146}"
-    assert format(mid, "o") == "Unsigned[38 downto 0]{0537777510001}"
-
-    assert format(small, "x") == "Unsigned[9 downto 0]{066}"
-    assert format(mid, "x") == "Unsigned[38 downto 0]{0afffe9001}"
-
-
 def test_unary_ops():
     a = Unsigned(150, 8)
     neg_a = -a
@@ -661,16 +641,6 @@ def test_index_operator_big():
 
     with pytest.raises(IndexError):
         _ = a[200]
-
-
-def test_formatter_big():
-    val = (1 << 140) + 0xABCDEF
-    u = Unsigned(val, 150)
-
-    assert format(u, "b") == f"Unsigned[149 downto 0]{{{val:0150b}}}"
-    assert format(u) == f"Unsigned[149 downto 0]{{{val}}}"
-    assert format(u, "o") == f"Unsigned[149 downto 0]{{{val:050o}}}"
-    assert format(u, "x") == f"Unsigned[149 downto 0]{{{val:038x}}}"
 
 
 def test_unary_ops_big():

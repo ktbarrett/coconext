@@ -19,10 +19,6 @@ def test_range_construction_and_indexing(integer_type, bounds):
     )
     assert len(number) == 8
     assert int(number) == 10
-    assert format(number, "b") == (
-        f"{integer_type.__name__}[{bounds.left} {bounds.direction} {bounds.right}]"
-        "{00001010}"
-    )
     assert "".join(str(int(number[index])) for index in bounds) == "00001010"
     assert "".join(map(str, number)) == "00001010"
     assert "".join(map(str, reversed(number))) == "01010000"

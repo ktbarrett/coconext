@@ -1,14 +1,11 @@
 // Python bindings for coconext unsigned dynamic type.
 #include <nanobind/make_iterator.h>
 #include <nanobind/nanobind.h>
-#include <nanobind/stl/string.h>  // IWYU pragma: keep
 
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <stdexcept>
-#include <string>
 
 #include <coconext/types/detail/bigint.hpp>
 #include <coconext/types/detail/common_math.hpp>
@@ -168,32 +165,6 @@ void register_unsigned(nb::module_& m) {
             [](DynUnsigned& self, Range::value_type index, nb::handle value) {
                 self[index] = to_element<Bit>(value);
             }
-        )
-
-        .def(
-            "__format__",
-            [](DynUnsigned const& self, std::string spec) {
-                if (spec.empty() || spec.back() == 'd') {
-                    require_downto_operands(self.range());
-                }
-                auto const& val = storage(self);
-                std::string str_r;
-
-                if (spec.empty() || spec.back() == 'd') {
-                    str_r = val.to_decimal_string();
-                } else if (spec.back() == 'b') {
-                    str_r = val.to_binary_string();
-                } else if (spec.back() == 'x' || spec.back() == 'X') {
-                    str_r = val.to_hexadecimal_string();
-                } else if (spec.back() == 'o') {
-                    str_r = val.to_octal_string();
-                } else {
-                    throw std::invalid_argument("Invalid format specifier for Unsigned");
-                }
-
-                return std::format("Unsigned{}{{{}}}", self.range(), str_r);
-            },
-            "format_spec"_a = ""
         )
 
         .def(
@@ -437,32 +408,6 @@ void register_signed(nb::module_& m) {
             [](DynSigned& self, Range::value_type index, nb::handle value) {
                 self[index] = to_element<Bit>(value);
             }
-        )
-
-        .def(
-            "__format__",
-            [](DynSigned const& self, std::string spec) {
-                if (spec.empty() || spec.back() == 'd') {
-                    require_downto_operands(self.range());
-                }
-                auto const& val = storage(self);
-                std::string str_r;
-
-                if (spec.empty() || spec.back() == 'd') {
-                    str_r = val.to_decimal_string(true);
-                } else if (spec.back() == 'b') {
-                    str_r = val.to_binary_string();
-                } else if (spec.back() == 'x' || spec.back() == 'X') {
-                    str_r = val.to_hexadecimal_string();
-                } else if (spec.back() == 'o') {
-                    str_r = val.to_octal_string();
-                } else {
-                    throw std::invalid_argument("Invalid format specifier for Unsigned");
-                }
-
-                return std::format("Signed{}{{{}}}", self.range(), str_r);
-            },
-            "format_spec"_a = ""
         )
 
         .def(

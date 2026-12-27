@@ -37,10 +37,7 @@ def test_constructors():
         Signed(int(large_neg), 4)
 
     very_large = Signed(-1, 132)
-    assert (
-        format(very_large, "x")
-        == "Signed[131 downto 0]{fffffffffffffffffffffffffffffffff}"
-    )
+    assert int(very_large) == -1
 
 
 def test_explicit_native_casts():
@@ -133,8 +130,8 @@ def test_arithmetic_operators_big():
     assert len(sub_pos) == 181
     assert len(sub_neg) == 181
 
-    assert format(sub_pos) == f"Signed[180 downto 0]{{{val_a - val_b}}}"
-    assert format(sub_neg) == f"Signed[180 downto 0]{{{val_b - val_a}}}"
+    assert int(sub_pos) == val_a - val_b
+    assert int(sub_neg) == val_b - val_a
 
 
 def test_arithmetic_operators_edge_cases():
@@ -505,27 +502,6 @@ def test_index_operator():
         _ = a[4]
 
 
-def test_formatter():
-    # Negative value tests 2's complement representation
-    small = Signed(-102, 10)  # 1024 - 102 = 922 -> 1110011010
-    mid = Signed(0x0AFFFE9001, 39)
-
-    assert format(small, "b") == "Signed[9 downto 0]{1110011010}"
-    assert (
-        format(mid, "b")
-        == "Signed[38 downto 0]{000101011111111111111101001000000000001}"
-    )
-
-    assert format(small) == "Signed[9 downto 0]{-102}"
-    assert format(mid) == "Signed[38 downto 0]{47244546049}"
-
-    assert format(small, "o") == "Signed[9 downto 0]{1632}"
-    assert format(mid, "o") == "Signed[38 downto 0]{0537777510001}"
-
-    assert format(small, "x") == "Signed[9 downto 0]{39a}"
-    assert format(mid, "x") == "Signed[38 downto 0]{0afffe9001}"
-
-
 def test_unary_ops():
     a = Signed(-100, 8)
     neg_a = -a
@@ -734,19 +710,6 @@ def test_shift_operators_harsh_edge_cases_big():
     expected = (-(1 << 140)) << 20
     expected_wrapped = (expected + (1 << 149)) % (1 << 150) - (1 << 149)
     assert int(s_comp) == expected_wrapped
-
-
-def test_formatter_big():
-    val = -(1 << 140) + 0xABCDEF
-    s = Signed(val, 150)
-
-    # Calculate Python's equivalent 2's complement representation for a 150-bit width
-    twos_comp = (1 << 150) + val
-
-    assert format(s, "b") == f"Signed[149 downto 0]{{{twos_comp:0150b}}}"
-    assert format(s) == f"Signed[149 downto 0]{{{val}}}"
-    assert format(s, "o") == f"Signed[149 downto 0]{{{twos_comp:o}}}"
-    assert format(s, "x") == f"Signed[149 downto 0]{{{twos_comp:x}}}"
 
 
 def test_unary_ops_big():
