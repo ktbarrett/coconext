@@ -78,6 +78,24 @@ inline nb::handle pyint_type() {
     return reinterpret_cast<PyObject*>(&PyLong_Type);  // NOLINT(misc-include-cleaner)
 }
 
+// These handles leak their references on purpose. Static destruction occurs after
+// Py_Finalize, so an nb::object here would decrement a reference count after the
+// interpreter stops and crash.
+inline nb::handle pyint_to_bytes() {
+    static nb::handle const method = nb::getattr(pyint_type(), "to_bytes").release();
+    return method;
+}
+
+inline nb::handle pyint_from_bytes() {
+    static nb::handle const method = nb::getattr(pyint_type(), "from_bytes").release();
+    return method;
+}
+
+inline nb::handle little_str() {
+    static nb::handle const str = nb::str("little").release();
+    return str;
+}
+
 inline Word word_from_bytes(
     std::span<unsigned char const> bytes, size_t index, Endianness order
 ) {
@@ -166,9 +184,9 @@ inline DynUInt bits_from_large_pyint(
     size_t const size = words * sizeof(Word);
     nb::object bytes;
     try {
-        auto const to_bytes = pyint_type().attr("to_bytes");
-        bytes = is_signed ? to_bytes(wrapped, size, "little", "signed"_a = true)
-                          : to_bytes(wrapped, size, "little");
+        nb::handle const to_bytes = pyint_to_bytes();
+        bytes = is_signed ? to_bytes(wrapped, size, little_str(), "signed"_a = true)
+                          : to_bytes(wrapped, size, little_str());
     } catch (nb::python_error const& e) {
         if (!e.matches(PyExc_OverflowError)) {  // NOLINT(misc-include-cleaner)
             throw;
@@ -216,10 +234,10 @@ template <bool Signed>
 inline nb::int_ large_pyint_from_bits(DynInt<Signed> const& bits) {
     nb::bytes const bytes =
         bytes_from_bits(bits, bits.num_words() * sizeof(Word), Endianness::LITTLE);
-    auto const from_bytes = pyint_type().attr("from_bytes");
+    nb::handle const from_bytes = pyint_from_bytes();
     return nb::borrow<nb::int_>(
-        Signed ? from_bytes(bytes, "little", "signed"_a = true)
-               : from_bytes(bytes, "little")
+        Signed ? from_bytes(bytes, little_str(), "signed"_a = true)
+               : from_bytes(bytes, little_str())
     );
 }
 
@@ -230,8 +248,7 @@ inline nb::int_ pyint_from_bits(DynUInt const& bits) {
     return large_pyint_from_bits(bits);
 }
 
-inline nb::int_ pyint_from_bits_signed(DynUInt const& bits) {
-    DynSInt const value(bits);
+inline nb::int_ pyint_from_bits_signed(DynSInt const& value) {
     if (value.size() <= 64) {
         return nb::int_(value.to_native_integer<int64_t>());
     }

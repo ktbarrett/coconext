@@ -174,7 +174,7 @@ nb::int_ to_unsigned(VectorT const& self) {
 
 template <typename VectorT>
 nb::int_ to_signed(VectorT const& self) {
-    return pyint_from_bits_signed(checked_bits(self));
+    return pyint_from_bits_signed(DynSInt(checked_bits(self)));
 }
 
 // -- Construction ----------------------------------------------------------------
@@ -252,8 +252,8 @@ nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
         if (!bits.has_value()) {
             return nb::cast(false);
         }
-        nb::int_ const mine =
-            other < nb::int_(0) ? pyint_from_bits_signed(*bits) : pyint_from_bits(*bits);
+        nb::int_ const mine = other < nb::int_(0) ? pyint_from_bits_signed(DynSInt(*bits))
+                                                  : pyint_from_bits(*bits);
         return nb::cast(mine.equal(other));
     }
     if (nb::isinstance<nb::str>(other)) {

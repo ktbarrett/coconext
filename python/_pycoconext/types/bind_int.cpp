@@ -27,6 +27,8 @@ using namespace coconext::types;
 using namespace coconext::types::detail;
 using coconext::python::bits_from_pyint;
 using coconext::python::IntFit;
+using coconext::python::pyint_from_bits;
+using coconext::python::pyint_from_bits_signed;
 
 namespace {
 
@@ -237,16 +239,7 @@ void register_unsigned(nb::module_& m) {
             "__int__",
             [](DynUnsigned const& self) {
                 require_downto_operands(self.range());
-                std::string dec_str = storage(self).to_hexadecimal_string();
-                PyObject* py_long = PyLong_FromString(  // NOLINT(misc-include-cleaner)
-                    dec_str.c_str(), nullptr, 16
-                );
-
-                if (!py_long) {
-                    throw nb::python_error();
-                }
-
-                return nb::steal<nb::int_>(py_long);
+                return pyint_from_bits(storage(self));
             }
         )
 
@@ -513,14 +506,7 @@ void register_signed(nb::module_& m) {
             "__int__",
             [](DynSigned const& self) {
                 require_downto_operands(self.range());
-                std::string dec_str = storage(self).to_decimal_string(true);
-                PyObject* py_long = PyLong_FromString(dec_str.c_str(), nullptr, 10);
-
-                if (!py_long) {
-                    throw nb::python_error();
-                }
-
-                return nb::steal<nb::int_>(py_long);
+                return pyint_from_bits_signed(storage(self));
             }
         )
 
