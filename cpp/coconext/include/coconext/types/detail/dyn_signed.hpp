@@ -189,6 +189,59 @@ class DynSigned {
         return reinterpreted<DynSigned>(std::move(*this));
     }
 
+    [[nodiscard]] DynSigned resize(
+        Range target,
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode = round_mode::truncate
+    ) const {
+        require_downto_operands(range_, target);
+        size_t const width = target.length();
+        if (overflow == overflow_mode::wrap) {
+            return DynSigned(DynSInt(value_, width), target);
+        }
+        return DynSigned(value_.saturate_signed(width), target);
+    }
+
+    [[nodiscard]] DynSigned resize(
+        size_t width,
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
+    ) const {
+        return resize(int_downto_range(width), overflow, rounding);
+    }
+
+    template <auto... Args>
+        requires(sizeof...(Args) > 0)
+    [[nodiscard]] auto resize(
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
+    ) const {
+        constexpr Range target = make_int_range<Args...>();
+        require_downto_operands<target>();
+        return resize(target, overflow, rounding).template as<Signed<target>>();
+    }
+
+    [[nodiscard]] auto resize(
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
+    ) const& noexcept {
+        return auto_resized<DynSigned const&>(*this, overflow, rounding);
+    }
+
+    [[nodiscard]] auto resize(
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
+    ) && noexcept {
+        return auto_resized<DynSigned>(std::move(*this), overflow, rounding);
+    }
+
+    [[nodiscard]] auto resize(
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
+    ) const&& {
+        return auto_resized<DynSigned>(*this, overflow, rounding);
+    }
+
     bool operator==(DynSigned const& rhs) const noexcept {
         return range_ == rhs.range_ && value_ == rhs.value_;
     }
@@ -468,6 +521,14 @@ Signed<R>::Signed(DynSigned const& source) {
     value_ = SInt<R.length()>(dyn_fixed_detail::convert_signed_magnitude(
         dyn_fixed_detail::unsigned_magnitude(raw), negative, 0, int_downto_range(R.length())
     ));
+}
+
+template <Range R>
+template <typename SourceWrapper>
+    requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynSigned>
+Signed<R>::Signed(detail::auto_resized<SourceWrapper>&& wrapper) {
+    auto [src, ovf, rnd] = std::move(wrapper).consume();
+    *this = src.template resize<R>(ovf, rnd);
 }
 
 template <Range R>

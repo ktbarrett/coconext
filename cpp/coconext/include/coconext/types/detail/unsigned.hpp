@@ -167,6 +167,10 @@ class Unsigned {
     explicit Unsigned(DynUfixed const& source);
     explicit Unsigned(DynSfixed const& source);
 
+    template <typename SourceWrapper>
+        requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynUnsigned>
+    Unsigned(detail::auto_resized<SourceWrapper>&& wrapper);
+
     template <HasStaticStorage Target>
     [[nodiscard]] constexpr Target as() const& noexcept {
         static_assert(

@@ -1292,3 +1292,117 @@ TEST(DynInt, static_and_dynamic_compare_range_and_value) {
     EXPECT_NE(Signed<200>(-3), DynSigned(-2, 200));
     EXPECT_EQ(Unsigned<200>(7), DynUnsigned(7, 200));
 }
+
+TEST(DynInt, resize_to_a_dynamic_range) {
+    using coconext::types::overflow_mode;
+    Range const narrow{7, Direction::DOWNTO, 0};
+    Range const shifted{15, Direction::DOWNTO, 8};
+    Range const ascending{0, Direction::TO, 7};
+    Range const null{-1, Direction::DOWNTO, 0};
+
+    DynUnsigned const u(1000, 16);
+    EXPECT_EQ(u.resize(narrow), DynUnsigned(232, narrow));
+    EXPECT_EQ(u.resize(narrow, overflow_mode::saturate), DynUnsigned(255, narrow));
+    EXPECT_EQ(u.resize(shifted, overflow_mode::saturate), DynUnsigned(255, shifted));
+    EXPECT_EQ(u.resize(8), DynUnsigned(232, 8));
+    EXPECT_EQ(u.resize(8, overflow_mode::saturate), DynUnsigned(255, 8));
+    EXPECT_EQ(DynUnsigned(42, 16).resize(8, overflow_mode::saturate), DynUnsigned(42, 8));
+    EXPECT_EQ(u.resize(200), DynUnsigned(1000, 200));
+    EXPECT_EQ(u.resize(200, overflow_mode::saturate), DynUnsigned(1000, 200));
+    EXPECT_EQ(u.resize(200).resize(16), u);
+    EXPECT_EQ(
+        DynUnsigned(1000, 200).resize(8, overflow_mode::saturate), DynUnsigned(255, 8)
+    );
+    EXPECT_EQ(u.resize(0).size(), 0);
+    EXPECT_EQ(DynUnsigned(null).resize(8), DynUnsigned(0, 8));
+    EXPECT_THROW(static_cast<void>(u.resize(ascending)), std::invalid_argument);
+    EXPECT_THROW(
+        static_cast<void>(DynUnsigned(ascending).resize(8)), std::invalid_argument
+    );
+
+    DynSigned const s(-1000, 16);
+    EXPECT_EQ(s.resize(narrow), DynSigned(24, narrow));
+    EXPECT_EQ(s.resize(narrow, overflow_mode::saturate), DynSigned(-128, narrow));
+    EXPECT_EQ(s.resize(shifted, overflow_mode::saturate), DynSigned(-128, shifted));
+    EXPECT_EQ(s.resize(8), DynSigned(24, 8));
+    EXPECT_EQ(DynSigned(1000, 16).resize(8, overflow_mode::saturate), DynSigned(127, 8));
+    EXPECT_EQ(DynSigned(-5, 16).resize(8, overflow_mode::saturate), DynSigned(-5, 8));
+    EXPECT_EQ(s.resize(200), DynSigned(-1000, 200));
+    EXPECT_EQ(s.resize(200, overflow_mode::saturate), DynSigned(-1000, 200));
+    EXPECT_EQ(s.resize(200).resize(16), s);
+    EXPECT_EQ(DynSigned(-1000, 200).resize(8, overflow_mode::saturate), DynSigned(-128, 8));
+    EXPECT_EQ(s.resize(0).size(), 0);
+    EXPECT_EQ(DynSigned(null).resize(8), DynSigned(0, 8));
+    EXPECT_THROW(static_cast<void>(s.resize(ascending)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(DynSigned(ascending).resize(8)), std::invalid_argument);
+}
+
+TEST(DynInt, resize_to_a_static_type) {
+    using coconext::types::overflow_mode;
+    using UnsignedResize = decltype(std::declval<DynUnsigned const&>().resize());
+    using SignedResize = decltype(std::declval<DynSigned const&>().resize());
+    static_assert(std::is_convertible_v<UnsignedResize, Unsigned<8>>);
+    static_assert(std::is_convertible_v<SignedResize, Signed<8>>);
+    static_assert(!std::is_constructible_v<Signed<8>, UnsignedResize>);
+    static_assert(!std::is_constructible_v<Unsigned<8>, SignedResize>);
+
+    DynUnsigned const u(1000, 16);
+
+    auto unsigned_spelled = u.resize<8>();
+    static_assert(std::is_same_v<decltype(unsigned_spelled), Unsigned<8>>);
+    EXPECT_EQ(unsigned_spelled, Unsigned<8>(232));
+    EXPECT_EQ(u.resize<8>(overflow_mode::saturate), Unsigned<8>(255));
+    EXPECT_EQ((u.resize<15, 8>(overflow_mode::saturate)), (Unsigned<15, 8>(255)));
+    EXPECT_EQ(u.resize<200>(), Unsigned<200>(1000));
+
+    Unsigned<8> const unsigned_copy_init = u.resize(overflow_mode::saturate);
+    EXPECT_EQ(unsigned_copy_init, Unsigned<8>(255));
+
+    Unsigned<8> unsigned_assigned;
+    unsigned_assigned = u.resize();
+    EXPECT_EQ(unsigned_assigned, Unsigned<8>(232));
+
+    Unsigned<32> const unsigned_widened = u.resize();
+    EXPECT_EQ(unsigned_widened, Unsigned<32>(1000));
+
+    Unsigned<8> const unsigned_from_temporary =
+        DynUnsigned(1000, 16).resize(overflow_mode::saturate);
+    EXPECT_EQ(unsigned_from_temporary, Unsigned<8>(255));
+
+    auto unsigned_const_temporary = [] {
+        DynUnsigned const source(1000, 16);
+        return std::move(source).resize(overflow_mode::saturate);
+    }();
+    Unsigned<8> const unsigned_from_const_temporary = std::move(unsigned_const_temporary);
+    EXPECT_EQ(unsigned_from_const_temporary, Unsigned<8>(255));
+
+    DynSigned const s(-1000, 16);
+
+    auto signed_spelled = s.resize<8>();
+    static_assert(std::is_same_v<decltype(signed_spelled), Signed<8>>);
+    EXPECT_EQ(signed_spelled, Signed<8>(24));
+    EXPECT_EQ(s.resize<8>(overflow_mode::saturate), Signed<8>(-128));
+    EXPECT_EQ((s.resize<15, 8>(overflow_mode::saturate)), (Signed<15, 8>(-128)));
+    EXPECT_EQ(s.resize<200>(), Signed<200>(-1000));
+
+    Signed<8> const signed_copy_init = s.resize(overflow_mode::saturate);
+    EXPECT_EQ(signed_copy_init, Signed<8>(-128));
+
+    Signed<8> signed_assigned;
+    signed_assigned = s.resize();
+    EXPECT_EQ(signed_assigned, Signed<8>(24));
+
+    Signed<32> const signed_widened = s.resize();
+    EXPECT_EQ(signed_widened, Signed<32>(-1000));
+
+    Signed<8> const signed_from_temporary =
+        DynSigned(1000, 16).resize(overflow_mode::saturate);
+    EXPECT_EQ(signed_from_temporary, Signed<8>(127));
+
+    auto signed_const_temporary = [] {
+        DynSigned const source(-1000, 16);
+        return std::move(source).resize(overflow_mode::saturate);
+    }();
+    Signed<8> const signed_from_const_temporary = std::move(signed_const_temporary);
+    EXPECT_EQ(signed_from_const_temporary, Signed<8>(-128));
+}
