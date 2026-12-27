@@ -790,23 +790,34 @@ inline std::string format_decimal(WordConstSpan src, bool signed_value) {
     if (negative) {
         negate(mag);
     }
-    if (active_words(mag) == 0) {
+    size_t active = active_words(mag);
+    if (active == 0) {
         return "0";
     }
 
+    // 10^9 is the largest power of 10 that keeps the half-word division in 64 bits.
+    constexpr uint64_t chunk_divisor = 1'000'000'000;
+    constexpr int chunk_digits = 9;
     std::string digits;
-    while (active_words(mag) != 0) {
+    while (active != 0) {
         uint64_t remainder = 0;
-        for (size_t i = magnitude.size(); i > 0; --i) {
+        for (size_t i = active; i > 0; --i) {
             uint64_t high = (remainder << 32) | (magnitude[i - 1] >> 32);
-            uint64_t high_quotient = high / 10;
-            remainder = high % 10;
+            uint64_t high_quotient = high / chunk_divisor;
+            remainder = high % chunk_divisor;
             uint64_t low = (remainder << 32) | (magnitude[i - 1] & 0xFFFFFFFFULL);
-            uint64_t low_quotient = low / 10;
-            remainder = low % 10;
+            uint64_t low_quotient = low / chunk_divisor;
+            remainder = low % chunk_divisor;
             magnitude[i - 1] = (high_quotient << 32) | low_quotient;
         }
-        digits.push_back(static_cast<char>('0' + remainder));
+        while (active != 0 && magnitude[active - 1] == 0) {
+            --active;
+        }
+        // Only the most significant chunk has no leading zeros.
+        for (int i = 0; i < chunk_digits && (active != 0 || remainder != 0); ++i) {
+            digits.push_back(static_cast<char>('0' + remainder % 10));
+            remainder /= 10;
+        }
     }
     if (negative) {
         digits.push_back('-');
