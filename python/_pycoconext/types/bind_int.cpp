@@ -93,16 +93,8 @@ auto python_div = [](DynSigned const& a, DynSigned const& b) {
     if (!static_cast<bool>(b)) {
         throw std::domain_error("Division by zero");
     }
-
-    DynSigned q = a / b;
-    DynSigned r = a - (q * b);
-
-    if (static_cast<bool>(r)) {
-        if ((a < DynSigned(0, a.size())) != (b < DynSigned(0, b.size()))) {
-            q -= DynSigned(1, q.size());
-        }
-    }
-    return q;
+    require_downto_operands(a.range(), b.range());
+    return DynSigned(storage(a).divmod(storage(b)).first);
 };
 
 auto python_imod = [](DynSigned& lhs, DynSigned const& rhs) -> DynSigned& {
