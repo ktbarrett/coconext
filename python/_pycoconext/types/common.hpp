@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include <coconext/types/direction.hpp>
+#include <coconext/types/endianness.hpp>
 #include <coconext/types/logic.hpp>
 #include <coconext/types/range.hpp>
 
@@ -27,6 +28,17 @@ inline coconext::types::ResolveMethod to_resolve_method(std::string_view method)
         return ResolveMethod::RANDOM;
     } else {
         throw std::invalid_argument("Unknown resolve method");
+    }
+}
+
+inline coconext::types::Endianness to_endianness(std::string_view byteorder) {
+    using coconext::types::Endianness;
+    if (byteorder == "big") {
+        return Endianness::BIG;
+    } else if (byteorder == "little") {
+        return Endianness::LITTLE;
+    } else {
+        throw std::invalid_argument("byteorder must be either 'little' or 'big'");
     }
 }
 
