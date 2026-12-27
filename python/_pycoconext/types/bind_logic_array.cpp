@@ -219,7 +219,16 @@ Range slice_range(Range const& r, nb::handle slice) {
 
 // cocotb compares the values only, not the ranges.
 bool values_equal(LogicVector const& a, LogicVector const& b) {
-    return a.size() == b.size() && std::ranges::equal(a, b);
+    if (a.size() != b.size()) {
+        return false;
+    }
+    unsigned mismatch = 0;
+    Logic const* other = b.begin();
+    for (Logic const elem : a) {
+        mismatch |=
+            static_cast<unsigned>(elem.value()) ^ static_cast<unsigned>((other++)->value());
+    }
+    return mismatch == 0;
 }
 
 // The Logic value of each character, without regard to case, or 0xFF if the character is

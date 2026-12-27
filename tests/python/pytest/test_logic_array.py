@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from coconext.types import LogicArray
+from coconext.types import LogicArray, Range
 
 
 def test_logic_array_str_equality_ignores_case() -> None:
@@ -68,3 +68,12 @@ def test_format_matches_int_format(width: int, spec: str) -> None:
 def test_format_rejects_comma_without_d() -> None:
     with pytest.raises(ValueError, match="Cannot specify ',' with 'x'"):
         format(LogicArray("0101"), ",x")
+
+
+@pytest.mark.parametrize("width", [1, 64, 130])
+def test_logic_array_equality_wide(width: int) -> None:
+    text = "".join("01XZUWLH-"[i % 9] for i in range(width))
+    last = "0" if text[-1] != "0" else "1"
+    assert LogicArray(text) == LogicArray(text, Range(0, "to", width - 1))
+    assert LogicArray(text) != LogicArray(text[:-1] + last)
+    assert LogicArray(text) != LogicArray(text + "0")
