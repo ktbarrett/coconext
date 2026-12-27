@@ -767,13 +767,34 @@ template <typename DigitToChar>
 std::string format_power_of_two(
     WordConstSpan src, size_t bits_per_digit, size_t num_chars, DigitToChar digit_to_char
 ) {
-    std::string result;
-    result.reserve(num_chars);
+    std::string result(num_chars, '\0');
+    auto const words = src.data();
+    size_t const width = src.bit_width();
+    Word const digit_mask = (Word{1} << bits_per_digit) - 1;
+    // The bits of the current word that are not yet in a digit, at the low end.
+    Word pending = 0;
+    size_t pending_bits = 0;
+    size_t next_word = 0;
     for (size_t i = num_chars; i > 0; --i) {
-        uint8_t digit = static_cast<uint8_t>(
-            extract_bits(src, (i - 1) * bits_per_digit, bits_per_digit)
-        );
-        result.push_back(digit_to_char(digit));
+        Word digit = pending;
+        if (pending_bits >= bits_per_digit) {
+            pending >>= bits_per_digit;
+            pending_bits -= bits_per_digit;
+        } else {
+            size_t const first_bit = next_word * word_bits;
+            Word word = 0;
+            if (first_bit < width) {
+                word = words[next_word];
+                if (width - first_bit < word_bits) {
+                    word &= (Word{1} << (width - first_bit)) - 1;
+                }
+            }
+            ++next_word;
+            digit |= word << pending_bits;
+            pending = word >> (bits_per_digit - pending_bits);
+            pending_bits += word_bits - bits_per_digit;
+        }
+        result[i - 1] = digit_to_char(static_cast<uint8_t>(digit & digit_mask));
     }
     return result;
 }
