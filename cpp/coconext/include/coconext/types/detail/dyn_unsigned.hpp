@@ -47,14 +47,6 @@ class DynUnsigned {
         }
     }
 
-    DynUnsigned(std::string_view str, Range range)
-        : value_(str, range.length()), range_(range) {
-        require_downto_operands(range_);
-    }
-
-    explicit DynUnsigned(std::string_view str, size_t width)
-        : DynUnsigned(str, int_downto_range(width)) {}
-
     Range range() const noexcept { return range_; }
     size_t size() const noexcept { return range_.length(); }
 

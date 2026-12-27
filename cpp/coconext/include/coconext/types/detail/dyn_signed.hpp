@@ -36,14 +36,6 @@ class DynSigned {
         }
     }
 
-    DynSigned(std::string_view str, Range range)
-        : value_(str, range.length()), range_(range) {
-        require_downto_operands(range_);
-    }
-
-    explicit DynSigned(std::string_view str, size_t width)
-        : DynSigned(str, int_downto_range(width)) {}
-
     Range range() const noexcept { return range_; }
     size_t size() const noexcept { return range_.length(); }
 

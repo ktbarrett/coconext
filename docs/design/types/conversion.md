@@ -9,6 +9,7 @@
 - `as()` reinterprets the same bits as another type. It checks the width only, and it can cross the static/dynamic boundary. An lvalue is copied and an rvalue is moved.
 - The string constructors of the bit and logic containers, and the `_b` and `_l` literals, ignore `_` at any position. The length check and the default range count only the other characters. The literals are `consteval`, so an invalid literal is a compile error.
 - Bit containers accept any range of `Bit`, which includes the integer and fixed-point types. A source with a range does not give its range to the result: give a `Range` to keep one. A packed source is copied by words.
+- The numeric types have no constructor from a binary string. A string of bits has no numeric value, so this is a reinterpretation: make a bit container from the string, then call `as()`, for example `BitVector("0010_1111").as<DynUnsigned>()`.
 - A fixed-point value converts to a native integer only if no fraction bit is set; otherwise it throws. Resize to zero fraction bits with a round mode first.
 
 ## Reasons
@@ -22,6 +23,7 @@
 - An `error` mode for `overflow_mode`/`round_mode` as the default. The defaults are the VHDL ones.
 - A range check in `as()` between two fixed-point types.
 - A dynamic constructor that takes the range of its source: it is a second spelling of `as()`.
+- A constructor of a numeric type from a binary string. The caller makes a bit container and calls `as()`.
 
 ## Open questions
 
