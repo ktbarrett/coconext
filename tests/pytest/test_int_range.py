@@ -140,3 +140,25 @@ def test_unsigned_width_construction_rejects_negative_values(width):
         Unsigned(-1, width)
     with pytest.raises(OverflowError):
         Unsigned(-(1 << (width - 1)), width)
+
+
+class _Index:
+    def __init__(self, value: int) -> None:
+        self.value = value
+
+    def __index__(self) -> int:
+        return self.value
+
+
+@pytest.mark.parametrize("integer_type", [Unsigned, Signed])
+def test_construction_argument_types(integer_type):
+    assert integer_type(value=3, range=4).range == Range(3, "downto", 0)
+    number = integer_type(_Index(3), _Index(4))
+    assert int(number) == 3
+    assert number.range == Range(3, "downto", 0)
+    with pytest.raises(TypeError):
+        integer_type(3.0, 4)
+    with pytest.raises(TypeError):
+        integer_type(3, 4.0)
+    with pytest.raises(ValueError):
+        integer_type(3, -1)
