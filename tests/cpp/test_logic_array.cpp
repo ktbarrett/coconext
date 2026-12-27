@@ -1861,6 +1861,27 @@ TEST(TestLogicArray, LogicVectorStringLengthMismatchThrows) {
     );
 }
 
+TEST(TestLogicArray, LogicVectorStringOfZerosAndOnes) {
+    for (size_t width = 1; width <= 70; ++width) {
+        std::string text;
+        for (size_t i = 0; i < width; ++i) {
+            text += (i * 5 + i / 4) % 3 == 0 ? '1' : '0';
+        }
+        EXPECT_EQ(to_string(Vector<Logic>(text)), text);
+    }
+    EXPECT_EQ(to_string(Vector<Logic>("01xZ")), "01XZ");
+    EXPECT_EQ(to_string(Vector<Logic>("01_10", Range{3, Direction::DOWNTO, 0})), "0110");
+    try {
+        (void)Vector<Logic>("0102", Range{3, Direction::DOWNTO, 0});
+        ADD_FAILURE() << "no exception";
+    } catch (std::invalid_argument const& e) {
+        EXPECT_STREQ(e.what(), "Invalid logic literal: '2'");
+    }
+    EXPECT_THROW(
+        (void)Vector<Logic>("01_0", Range{3, Direction::DOWNTO, 0}), std::invalid_argument
+    );
+}
+
 TEST(TestBitArray, BitVectorStringWithRange) {
     Vector<Bit> a("0110", Range{3, Direction::DOWNTO, 0});
     EXPECT_EQ(a[3], '0'_b);

@@ -78,6 +78,19 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
 
     COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(std::string_view s, Range r)
         : detail::VectorImpl<Logic>(r) {
+        // Fast path for a string of only '0' and '1'.
+        if (s.size() == r.length()) {
+            unsigned seen = 0;
+            auto out = begin();
+            for (char const c : s) {
+                unsigned const value = static_cast<unsigned char>(c) ^ unsigned { '0' };
+                seen |= value;
+                *out++ = Logic(static_cast<Logic::value_type>(value & 1U));
+            }
+            if (seen <= 1) {
+                return;
+            }
+        }
         detail::parse_elements(*this, s);
     }
     COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(char const* s, Range r)
