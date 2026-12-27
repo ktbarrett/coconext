@@ -305,23 +305,21 @@ nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
     return nb::borrow(nb::not_implemented());
 }
 
-// Mirrors cocotb's LogicArray.__format__: pad to the width of the array, then let Python
-// apply the alternate form and digit grouping.
+// Mirrors cocotb's LogicArray.__format__: the digits are padded to the width of the array,
+// with the alternate form and digit grouping of the Python int format.
 template <typename VectorT>
 std::string format_vector(VectorT const& self, std::string_view spec) {
     if (spec.empty()) {
         return to_string(self);
     }
-    std::string alternate;
-    size_t base_len = 0;
+    bool alternate = false;
     if (spec.starts_with('#')) {
-        alternate = "#";
+        alternate = true;
         spec.remove_prefix(1);
-        base_len = 2;
     }
-    std::string grouping;
+    char separator = '\0';
     if (spec.starts_with('_') || spec.starts_with(',')) {
-        grouping = spec.front();
+        separator = spec.front();
         spec.remove_prefix(1);
     }
     if (spec != "b" && spec != "x" && spec != "X" && spec != "d" && spec != "o") {
@@ -329,33 +327,61 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
             std::format("Unsupported format specifier: '{}'", spec).c_str()
         );
     }
-    nb::int_ const value = to_unsigned(self);
-    size_t const n = self.size();
-    size_t length = 0;
-    std::string prefix;
-    if (spec == "b") {
-        length = n + (grouping.empty() ? 0 : (n - 1) / 4) + base_len;
-    } else if (spec == "d") {
-        length = static_cast<size_t>(static_cast<double>(n) * std::log10(2.0)) + 1;
-        length += grouping.empty() ? 0 : (length - 1) / 3;
-        if (!alternate.empty()) {
-            prefix = "0d";
-            alternate.clear();
+    char const type = spec.front();
+    DynUInt const bits = checked_bits(self);
+    if (separator == ',' && type != 'd') {
+        throw nb::value_error(std::format("Cannot specify ',' with '{}'.", type).c_str());
+    }
+    std::string digits;
+    std::string_view prefix;
+    size_t group = 4;
+    switch (type) {
+    case 'b':
+        digits = bits.to_binary_string();
+        prefix = "0b";
+        break;
+    case 'o':
+        digits = bits.to_octal_string();
+        prefix = "0o";
+        break;
+    case 'x':
+        digits = bits.to_hexadecimal_string();
+        prefix = "0x";
+        break;
+    case 'X':
+        digits = bits.to_hexadecimal_string();
+        std::ranges::transform(digits, digits.begin(), [](char c) {
+            return c >= 'a' && c <= 'f' ? static_cast<char>(c - 'a' + 'A') : c;
+        });
+        prefix = "0X";
+        break;
+    default: {
+        digits = bits.to_decimal_string();
+        auto const width =
+            static_cast<size_t>(static_cast<double>(self.size()) * std::log10(2.0)) + 1;
+        if (digits.size() < width) {
+            digits.insert(0, width - digits.size(), '0');
         }
-    } else if (spec == "o") {
-        length = (n + 2) / 3;
-        length += (grouping.empty() ? 0 : (length - 1) / 4) + base_len;
-    } else {
-        length = (n + 3) / 4;
-        length += (grouping.empty() ? 0 : (length - 1) / 4) + base_len;
+        prefix = "0d";
+        group = 3;
     }
-    std::string const py_spec = std::format("{}0{}{}{}", alternate, length, grouping, spec);
-    nb::str out =
-        nb::steal<nb::str>(PyObject_Format(value.ptr(), nb::str(py_spec.c_str()).ptr()));
-    if (!out.is_valid()) {
-        throw nb::python_error();
     }
-    return prefix + nb::cast<std::string>(out);
+    std::string result;
+    if (alternate) {
+        result += prefix;
+    }
+    if (separator == '\0') {
+        result += digits;
+        return result;
+    }
+    result.reserve(result.size() + digits.size() + digits.size() / group);
+    size_t const first = digits.size() % group == 0 ? group : digits.size() % group;
+    result.append(digits, 0, first);
+    for (size_t i = first; i < digits.size(); i += group) {
+        result += separator;
+        result.append(digits, i, group);
+    }
+    return result;
 }
 
 // cocotb semantics: start and stop are indexes of the array, and stop is included.

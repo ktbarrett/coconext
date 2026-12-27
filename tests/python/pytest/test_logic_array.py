@@ -40,3 +40,31 @@ def test_logic_array_int_equality_at_native_limits(width: int) -> None:
     assert top != -(1 << (width - 1)) - 1
     with pytest.raises(ValueError):
         LogicArray.from_unsigned(-1, width)
+
+
+@pytest.mark.parametrize("width", [1, 5, 13, 64, 65, 130])
+@pytest.mark.parametrize("spec", ["b", "_b", "#_b", "o", "#_o", "x", "#X", "_X", "_d"])
+def test_format_matches_int_format(width: int, spec: str) -> None:
+    value = int("10" * width, 2) >> width
+    alternate = spec.startswith("#")
+    kind = spec[-1]
+    digits = {
+        "b": width,
+        "o": (width + 2) // 3,
+        "x": (width + 3) // 4,
+        "X": (width + 3) // 4,
+        "d": len(str((1 << width) - 1)),
+    }[kind]
+    group = 3 if kind == "d" else 4
+    length = digits
+    if "_" in spec:
+        length += (digits - 1) // group
+    if alternate:
+        length += 2
+    expected = format(value, f"{'#' if alternate else ''}0{length}{spec.lstrip('#')}")
+    assert format(LogicArray.from_unsigned(value, width), spec) == expected
+
+
+def test_format_rejects_comma_without_d() -> None:
+    with pytest.raises(ValueError, match="Cannot specify ',' with 'x'"):
+        format(LogicArray("0101"), ",x")

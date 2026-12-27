@@ -18,7 +18,7 @@ The `_pycoconext` extension binds the dynamic C++ types. The code is in `python/
 ## Implementation constraints
 
 - The module uses the stable ABI and supports Python 3.9, so `PyLong_AsNativeBytes` is not available. In the array bindings, a Python `int` that does not fit in 64 bits converts through `bytes` (`python/_pycoconext/types/python_integer.hpp`). The `Unsigned` and `Signed` bindings convert through strings.
-- `__format__` on both arrays formats a Python `int` with Python's `format()`, to reproduce the padding rules of cocotb exactly.
+- `__format__` on both arrays makes the digits from the C++ storage, and adds the padding, the alternate form, and the digit grouping itself. The output must be the same as Python's `format()` of the `int` with cocotb's width rules; `tests/python/pytest/test_logic_array.py` compares the two.
 - The `LogicArray.range` setter calls `LogicVector::set_range`, which changes the range in place and keeps the element storage, so element iterators stay valid. Do not replace the vector to change its range.
 - `make dev_build` regenerates `python/_pycoconext.pyi` with nanobind's stubgen. CI fails if the committed stub differs. The mypy override for module `_pycoconext` in `pyproject.toml` disables `override`, `misc`, and `assignment`, for declarations that stubgen writes (for example `__hash__: None = None`).
 
