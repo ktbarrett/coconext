@@ -158,3 +158,9 @@ def test_construction_argument_types(integer_type):
         integer_type(3, 4.0)
     with pytest.raises(ValueError):
         integer_type(3, -1)
+
+
+@pytest.mark.parametrize("integer_type", [Unsigned, Signed])
+def test_not_hashable(integer_type):
+    with pytest.raises(TypeError):
+        hash(integer_type(3, 4))
