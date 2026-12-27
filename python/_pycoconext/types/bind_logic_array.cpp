@@ -6,7 +6,6 @@
 #include <nanobind/stl/string_view.h>
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -238,7 +237,7 @@ nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
         return nb::cast(
             self.size() == text.size()
             && std::ranges::equal(self, text, [](Logic elem, char c) {
-                   return char(elem) == std::toupper(c);
+                   return char(elem) == (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
                })
         );
     }
