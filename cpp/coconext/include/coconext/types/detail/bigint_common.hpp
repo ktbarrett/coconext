@@ -810,6 +810,27 @@ std::string format_power_of_two(
     return result;
 }
 
+// One character for each bit, with the most significant bit first.
+inline std::string format_binary(WordConstSpan src) {
+    size_t const width = src.bit_width();
+    std::string result(width, '0');
+    char* out = result.data();
+    for (size_t i = (width + word_bits - 1) / word_bits; i-- > 0;) {
+        Word const word = src.word(i);
+        size_t bit = std::min<size_t>(word_bits, width - i * word_bits);
+        for (; bit >= 8; bit -= 8) {
+            Word const chars = unpack_byte_bits(word >> (bit - 8)) | 0x3030303030303030;
+            for (size_t j = 8; j-- > 0;) {
+                *out++ = static_cast<char>(chars >> (8 * j));
+            }
+        }
+        while (bit-- > 0) {
+            *out++ = static_cast<char>('0' + ((word >> bit) & 1));
+        }
+    }
+    return result;
+}
+
 constexpr void negate(WordSpan v);
 
 inline std::string format_decimal(WordConstSpan src, bool signed_value) {

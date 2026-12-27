@@ -735,9 +735,7 @@ class DynInt {
 
     std::string to_binary_string() const {
         NativeBuffer buffer{};
-        return format_power_of_two(logical_cref(buffer), 1, width_, [](uint8_t d) {
-            return static_cast<char>('0' + d);
-        });
+        return format_binary(logical_cref(buffer));
     }
     std::string to_decimal_string() const {
         return to_decimal_string(SignedRepresentation);

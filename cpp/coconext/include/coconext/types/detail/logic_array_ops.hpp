@@ -524,6 +524,9 @@ auto operator~(T const& arr) {
 template <RangedSequence T>
     requires LogicType<std::ranges::range_value_t<T>>
 std::string to_string(T const& arr) {
+    if constexpr (detail::HasDynamicStorage<T>) {
+        return detail::storage(arr).to_binary_string();
+    }
     std::string result(arr.range().length(), '\0');
     std::ranges::transform(arr, result.begin(), [](auto const& elem) {
         return char(elem);

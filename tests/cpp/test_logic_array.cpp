@@ -1920,6 +1920,17 @@ TEST(TestBitArray, BitVectorStringAcrossWords) {
     }
 }
 
+TEST(TestBitArray, BitVectorToStringKeepsBitOrder) {
+    for (size_t width = 0; width <= 140; ++width) {
+        std::string text;
+        for (size_t i = 0; i < width; ++i) {
+            text += (i * 5 + i / 4) % 3 == 0 ? '1' : '0';
+        }
+        EXPECT_EQ(to_string(Vector<Bit>(text)), text) << "width " << width;
+        EXPECT_EQ(detail::storage(Vector<Bit>(text)).to_binary_string(), text);
+    }
+}
+
 TEST(TestBitArray, BitVectorStringReportsFirstInvalidCharacter) {
     auto const range = Range{10, Direction::DOWNTO, 0};
     for (auto const& [text, message] :
