@@ -485,6 +485,19 @@ TEST(TestLogicArray, ResolveAcrossWords) {
     }
 }
 
+TEST(TestLogicArray, ResolveKeepsBitOrder) {
+    for (size_t width = 1; width <= 140; ++width) {
+        std::string text;
+        for (size_t i = 0; i < width; ++i) {
+            text += (i * 5 + i / 4) % 3 == 0 ? '1' : '0';
+        }
+        EXPECT_EQ(to_string(*Vector<Logic>(text).resolve()), text) << "width " << width;
+        std::string weak = text;
+        std::ranges::replace(weak, '0', 'L');
+        EXPECT_EQ(to_string(*Vector<Logic>(weak).resolve()), text) << "width " << width;
+    }
+}
+
 TEST(TestLogicArray, FromBitVectorAcrossWords) {
     for (size_t width : {0, 1, 63, 64, 65, 128, 130}) {
         std::string text;

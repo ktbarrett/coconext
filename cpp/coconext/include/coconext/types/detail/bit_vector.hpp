@@ -35,7 +35,7 @@ inline bool parse_bit_group(char const* chars, Word& group) {
     if ((bytes & ~Word{0x0101010101010101}) != 0) {
         return false;
     }
-    group = (bytes * 0x0102040810204080) >> 56;
+    group = pack_byte_bits(bytes);
     return true;
 }
 

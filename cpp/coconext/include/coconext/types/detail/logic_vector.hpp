@@ -132,14 +132,25 @@ inline std::optional<Vector<Bit>> Vector<Logic>::resolve(ResolveMethod method) c
         auto const last =
             it + std::min<size_t>(detail::word_bits, size() - i * detail::word_bits);
         detail::Word word = 0;
-        unsigned seen = 0;
-        for (auto p = it; p != last; ++p) {
-            auto const value = static_cast<unsigned>(p->value());
-            seen |= value;
-            word = (word << 1) | (value & 1);
+        detail::Word seen = 0;
+        for (auto p = it; p != last;) {
+            if (last - p >= 8) {
+                detail::Word bytes = 0;
+                for (size_t j = 0; j < 8; ++j) {
+                    bytes = (bytes << 8) | static_cast<detail::Word>(p[j].value());
+                }
+                seen |= bytes;
+                word = (word << 8) | detail::pack_byte_bits(bytes & 0x0101010101010101);
+                p += 8;
+            } else {
+                auto const value = static_cast<detail::Word>(p->value());
+                seen |= value;
+                word = (word << 1) | (value & 1);
+                ++p;
+            }
         }
         // The word is complete if all elements are 0 or 1.
-        if (seen > 1) {
+        if ((seen & ~detail::Word{0x0101010101010101}) != 0) {
             word = 0;
             for (auto p = it; p != last; ++p) {
                 auto const r = p->resolve(method);
