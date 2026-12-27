@@ -809,3 +809,25 @@ def test_bitwise_operators_big():
     assert (a | b) == BitArray(f"{val_a | val_b:0150b}")
     assert (a ^ b) == BitArray(f"{val_a ^ val_b:0150b}")
     assert ~a == BitArray(f"{~val_a & mask:0150b}")
+
+
+@pytest.mark.parametrize(
+    ("lhs_width", "rhs_width"), [(8, 4), (64, 64), (100, 70), (200, 3)]
+)
+def test_floor_division_matches_python(lhs_width, rhs_width):
+    lhs_values = [
+        -(1 << (lhs_width - 1)),
+        -(1 << (lhs_width - 1)) + 1,
+        -7,
+        -1,
+        0,
+        1,
+        7,
+        (1 << (lhs_width - 1)) - 1,
+    ]
+    rhs_values = [-(1 << (rhs_width - 1)), -3, -1, 1, 3, (1 << (rhs_width - 1)) - 1]
+    for lhs in lhs_values:
+        for rhs in rhs_values:
+            result = Signed(lhs, lhs_width) // Signed(rhs, rhs_width)
+            assert len(result) == lhs_width + 1
+            assert int(result) == lhs // rhs, (lhs, rhs)
