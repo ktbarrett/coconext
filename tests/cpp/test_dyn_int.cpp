@@ -269,6 +269,22 @@ TEST(DynInt, runtime_width_storage_and_formatting) {
     EXPECT_TRUE(DynSInt(-1, 200).is_negative());
 }
 
+TEST(DynInt, word_access_canonicalizes_padding) {
+    DynUInt narrow(5);
+    narrow.set_word(0, ~detail::Word{0});
+    EXPECT_EQ(narrow.word(0), 0x1f);
+
+    DynUInt wide(66);
+    wide.set_word(0, 0x123456789abcdef0);
+    wide.set_word(1, ~detail::Word{0});
+    EXPECT_EQ(wide.word(0), 0x123456789abcdef0);
+    EXPECT_EQ(wide.word(1), 3);
+
+    DynSInt negative(66);
+    negative.set_word(1, 2);
+    EXPECT_EQ(negative.word(1), ~detail::Word{0} - 1);
+}
+
 TEST(DynInt, native_tier_handles_full_64_bit_values) {
     using NativeUInt = DynUInt::NativeUInt;
     using NativeSInt = DynSInt::NativeSInt;

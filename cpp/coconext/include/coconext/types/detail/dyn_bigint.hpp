@@ -235,6 +235,21 @@ class DynInt {
         return (storage_.heap_[index / word_bits] >> (index % word_bits)) & Word{1};
     }
 
+    Word word(size_t index) const {
+        return is_native() ? native_physical_word() : storage_.heap_[index];
+    }
+
+    void set_word(size_t index, Word value) {
+        if (is_native()) {
+            storage_.native_ = native_from_logical_bits(value);
+            return;
+        }
+        storage_.heap_[index] = value;
+        if (index + 1 == num_words()) {
+            canonicalize_padding_bits();
+        }
+    }
+
     bool is_negative() const noexcept
         requires SignedRepresentation
     {
@@ -1004,9 +1019,6 @@ class DynInt {
     }
 
     Word low_word() const { return width_ == 0 ? Word{0} : word(0); }
-    Word word(size_t index) const {
-        return is_native() ? native_physical_word() : storage_.heap_[index];
-    }
 
     NativeUInt native_mask() const {
         return width_ == 0        ? NativeUInt{0}

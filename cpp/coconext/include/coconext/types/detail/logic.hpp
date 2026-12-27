@@ -48,45 +48,13 @@ class Logic {
 
     template <Character C>
     constexpr explicit Logic(C c) {
-        switch (c) {
-        case '0':
-            value_ = _0;
-            return;
-        case '1':
-            value_ = _1;
-            return;
-        case 'X':
-        case 'x':
-            value_ = X;
-            return;
-        case 'Z':
-        case 'z':
-            value_ = Z;
-            return;
-        case 'U':
-        case 'u':
-            value_ = U;
-            return;
-        case 'W':
-        case 'w':
-            value_ = W;
-            return;
-        case 'L':
-        case 'l':
-            value_ = L;
-            return;
-        case 'H':
-        case 'h':
-            value_ = H;
-            return;
-        case '-':
-            value_ = DC;
-            return;
-        default:
+        int const value = parse(static_cast<char32_t>(c));
+        if (value < 0) {
             throw std::invalid_argument(
                 std::string("Invalid logic literal: '") + static_cast<char>(c) + "'"
             );
         }
+        value_ = static_cast<value_type>(value);
     }
     constexpr explicit Logic(std::string_view s)
         : Logic(
@@ -146,6 +114,39 @@ class Logic {
     constexpr Logic&& inplace_not() && noexcept;
 
   private:
+    // Returns -1 for an invalid character. Compilers make a lookup table from this switch
+    // only if each case is a constant return.
+    static constexpr int parse(char32_t c) noexcept {
+        switch (c) {
+        case '0':
+            return int(_0);
+        case '1':
+            return int(_1);
+        case 'X':
+        case 'x':
+            return int(X);
+        case 'Z':
+        case 'z':
+            return int(Z);
+        case 'U':
+        case 'u':
+            return int(U);
+        case 'W':
+        case 'w':
+            return int(W);
+        case 'L':
+        case 'l':
+            return int(L);
+        case 'H':
+        case 'h':
+            return int(H);
+        case '-':
+            return int(DC);
+        default:
+            return -1;
+        }
+    }
+
     value_type value_ = _0;
 };
 

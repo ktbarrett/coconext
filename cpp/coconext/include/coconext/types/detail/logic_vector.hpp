@@ -1,16 +1,22 @@
 #ifndef COCONEXT_DETAIL_LOGIC_VECTOR_HPP
 #define COCONEXT_DETAIL_LOGIC_VECTOR_HPP
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <initializer_list>
 #include <optional>
 #include <ranges>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include <coconext/types/detail/bigint_common.hpp>
 #include <coconext/types/detail/bit_vector.hpp>
+#include <coconext/types/detail/concepts.hpp>
+#include <coconext/types/detail/dyn_bigint.hpp>
 #include <coconext/types/detail/logic.hpp>
 #include <coconext/types/detail/logic_array_base.hpp>
 #include <coconext/types/detail/string_literal.hpp>
@@ -43,9 +49,27 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
         requires std::constructible_from<Logic, std::ranges::range_value_t<R>>
               && (!std::derived_from<std::remove_cvref_t<R>, detail::VectorImpl<Logic>>)
     explicit COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(R const& obj)
-        : detail::VectorImpl<Logic>(
-              obj, detail::logic_downto_range(std::ranges::size(obj))
-          ) {}
+        : Vector(obj, detail::logic_downto_range(std::ranges::size(obj))) {}
+
+    Vector(Vector<Bit> const& bits, Range range) : detail::VectorImpl<Logic>(range) {
+        if (bits.size() != range.length()) {
+            throw std::invalid_argument(
+                "Input of size " + std::to_string(bits.size())
+                + " does not match range length " + std::to_string(range.length())
+            );
+        }
+        auto const& value = detail::storage(bits);
+        auto out = begin();
+        for (size_t i = value.num_words(); i-- > 0;) {
+            detail::Word const word = value.word(i);
+            for (size_t bit =
+                     std::min<size_t>(detail::word_bits, size() - i * detail::word_bits);
+                 bit-- > 0;)
+            {
+                *out++ = Logic::value_type((word >> bit) & 1);
+            }
+        }
+    }
 
     explicit COCONEXT_DYN_LOGIC_ARRAY_CONSTEXPR Vector(std::string_view s)
         : Vector(s, detail::logic_downto_range(detail::count_non_underscore(s))) {}
@@ -102,16 +126,33 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
 };
 
 inline std::optional<Vector<Bit>> Vector<Logic>::resolve(ResolveMethod method) const {
-    std::optional<Vector<Bit>> result{std::in_place, range()};
-    auto out = result->begin();
-    for (auto const& v : *this) {
-        auto r = v.resolve(method);
-        if (!r) {
-            return std::nullopt;
+    detail::DynUInt bits(size());
+    auto it = begin();
+    for (size_t i = bits.num_words(); i-- > 0;) {
+        auto const last =
+            it + std::min<size_t>(detail::word_bits, size() - i * detail::word_bits);
+        detail::Word word = 0;
+        unsigned seen = 0;
+        for (auto p = it; p != last; ++p) {
+            auto const value = static_cast<unsigned>(p->value());
+            seen |= value;
+            word = (word << 1) | (value & 1);
         }
-        *out++ = *r;
+        // The word is complete if all elements are 0 or 1.
+        if (seen > 1) {
+            word = 0;
+            for (auto p = it; p != last; ++p) {
+                auto const r = p->resolve(method);
+                if (!r) {
+                    return std::nullopt;
+                }
+                word = (word << 1) | static_cast<detail::Word>(static_cast<bool>(*r));
+            }
+        }
+        bits.set_word(i, word);
+        it = last;
     }
-    return result;
+    return Vector<Bit>(std::move(bits), range());
 }
 
 using LogicVector = Vector<Logic>;
