@@ -101,7 +101,8 @@ auto python_imod = [](DynSigned& lhs, DynSigned const& rhs) -> DynSigned& {
 };
 
 void register_unsigned(nb::module_& m) {
-    nb::class_<DynUnsigned>(m, "Unsigned")
+    nb::class_<DynUnsigned> unsigned_type(m, "Unsigned");
+    unsigned_type
         .def(
             "__init__",
             [](DynUnsigned* self, nb::handle value, Range range) {
@@ -343,10 +344,12 @@ void register_unsigned(nb::module_& m) {
         .def("__isub__", [](DynUnsigned& self, DynSigned const& other) {
             return self -= other;
         });
+    unsigned_type.attr("__hash__") = nb::none();
 }
 
 void register_signed(nb::module_& m) {
-    nb::class_<DynSigned>(m, "Signed")
+    nb::class_<DynSigned> signed_type(m, "Signed");
+    signed_type
         .def(
             "__init__",
             [](DynSigned* self, nb::handle value, Range range) {
@@ -576,4 +579,5 @@ void register_signed(nb::module_& m) {
         .def("__isub__", [](DynSigned& self, DynSigned const& other) {
             return self -= other;
         });
+    signed_type.attr("__hash__") = nb::none();
 }

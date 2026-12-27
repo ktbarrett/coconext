@@ -309,6 +309,8 @@ class Unsigned:
     @overload
     def __isub__(self, arg: Signed, /) -> Unsigned: ...
 
+    __hash__: None = None
+
 class Signed:
     @overload
     def __init__(self, value: int, range: Range) -> None: ...
@@ -386,3 +388,5 @@ class Signed:
     def __isub__(self, arg: int, /) -> Signed: ...
     @overload
     def __isub__(self, arg: Signed, /) -> Signed: ...
+
+    __hash__: None = None
