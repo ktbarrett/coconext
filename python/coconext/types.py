@@ -7,8 +7,12 @@ from _pycoconext import (
     BitArray,
     Logic,
     LogicArray,
+    OverflowMode,
     Range,
+    RoundMode,
+    Sfixed,
     Signed,
+    Ufixed,
     Unsigned,
 )
 from cocotb._py_compat import StrEnum
@@ -27,8 +31,12 @@ __all__ = (
     "Direction",
     "Logic",
     "LogicArray",
+    "OverflowMode",
     "Range",
+    "RoundMode",
+    "Sfixed",
     "Signed",
+    "Ufixed",
     "Unsigned",
 )
 
