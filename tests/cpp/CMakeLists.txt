@@ -48,6 +48,7 @@ add_executable(coconext_tests
     includes/dyn_signed.cpp
     includes/dyn_ufixed.cpp
     includes/dyn_unsigned.cpp
+    includes/endianness.cpp
     includes/logic.cpp
     includes/logic_array.cpp
     includes/logic_vector.cpp

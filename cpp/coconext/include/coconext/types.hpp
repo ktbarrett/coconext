@@ -11,6 +11,7 @@
 #include <coconext/types/dyn_signed.hpp>
 #include <coconext/types/dyn_ufixed.hpp>
 #include <coconext/types/dyn_unsigned.hpp>
+#include <coconext/types/endianness.hpp>
 #include <coconext/types/logic.hpp>
 #include <coconext/types/logic_array.hpp>
 #include <coconext/types/logic_vector.hpp>
