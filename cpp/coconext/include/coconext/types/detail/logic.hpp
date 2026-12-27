@@ -90,8 +90,7 @@ class Logic {
     }
     template <Character C>
     constexpr explicit operator C() const noexcept {
-        constexpr char char_map[] = {'0', '1', 'X', 'Z', 'U', 'W', 'L', 'H', '-'};
-        return static_cast<C>(char_map[static_cast<size_t>(value_)]);
+        return static_cast<C>(chars[static_cast<size_t>(value_)]);
     }
 
     explicit constexpr operator bool() const {
@@ -146,6 +145,8 @@ class Logic {
             return -1;
         }
     }
+
+    static constexpr char chars[] = {'0', '1', 'X', 'Z', 'U', 'W', 'L', 'H', '-'};
 
     value_type value_ = _0;
 };
@@ -240,18 +241,14 @@ constexpr bool operator==(Bit const& lhs, Bit const& rhs) noexcept {
 bool operator==(Logic const&, Bit const&) = delete;
 bool operator==(Bit const&, Logic const&) = delete;
 
-constexpr std::string_view to_string(Logic const& value) noexcept {
-    constexpr char const* const str_map[] = {"0", "1", "X", "Z", "U", "W", "L", "H", "-"};
-    return str_map[static_cast<size_t>(value.value())];
-}
+namespace detail {
 
-constexpr std::string_view to_string(Bit const& value) noexcept {
-    return value.value() == Bit::_0 ? "0" : "1";
-}
-
-constexpr Logic operator|(Logic const& lhs, Logic const& rhs) noexcept {
+struct LogicTables {
     using enum Logic::value_type;
-    constexpr Logic const table[9][9] = {
+
+    static constexpr char const* strings[] = {"0", "1", "X", "Z", "U", "W", "L", "H", "-"};
+
+    static constexpr Logic or_table[9][9] = {
         // clang-format off
         // ------------------------------------------
         // ---|   0   1   X   Z   U   W   L   H   -
@@ -267,16 +264,8 @@ constexpr Logic operator|(Logic const& lhs, Logic const& rhs) noexcept {
         /* - */ { X, _1,  X,  X,  U,  X,  X, _1,  X},
         // clang-format on
     };
-    return table[static_cast<size_t>(lhs.value())][static_cast<size_t>(rhs.value())];
-}
 
-constexpr Bit operator|(Bit const& lhs, Bit const& rhs) noexcept {
-    return Bit::value_type(int(lhs.value()) | int(rhs.value()));
-}
-
-constexpr Logic operator&(Logic const& lhs, Logic const& rhs) noexcept {
-    using enum Logic::value_type;
-    constexpr Logic const table[9][9] = {
+    static constexpr Logic and_table[9][9] = {
         // clang-format off
         // ------------------------------------------
         // ---|   0   1   X   Z   U   W   L   H   -
@@ -292,16 +281,8 @@ constexpr Logic operator&(Logic const& lhs, Logic const& rhs) noexcept {
         /* - */ {_0,  X,  X,  X,  U,  X, _0,  X,  X},
         // clang-format on
     };
-    return table[static_cast<size_t>(lhs.value())][static_cast<size_t>(rhs.value())];
-}
 
-constexpr Bit operator&(Bit const& lhs, Bit const& rhs) noexcept {
-    return Bit::value_type(int(lhs.value()) & int(rhs.value()));
-}
-
-constexpr Logic operator^(Logic const& lhs, Logic const& rhs) noexcept {
-    using enum Logic::value_type;
-    constexpr Logic const table[9][9] = {
+    static constexpr Logic xor_table[9][9] = {
         // clang-format off
         // ------------------------------------------
         // ---|   0   1   X   Z   U   W   L   H   -
@@ -317,7 +298,47 @@ constexpr Logic operator^(Logic const& lhs, Logic const& rhs) noexcept {
         /* - */ { X,  X,  X,  X,  U,  X,  X,  X,  X},
         // clang-format on
     };
-    return table[static_cast<size_t>(lhs.value())][static_cast<size_t>(rhs.value())];
+
+    static constexpr Logic not_table[9] = {
+        // clang-format off
+        /*
+         0   1   X   Z   U   W   L   H   - */
+        _1, _0,  X,  X,  U,  X, _1, _0,  X,
+        // clang-format on
+    };
+};
+
+}  // namespace detail
+
+constexpr std::string_view to_string(Logic const& value) noexcept {
+    return detail::LogicTables::strings[static_cast<size_t>(value.value())];
+}
+
+constexpr std::string_view to_string(Bit const& value) noexcept {
+    return value.value() == Bit::_0 ? "0" : "1";
+}
+
+constexpr Logic operator|(Logic const& lhs, Logic const& rhs) noexcept {
+    return detail::LogicTables::or_table[static_cast<size_t>(lhs.value())]
+                                        [static_cast<size_t>(rhs.value())];
+}
+
+constexpr Bit operator|(Bit const& lhs, Bit const& rhs) noexcept {
+    return Bit::value_type(int(lhs.value()) | int(rhs.value()));
+}
+
+constexpr Logic operator&(Logic const& lhs, Logic const& rhs) noexcept {
+    return detail::LogicTables::and_table[static_cast<size_t>(lhs.value())]
+                                         [static_cast<size_t>(rhs.value())];
+}
+
+constexpr Bit operator&(Bit const& lhs, Bit const& rhs) noexcept {
+    return Bit::value_type(int(lhs.value()) & int(rhs.value()));
+}
+
+constexpr Logic operator^(Logic const& lhs, Logic const& rhs) noexcept {
+    return detail::LogicTables::xor_table[static_cast<size_t>(lhs.value())]
+                                         [static_cast<size_t>(rhs.value())];
 }
 
 constexpr Bit operator^(Bit const& lhs, Bit const& rhs) noexcept {
@@ -325,15 +346,7 @@ constexpr Bit operator^(Bit const& lhs, Bit const& rhs) noexcept {
 }
 
 constexpr Logic operator~(Logic const& value) noexcept {
-    using enum Logic::value_type;
-    constexpr Logic const table[9] = {
-        // clang-format off
-        /*
-         0   1   X   Z   U   W   L   H   - */
-        _1, _0,  X,  X,  U,  X, _1, _0,  X,
-        // clang-format on
-    };
-    return table[static_cast<size_t>(value.value())];
+    return detail::LogicTables::not_table[static_cast<size_t>(value.value())];
 }
 
 constexpr Bit operator~(Bit const& value) noexcept {
