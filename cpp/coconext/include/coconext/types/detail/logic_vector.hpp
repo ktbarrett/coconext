@@ -62,10 +62,15 @@ class Vector<Logic> : public detail::VectorImpl<Logic> {
         auto out = begin();
         for (size_t i = value.num_words(); i-- > 0;) {
             detail::Word const word = value.word(i);
-            for (size_t bit =
-                     std::min<size_t>(detail::word_bits, size() - i * detail::word_bits);
-                 bit-- > 0;)
-            {
+            size_t bit =
+                std::min<size_t>(detail::word_bits, size() - i * detail::word_bits);
+            for (; bit >= 8; bit -= 8) {
+                detail::Word const bytes = detail::unpack_byte_bits(word >> (bit - 8));
+                for (size_t j = 8; j-- > 0;) {
+                    *out++ = Logic::value_type((bytes >> (8 * j)) & 1);
+                }
+            }
+            while (bit-- > 0) {
                 *out++ = Logic::value_type((word >> bit) & 1);
             }
         }

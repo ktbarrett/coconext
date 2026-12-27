@@ -767,6 +767,13 @@ constexpr void truncate(WordSpan dst, WordConstSpan src) {
 // significant byte gives the most significant bit.
 constexpr Word pack_byte_bits(Word bytes) { return (bytes * 0x0102040810204080) >> 56; }
 
+// The inverse of pack_byte_bits: bit k of the low byte of `bits` gives byte k of the
+// result.
+constexpr Word unpack_byte_bits(Word bits) {
+    Word const selected = ((bits & 0xFF) * 0x0101010101010101) & 0x8040201008040201;
+    return ((selected + 0x7F7F7F7F7F7F7F7F) >> 7) & 0x0101010101010101;
+}
+
 template <typename DigitToChar>
 std::string format_power_of_two(
     WordConstSpan src, size_t bits_per_digit, size_t num_chars, DigitToChar digit_to_char
