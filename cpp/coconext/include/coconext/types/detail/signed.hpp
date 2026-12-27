@@ -158,6 +158,10 @@ class Signed {
     explicit Signed(DynUfixed const& source);
     explicit Signed(DynSfixed const& source);
 
+    template <typename SourceWrapper>
+        requires std::same_as<std::remove_cvref_t<SourceWrapper>, DynSigned>
+    Signed(detail::auto_resized<SourceWrapper>&& wrapper);
+
     template <HasStaticStorage Target>
     [[nodiscard]] constexpr Target as() const& noexcept {
         static_assert(
