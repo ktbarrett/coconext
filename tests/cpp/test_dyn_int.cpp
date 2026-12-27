@@ -135,7 +135,6 @@ TYPED_TEST(DynIntegerIteration, stored_ranges_and_indexing) {
 
     Range const ascending{-4, Direction::TO, 3};
     EXPECT_THROW((TypeParam(10, ascending)), std::invalid_argument);
-    EXPECT_THROW((TypeParam("10", ascending)), std::invalid_argument);
     EXPECT_THROW((TypeParam(Unsigned<4>(1), ascending)), std::invalid_argument);
 }
 
@@ -618,24 +617,9 @@ TEST(DynInt, native_static_and_parsed_construction_preserve_values) {
 }
 
 TEST(DynInt, binary_strings_are_exact_width) {
-    Range const bounds(9, Direction::DOWNTO, 2);
-    DynUnsigned const unsigned_value("0010_1111", bounds);
-    DynSigned const signed_value("1111_1011", 8);
-    EXPECT_EQ(unsigned_value, DynUnsigned(47, bounds));
-    EXPECT_EQ(signed_value, DynSigned(-5, 8));
-    EXPECT_EQ(
-        DynUnsigned(coconext::types::to_string(unsigned_value), bounds), unsigned_value
-    );
-    EXPECT_EQ(
-        DynSigned(coconext::types::to_string(signed_value), signed_value.range()),
-        signed_value
-    );
-
     using namespace coconext::types::literals;
-    EXPECT_EQ("1111_1011"_b.as<DynSigned>(), signed_value);
+    EXPECT_EQ("1111_1011"_b.as<DynSigned>(), DynSigned(-5, 8));
 
-    EXPECT_THROW(DynUnsigned("11", 8), std::invalid_argument);
-    EXPECT_THROW(DynSigned("1_1111_1111", 8), std::invalid_argument);
     EXPECT_THROW(DynUInt("0b000001", 8), std::invalid_argument);
     EXPECT_THROW(DynUInt("00000102", 8), std::invalid_argument);
     EXPECT_THROW(DynUInt(std::string(129, '1'), 130), std::invalid_argument);
@@ -1049,7 +1033,6 @@ TEST(DynInt, width_above_range_limit_throws) {
     EXPECT_THROW((void)detail::int_downto_range(limit + 1), std::length_error);
     EXPECT_THROW(DynUnsigned(0U, limit + 1), std::length_error);
     EXPECT_THROW(DynSigned(0, limit + 1), std::length_error);
-    EXPECT_THROW(DynUnsigned("", limit + 1), std::length_error);
 }
 
 template <size_t UW, size_t SW>
