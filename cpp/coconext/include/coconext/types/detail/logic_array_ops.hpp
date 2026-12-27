@@ -487,11 +487,10 @@ auto operator~(T const& arr) {
 template <RangedSequence T>
     requires LogicType<std::ranges::range_value_t<T>>
 std::string to_string(T const& arr) {
-    std::string result;
-    result.reserve(arr.range().length());
-    for (auto const& elem : arr) {
-        result += char(elem);
-    }
+    std::string result(arr.range().length(), '\0');
+    std::ranges::transform(arr, result.begin(), [](auto const& elem) {
+        return char(elem);
+    });
     return result;
 }
 

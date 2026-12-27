@@ -1,6 +1,7 @@
 // LCOV_EXCL_BR_START -- gtest macros generate noisy uncovered branches
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -462,6 +463,44 @@ TEST(TestLogicArray, ResolveErrorPass) {
     auto a = Vector<Logic>("01");
     auto b = a.resolve(ResolveMethod::ERROR);
     EXPECT_EQ(to_string(*b), "01");
+}
+
+TEST(TestLogicArray, ResolveAcrossWords) {
+    for (size_t width : {63, 64, 65, 128, 130}) {
+        for (size_t pos = 0; pos < width; ++pos) {
+            std::string text(width, '0');
+            text[pos] = 'H';
+            text[width - 1 - pos] = '1';
+            std::string expected = text;
+            std::ranges::replace(expected, 'H', '1');
+            EXPECT_EQ(to_string(*Vector<Logic>(text).resolve()), expected);
+
+            text[pos] = 'X';
+            Vector<Logic> const unresolvable(text);
+            EXPECT_FALSE(unresolvable.resolve().has_value());
+            expected[pos] = '1';
+            EXPECT_EQ(to_string(*unresolvable.resolve(ResolveMethod::ONES)), expected);
+        }
+    }
+}
+
+TEST(TestLogicArray, FromBitVectorAcrossWords) {
+    for (size_t width : {0, 1, 63, 64, 65, 128, 130}) {
+        std::string text;
+        for (size_t i = 0; i < width; ++i) {
+            text += i % 3 == 0 || i % 7 == 0 ? '1' : '0';
+        }
+        Vector<Bit> const bits(text);
+        EXPECT_EQ(to_string(Vector<Logic>(bits)), text);
+        Range const range{1, Direction::TO, static_cast<Range::value_type>(width)};
+        Vector<Logic> const ranged(bits, range);
+        EXPECT_EQ(to_string(ranged), text);
+        EXPECT_EQ(ranged.range(), range);
+    }
+    EXPECT_THROW(
+        (Vector<Logic>(Vector<Bit>("101"), Range{3, Direction::DOWNTO, 0})),
+        std::invalid_argument
+    );
 }
 
 TEST(TestLogicArray, ResolveStaticReturnsStaticArray) {
