@@ -250,13 +250,19 @@ TEST(DynInt, runtime_width_storage_and_formatting) {
     EXPECT_EQ(heap_value.to_decimal_string(), "12345");
     EXPECT_EQ(native_value.popcount(), heap_value.popcount());
 
-    DynUInt hex("0x1234567890ABCDEF1122334455667788AABBCCDD", 200);
-    EXPECT_EQ(
-        hex.to_hexadecimal_string(), "00000000001234567890abcdef1122334455667788aabbccdd"
+    DynUInt wide(
+        "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0001_0010"
+        "0011_0100_0101_0110_0111_1000_1001_0000_1010_1011_1100_1101"
+        "1110_1111_0001_0001_0010_0010_0011_0011_0100_0100_0101_0101"
+        "0110_0110_0111_0111_1000_1000_1010_1010_1011_1011_1100_1100"
+        "1101_1101",
+        200
     );
-    EXPECT_EQ(hex.to_decimal_string(), "103929005307927756724023193881144724129310297309");
-    EXPECT_EQ(DynSInt("-1", 200).to_decimal_string(), "-1");
-    EXPECT_THROW(DynUInt("999", 8), std::out_of_range);
+    EXPECT_EQ(
+        wide.to_hexadecimal_string(), "00000000001234567890abcdef1122334455667788aabbccdd"
+    );
+    EXPECT_EQ(wide.to_decimal_string(), "103929005307927756724023193881144724129310297309");
+    EXPECT_EQ(DynSInt(std::string(200, '1'), 200).to_decimal_string(), "-1");
 
     EXPECT_EQ(DynSInt(-1, 12).popcount(), 12u);
     EXPECT_EQ(DynSInt(-1, 12).count_leading_zeros(), 0u);
@@ -418,7 +424,8 @@ TEST(DynInt, bitwise_shift_compare_and_truncate) {
     );
 
     EXPECT_EQ(
-        DynUInt("0x1234567890ABCDEF", 200).truncate(32).to_hexadecimal_string(), "90abcdef"
+        DynUInt(uint64_t{0x1234567890ABCDEF}, 200).truncate(32).to_hexadecimal_string(),
+        "90abcdef"
     );
     EXPECT_THROW(DynUInt(1, 8).truncate(200), std::invalid_argument);
 }
@@ -600,8 +607,8 @@ TEST(DynInt, native_static_and_parsed_construction_preserve_values) {
     EXPECT_EQ(from_wide_static, ~DynUInt(129));
     EXPECT_EQ(from_wide_static_signed.to_decimal_string(), "-1");
 
-    DynUInt parsed_unsigned("511", 9);
-    DynSInt parsed_signed("-1", 9);
+    DynUInt parsed_unsigned("1_1111_1111", 9);
+    DynSInt parsed_signed("1_1111_1111", 9);
     EXPECT_EQ(parsed_unsigned.to_decimal_string(), "511");
     EXPECT_EQ(parsed_signed.to_decimal_string(), "-1");
 
@@ -610,18 +617,38 @@ TEST(DynInt, native_static_and_parsed_construction_preserve_values) {
     EXPECT_EQ(from_narrow_signed.to_decimal_string(), "-1");
 }
 
+TEST(DynInt, binary_strings_are_exact_width) {
+    Range const bounds(9, Direction::DOWNTO, 2);
+    DynUnsigned const unsigned_value("0010_1111", bounds);
+    DynSigned const signed_value("1111_1011", 8);
+    EXPECT_EQ(unsigned_value, DynUnsigned(47, bounds));
+    EXPECT_EQ(signed_value, DynSigned(-5, 8));
+    EXPECT_EQ(
+        DynUnsigned(coconext::types::to_string(unsigned_value), bounds), unsigned_value
+    );
+    EXPECT_EQ(
+        DynSigned(coconext::types::to_string(signed_value), signed_value.range()),
+        signed_value
+    );
+
+    using namespace coconext::types::literals;
+    EXPECT_EQ("1111_1011"_b.as<DynSigned>(), signed_value);
+
+    EXPECT_THROW(DynUnsigned("11", 8), std::invalid_argument);
+    EXPECT_THROW(DynSigned("1_1111_1111", 8), std::invalid_argument);
+    EXPECT_THROW(DynUInt("0b000001", 8), std::invalid_argument);
+    EXPECT_THROW(DynUInt("00000102", 8), std::invalid_argument);
+    EXPECT_THROW(DynUInt(std::string(129, '1'), 130), std::invalid_argument);
+    EXPECT_THROW(DynUInt(std::string(130, '1'), 129), std::invalid_argument);
+    EXPECT_EQ(DynUInt("", 0), DynUInt(0));
+}
+
 TEST(DynInt, runtime_formatting_and_error_paths) {
     DynUInt value(uint16_t{0xABCD}, 16);
     EXPECT_EQ(value.to_binary_string(), "1010101111001101");
     EXPECT_EQ(value.to_octal_string(), "125715");
     EXPECT_THROW(value.get_bit(16), std::out_of_range);
     EXPECT_THROW(value.set_bit(16, true), std::out_of_range);
-
-    EXPECT_EQ(DynUInt("+42", 8).to_decimal_string(), "42");
-    EXPECT_EQ(DynUInt("0X_Af", 8).to_decimal_string(), "175");
-    EXPECT_THROW(DynSInt("-0x1", 8), std::invalid_argument);
-    EXPECT_THROW(DynUInt("0xgg", 8), std::invalid_argument);
-    EXPECT_THROW(DynUInt("12x3", 64), std::invalid_argument);
 
     DynUInt null_value(0);
     EXPECT_EQ(null_value.to_binary_string(), "");
@@ -913,13 +940,13 @@ TYPED_TEST(DynIntStorage, zero_width_and_division_errors) {
 }
 
 TEST(DynInt, heap_arithmetic_preserves_high_words) {
-    DynUInt high("1267650600228229401496703205376", 129);  // 2**100
+    DynUInt const high = DynUInt(1, 129) << 100;
     DynUInt low(7, 65);
     EXPECT_EQ((high + low).to_decimal_string(), "1267650600228229401496703205383");
     EXPECT_EQ((high - low).to_decimal_string(), "1267650600228229401496703205369");
     EXPECT_EQ((high * low).to_decimal_string(), "8873554201597605810476922437632");
     EXPECT_EQ((-high).to_decimal_string(), "-1267650600228229401496703205376");
-    DynSInt negative("-1267650600228229401496703205376", 129);
+    DynSInt const negative = DynSInt(-1, 129) << 100;
     DynSInt seven(7, 65);
     EXPECT_EQ((negative + seven).to_decimal_string(), "-1267650600228229401496703205369");
     EXPECT_EQ((negative - seven).to_decimal_string(), "-1267650600228229401496703205383");

@@ -23,6 +23,7 @@
 #include <coconext/types/detail/bigint_common.hpp>
 #include <coconext/types/detail/hash.hpp>
 #include <coconext/types/detail/logic.hpp>
+#include <coconext/types/detail/string_literal.hpp>
 #include <coconext/types/direction.hpp>
 #include <coconext/types/range.hpp>
 #include <coconext/types/resize_mode.hpp>
@@ -30,6 +31,19 @@
 namespace coconext::types {
 
 namespace detail {
+
+template <typename Integer>
+constexpr void parse_bit_string(Integer& value, size_t width, std::string_view bits) {
+    if (count_non_underscore(bits) != width) {
+        throw std::invalid_argument("Binary string length does not match integer width");
+    }
+    size_t index = width;
+    for (char bit : bits) {
+        if (bit != '_') {
+            value.set_bit(--index, static_cast<bool>(Bit(bit)));
+        }
+    }
+}
 
 template <typename T>
 concept HasStaticStorage =
@@ -235,70 +249,6 @@ class Int {
         return WordSpan{storage_, W};
     }
 
-    static constexpr IntType parse_native(std::string_view str)
-        requires(!is_wide && W > 0)
-    {
-        if (str.empty()) {
-            return IntType{};
-        }
-        bool negative = false;
-        size_t pos = 0;
-        if (str[pos] == '-') {
-            negative = true;
-            ++pos;
-        } else if (str[pos] == '+') {
-            ++pos;
-        }
-        bool hexadecimal = pos + 1 < str.size() && str[pos] == '0'
-                        && (str[pos + 1] == 'x' || str[pos + 1] == 'X');
-        if (hexadecimal) {
-            if (negative) {
-                throw std::invalid_argument("Hexadecimal value cannot be negative");
-            }
-            pos += 2;
-        }
-
-        IntType value = 0;
-        IntType maximum = logical_mask;
-        IntType base = hexadecimal ? 16 : 10;
-        for (; pos < str.size(); ++pos) {
-            char c = str[pos];
-            if (c == '\'' || c == '_') {
-                continue;
-            }
-            unsigned digit;
-            if (c >= '0' && c <= '9') {
-                digit = static_cast<unsigned>(c - '0');
-            } else if (hexadecimal && c >= 'a' && c <= 'f') {
-                digit = static_cast<unsigned>(c - 'a' + 10);
-            } else if (hexadecimal && c >= 'A' && c <= 'F') {
-                digit = static_cast<unsigned>(c - 'A' + 10);
-            } else {
-                throw std::invalid_argument(
-                    hexadecimal ? "Invalid hexadecimal character"
-                                : "Invalid base-10 character"
-                );
-            }
-            if (static_cast<IntType>(digit) > maximum || value > (maximum - digit) / base) {
-                throw std::out_of_range(
-                    hexadecimal ? "Hexadecimal literal exceeds bit width"
-                                : "Decimal literal exceeds bit width"
-                );
-            }
-            value = static_cast<IntType>(value * base + digit);
-        }
-        if (negative) {
-            value = static_cast<IntType>(IntType{0} - value) & maximum;
-        }
-        if constexpr (SignedRepresentation && W < physical_width) {
-            IntType const extension =
-                static_cast<IntType>(IntType{0} - ((value >> (W - 1)) & IntType{1}));
-            value =
-                static_cast<IntType>((value & logical_mask) | (extension & ~logical_mask));
-        }
-        return value;
-    }
-
     template <size_t OtherW, bool OtherSigned>
     constexpr void copy_from(Int<OtherW, OtherSigned> const& other) {
         if constexpr (W == 0) {
@@ -420,14 +370,7 @@ class Int {
     template <bool OtherSigned>
     explicit Int(DynInt<OtherSigned> const& other);
 
-    constexpr Int(std::string_view val) {
-        static_assert(W > 0, "zero-width Int has no integer representation");
-        if constexpr (is_wide) {
-            parse_into<SignedRepresentation>(logical_wide_mut(), val);
-        } else {
-            storage_ = parse_native(val);
-        }
-    }
+    constexpr Int(std::string_view bits) { parse_bit_string(*this, W, bits); }
 
     template <typename U>
         requires std::convertible_to<U, Bit>

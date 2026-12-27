@@ -81,12 +81,8 @@ class DynInt {
     }
 #endif
 
-    DynInt(std::string_view str, size_t width) : DynInt(width) {
-        if (is_native()) {
-            storage_.native_ = parse_native(str);
-        } else {
-            parse_into<SignedRepresentation>(logical_mut(), str);
-        }
+    DynInt(std::string_view bits, size_t width) : DynInt(width) {
+        parse_bit_string(*this, width, bits);
     }
 
     template <size_t W, bool OtherSigned>
@@ -1105,70 +1101,6 @@ class DynInt {
         }
     }
 #endif
-
-    NativeUInt parse_native(std::string_view str) const {
-        if (str.empty()) {
-            return 0;
-        }
-        bool negative = false;
-        size_t pos = 0;
-        if (str[pos] == '-') {
-            negative = true;
-            ++pos;
-        } else if (str[pos] == '+') {
-            ++pos;
-        }
-        bool hexadecimal = pos + 1 < str.size() && str[pos] == '0'
-                        && (str[pos + 1] == 'x' || str[pos + 1] == 'X');
-        if (hexadecimal) {
-            if (negative) {
-                throw std::invalid_argument("Hexadecimal value cannot be negative");
-            }
-            pos += 2;
-        }
-
-        NativeUInt value = 0;
-        NativeUInt maximum = native_mask();
-        NativeUInt base = hexadecimal ? 16 : 10;
-        for (; pos < str.size(); ++pos) {
-            char c = str[pos];
-            if (c == '\'' || c == '_') {
-                continue;
-            }
-            unsigned digit;
-            if (c >= '0' && c <= '9') {
-                digit = static_cast<unsigned>(c - '0');
-            } else if (hexadecimal && c >= 'a' && c <= 'f') {
-                digit = static_cast<unsigned>(c - 'a' + 10);
-            } else if (hexadecimal && c >= 'A' && c <= 'F') {
-                digit = static_cast<unsigned>(c - 'A' + 10);
-            } else {
-                throw std::invalid_argument(
-                    hexadecimal ? "Invalid hexadecimal character"
-                                : "Invalid base-10 character"
-                );
-            }
-            if (static_cast<NativeUInt>(digit) > maximum
-                || value > (maximum - digit) / base)
-            {
-                throw std::out_of_range(
-                    hexadecimal ? "Hexadecimal literal exceeds bit width"
-                                : "Decimal literal exceeds bit width"
-                );
-            }
-            value = value * base + digit;
-        }
-        if (negative) {
-            value = (NativeUInt{0} - value) & maximum;
-        }
-        if constexpr (SignedRepresentation) {
-            if (width_ != 0 && width_ != sbo_bits) {
-                NativeUInt const sign = NativeUInt{1} << (width_ - 1);
-                value = (value ^ sign) - sign;
-            }
-        }
-        return value;
-    }
 
     WordConstSpan logical_cref() const { return WordConstSpan{heap_words(), width_}; }
     WordSpan logical_mut() { return WordSpan{heap_words(), width_}; }
