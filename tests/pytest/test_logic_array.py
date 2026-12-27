@@ -552,3 +552,66 @@ def test_from_unsigned_wrap():
     assert LogicArray.from_unsigned(20, 4, on_overflow="wrap") == LogicArray("0100")
     with pytest.raises(ValueError):
         LogicArray.from_unsigned(10, 4, on_overflow="6789")
+
+
+@pytest.mark.parametrize("width", [1, 8, 63, 64, 65, 127, 128, 129, 200])
+def test_int_conversion_limits(width: int) -> None:
+    unsigned_max = 2**width - 1
+    signed_max = 2 ** (width - 1) - 1
+    signed_min = -(2 ** (width - 1))
+
+    for value in (0, 1, signed_max, signed_max + 1, unsigned_max):
+        expected = f"{value:0{width}b}"
+        assert str(LogicArray(value, width)) == expected
+        assert str(LogicArray.from_unsigned(value, width)) == expected
+        assert LogicArray(expected).to_unsigned() == value
+        assert LogicArray(expected) == value
+
+    for value in (signed_min, -1, 0, signed_max):
+        expected = f"{value & unsigned_max:0{width}b}"
+        assert str(LogicArray(value, width)) == expected
+        assert str(LogicArray.from_signed(value, width)) == expected
+        assert LogicArray(expected).to_signed() == value
+        assert LogicArray(expected) == value
+
+    for value in (signed_min - 1, unsigned_max + 1):
+        with pytest.raises(ValueError, match=f"{value} will not fit in {width} bits"):
+            LogicArray(value, width)
+    for value in (signed_min - 1, signed_max + 1, unsigned_max):
+        if value > signed_max or value < signed_min:
+            with pytest.raises(ValueError):
+                LogicArray.from_signed(value, width)
+    with pytest.raises(ValueError):
+        LogicArray.from_unsigned(unsigned_max + 1, width)
+    with pytest.raises(ValueError):
+        LogicArray.from_unsigned(-1, width)
+
+    for value in (signed_min - 1, unsigned_max + 2, 3**200, -(3**200)):
+        expected = f"{value & unsigned_max:0{width}b}"
+        assert str(LogicArray.from_signed(value, width, on_overflow="wrap")) == expected
+        if value >= 0:
+            assert (
+                str(LogicArray.from_unsigned(value, width, on_overflow="wrap"))
+                == expected
+            )
+
+
+@pytest.mark.parametrize("size", [1, 7, 8, 9, 16, 17])
+@pytest.mark.parametrize("byteorder", ["big", "little"])
+def test_bytes_conversion_across_words(size: int, byteorder: str) -> None:
+    value = bytes(range(0xF0 - size, 0xF0))
+    array = LogicArray.from_bytes(value, byteorder=byteorder)
+    assert array.to_unsigned() == int.from_bytes(value, byteorder)
+    assert array.to_bytes(byteorder=byteorder) == value
+
+
+@pytest.mark.parametrize("width", [63, 64, 65, 128, 130])
+def test_resolve_across_words(width: int) -> None:
+    for pos in (0, 1, width // 2, width - 2, width - 1):
+        text = "1" * pos + "X" + "1" * (width - pos - 1)
+        array = LogicArray(text)
+        assert not array.is_resolvable
+        assert str(array.resolve("zeros")) == text.replace("X", "0")
+        with pytest.raises(ValueError):
+            array.to_unsigned()
+        assert LogicArray(text.replace("X", "H")).to_unsigned() == 2**width - 1
