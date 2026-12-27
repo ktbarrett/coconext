@@ -115,3 +115,28 @@ def test_to_range_rejects_integer_construction(integer_type):
         integer_type(10, Range(-4, "to", 3))
     with pytest.raises(ValueError):
         integer_type(1 << 100, Range(0, "to", 129))
+
+
+@pytest.mark.parametrize("integer_type", [Unsigned, Signed])
+@pytest.mark.parametrize("value", [10, 1 << 100])
+def test_construction_errors_do_not_depend_on_value_size(integer_type, value):
+    with pytest.raises(ValueError):
+        integer_type(value, Range(0, "to", 3))
+    with pytest.raises(ValueError):
+        integer_type(value, 0)
+    with pytest.raises(ValueError):
+        integer_type(value, Range(0, "downto", 1))
+    with pytest.raises(OverflowError):
+        integer_type(value, 3)
+    with pytest.raises(OverflowError):
+        integer_type(-value, 3)
+    with pytest.raises(OverflowError):
+        integer_type(value, Range(2, "downto", 0))
+
+
+@pytest.mark.parametrize("width", [8, 150])
+def test_unsigned_width_construction_rejects_negative_values(width):
+    with pytest.raises(OverflowError):
+        Unsigned(-1, width)
+    with pytest.raises(OverflowError):
+        Unsigned(-(1 << (width - 1)), width)

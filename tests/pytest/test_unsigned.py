@@ -479,7 +479,7 @@ def test_constructors_big():
     assert int(b) == 0
     assert len(b) == 150
 
-    with pytest.raises(IndexError):
+    with pytest.raises(OverflowError):
         Unsigned(max_val + 1, 150)
     with pytest.raises(OverflowError):
         Unsigned(-1, 150)

@@ -568,9 +568,9 @@ def test_constructors_big():
     assert int(b) == min_val
     assert len(b) == 150
 
-    with pytest.raises(ValueError):
+    with pytest.raises(OverflowError):
         Signed(max_val + 1, 150)
-    with pytest.raises(ValueError):
+    with pytest.raises(OverflowError):
         Signed(min_val - 1, 150)
 
 
