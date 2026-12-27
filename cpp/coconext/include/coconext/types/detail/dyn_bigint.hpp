@@ -3,11 +3,11 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <climits>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -734,11 +734,8 @@ class DynInt {
     }
 
     std::string to_binary_string() const {
-        if (is_native()) {
-            return width_ == 0 ? ""
-                               : std::format("{:0{}b}", logical_native_value(), width_);
-        }
-        return format_power_of_two(logical_cref(), 1, width_, [](uint8_t d) {
+        NativeBuffer buffer{};
+        return format_power_of_two(logical_cref(buffer), 1, width_, [](uint8_t d) {
             return static_cast<char>('0' + d);
         });
     }
@@ -750,32 +747,32 @@ class DynInt {
             if (width_ == 0) {
                 return "";
             }
-            return signed_value
-                     ? std::format("{}", static_cast<NativeSInt>(storage_.native_))
-                     : std::format("{}", storage_.native_);
+            std::array<char, 24> buffer{};
+            char* const first = buffer.data();
+            char* const last = first + buffer.size();
+            char* const end =
+                signed_value
+                    ? std::to_chars(first, last, static_cast<NativeSInt>(storage_.native_))
+                          .ptr
+                    : std::to_chars(first, last, storage_.native_).ptr;
+            return std::string(first, end);
         }
         return format_decimal(WordConstSpan{heap_words(), physical_width()}, signed_value);
     }
     std::string to_hexadecimal_string() const {
-        if (is_native()) {
-            return width_ == 0
-                     ? ""
-                     : std::format("{:0{}x}", logical_native_value(), (width_ + 3) / 4);
-        }
+        NativeBuffer buffer{};
         char const digits[] = "0123456789abcdef";
-        return format_power_of_two(logical_cref(), 4, (width_ + 3) / 4, [&](uint8_t d) {
-            return digits[d];
-        });
+        return format_power_of_two(
+            logical_cref(buffer), 4, (width_ + 3) / 4, [&](uint8_t d) { return digits[d]; }
+        );
     }
     std::string to_octal_string() const {
-        if (is_native()) {
-            return width_ == 0
-                     ? ""
-                     : std::format("{:0{}o}", logical_native_value(), (width_ + 2) / 3);
-        }
-        return format_power_of_two(logical_cref(), 3, (width_ + 2) / 3, [](uint8_t d) {
-            return static_cast<char>('0' + d);
-        });
+        NativeBuffer buffer{};
+        return format_power_of_two(
+            logical_cref(buffer), 3, (width_ + 2) / 3, [](uint8_t d) {
+                return static_cast<char>('0' + d);
+            }
+        );
     }
 
     template <bool Sa, bool Sb>
@@ -1103,6 +1100,9 @@ class DynInt {
 #endif
 
     WordConstSpan logical_cref() const { return WordConstSpan{heap_words(), width_}; }
+    WordConstSpan logical_cref(NativeBuffer& buffer) const {
+        return WordConstSpan{physical_cref(buffer).data(), width_};
+    }
     WordSpan logical_mut() { return WordSpan{heap_words(), width_}; }
 
     WordConstSpan physical_cref(NativeBuffer& buffer) const {
