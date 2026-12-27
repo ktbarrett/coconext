@@ -9,6 +9,7 @@
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <coconext/types/detail/bigint.hpp>
 #include <coconext/types/detail/common_math.hpp>
@@ -34,20 +35,18 @@ namespace {
 
 template <typename Integer>
 Integer integer_from_python(nb::int_ value, Range range) {
-    nb::object const limit = nb::int_(1) << nb::int_(range.length());
-    nb::object lower = nb::int_(0);
-    nb::object upper = limit;
-    if constexpr (std::same_as<Integer, DynSigned>) {
-        upper = limit >> nb::int_(1);
-        lower = -upper;
-    }
-    if (range.length() == 0 || value < lower || value >= upper) {
+    if (range.length() == 0) {
         throw std::overflow_error("Integer value does not fit in provided range");
     }
-    require_downto_operands(range);
     constexpr auto fit =
         std::same_as<Integer, DynSigned> ? IntFit::SIGNED : IntFit::UNSIGNED;
-    return Integer(bits_from_pyint(value, range.length(), fit, "Integer value"), range);
+    try {
+        DynUInt bits = bits_from_pyint(value, range.length(), fit, "Integer value");
+        require_downto_operands(range);
+        return Integer(std::move(bits), range);
+    } catch (nb::builtin_exception const&) {
+        throw std::overflow_error("Integer value does not fit in provided range");
+    }
 }
 
 template <typename Integer>
