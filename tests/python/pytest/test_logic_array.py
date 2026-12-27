@@ -25,3 +25,18 @@ def test_logic_array_str_equality_wide(width: int) -> None:
     assert LogicArray(with_x) == with_x.lower()
     assert LogicArray(with_x) != "2" + bits[1:]
     assert LogicArray(with_x) != bits
+
+
+@pytest.mark.parametrize("width", [1, 8, 63, 64, 65])
+def test_logic_array_int_equality_at_native_limits(width: int) -> None:
+    ones = LogicArray("1" * width)
+    assert ones == (1 << width) - 1
+    assert ones == -1
+    assert ones != (1 << width)
+    assert ones != -2
+    top = LogicArray("1" + "0" * (width - 1))
+    assert top == 1 << (width - 1)
+    assert top == -(1 << (width - 1))
+    assert top != -(1 << (width - 1)) - 1
+    with pytest.raises(ValueError):
+        LogicArray.from_unsigned(-1, width)

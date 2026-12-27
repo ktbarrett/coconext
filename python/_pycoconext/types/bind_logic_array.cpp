@@ -38,6 +38,8 @@ using coconext::python::bits_from_bytes;
 using coconext::python::bits_from_pyint;
 using coconext::python::bytes_from_bits;
 using coconext::python::IntFit;
+using coconext::python::native_from_pyint;
+using coconext::python::NativeInt;
 using coconext::python::pyint_from_bits;
 using coconext::python::pyint_from_bits_signed;
 using coconext::python::to_element;
@@ -245,8 +247,19 @@ nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
         if (!bits.has_value()) {
             return nb::cast(false);
         }
-        nb::int_ const mine = other < nb::int_(0) ? pyint_from_bits_signed(DynSInt(*bits))
-                                                  : pyint_from_bits(*bits);
+        NativeInt const native = native_from_pyint(other);
+        if (native.overflow == 0 && bits->size() <= 64) {
+            if (native.value < 0) {
+                return nb::cast(
+                    DynSInt(*bits).to_native_integer<int64_t>() == native.value
+                );
+            }
+            return nb::cast(
+                bits->to_native_integer<uint64_t>() == static_cast<uint64_t>(native.value)
+            );
+        }
+        nb::int_ const mine = native.is_negative() ? pyint_from_bits_signed(DynSInt(*bits))
+                                                   : pyint_from_bits(*bits);
         return nb::cast(mine.equal(other));
     }
     if (nb::isinstance<nb::str>(other)) {
@@ -386,7 +399,7 @@ void register_logic_array(nb::module_& m) {
             [](nb::int_ const& value, nb::handle range_obj, std::string_view on_overflow) {
                 Range const range = required_range_arg(range_obj);
                 IntFit const fit = parse_on_overflow(on_overflow, IntFit::UNSIGNED);
-                if (value < nb::int_(0)) {
+                if (native_from_pyint(value).is_negative()) {
                     throw nb::value_error("Expected unsigned integer, got negative value");
                 }
                 return vector_from_bits<LogicVector>(
