@@ -27,15 +27,50 @@ using namespace coconext::types;
 using namespace coconext::types::detail;
 using coconext::python::bits_from_pyint;
 using coconext::python::IntFit;
+using coconext::python::native_from_pyint;
+using coconext::python::NativeInt;
 using coconext::python::pyint_from_bits;
 using coconext::python::pyint_from_bits_signed;
 using coconext::python::to_element;
 
 namespace {
 
+// Python ints, and objects with `__index__` such as NumPy integers.
+nb::int_ to_pyint(nb::handle value, char const* type_error) {
+    // NOLINTBEGIN(misc-include-cleaner)
+    if (PyLong_Check(value.ptr())) {
+        return nb::borrow<nb::int_>(value);
+    }
+    if (PyIndex_Check(value.ptr()) == 0) {
+        throw nb::type_error(type_error);
+    }
+    PyObject* const index = PyNumber_Index(value.ptr());
+    // NOLINTEND(misc-include-cleaner)
+    if (index == nullptr) {
+        throw nb::python_error();
+    }
+    return nb::steal<nb::int_>(index);
+}
+
+Range width_range(nb::handle width) {
+    NativeInt const native =
+        native_from_pyint(to_pyint(width, "Expected Range or int for parameter 'range'"));
+    if (native.is_negative()) {
+        throw nb::value_error("Width must not be negative");
+    }
+    if (native.overflow != 0) {
+        throw nb::value_error("Width is too large");
+    }
+    return int_downto_range(static_cast<size_t>(native.value));
+}
+
 // Raises the same errors as the C++ constructors from a native integer.
 template <typename Integer>
 Integer integer_from_python(nb::int_ value, Range range) {
+    NativeInt const native = native_from_pyint(value);
+    if (native.overflow == 0) {
+        return Integer(native.value, range);
+    }
     constexpr bool is_signed = std::same_as<Integer, DynSigned>;
     require_downto_operands(range);
     if (range.length() == 0) {
@@ -80,19 +115,30 @@ void register_unsigned(nb::module_& m) {
     nb::class_<DynUnsigned>(m, "Unsigned")
         .def(
             "__init__",
-            [](DynUnsigned* self, int64_t value, Range range) {
-                new (self) DynUnsigned(value, range);
+            [](DynUnsigned* self, nb::handle value, Range range) {
+                new (self) DynUnsigned(
+                    integer_from_python<DynUnsigned>(
+                        to_pyint(value, "Expected int for parameter 'value'"), range
+                    )
+                );
             },
             "value"_a,
-            "range"_a
+            "range"_a,
+            nb::sig("def __init__(self, value: int, range: Range) -> None")
         )
         .def(
             "__init__",
-            [](DynUnsigned* self, nb::int_ value, Range range) {
-                new (self) DynUnsigned(integer_from_python<DynUnsigned>(value, range));
+            [](DynUnsigned* self, nb::handle value, nb::handle width) {
+                new (self) DynUnsigned(
+                    integer_from_python<DynUnsigned>(
+                        to_pyint(value, "Expected int for parameter 'value'"),
+                        width_range(width)
+                    )
+                );
             },
             "value"_a,
-            "range"_a
+            "range"_a,
+            nb::sig("def __init__(self, value: int, range: int) -> None")
         )
         .def_prop_ro("range", &DynUnsigned::range)
         .def_prop_ro("left", [](DynUnsigned const& self) { return self.range().left; })
@@ -101,22 +147,6 @@ void register_unsigned(nb::module_& m) {
             "direction",
             [](DynUnsigned const& self) { return to_string(self.range().direction); }
         )
-        .def(
-            "__init__",
-            [](DynUnsigned* self, int64_t v, size_t width) {
-                new (self) DynUnsigned(v, width);
-            }
-        )
-        // python int has infinite precision
-        .def(
-            "__init__",
-            [](DynUnsigned* self, nb::int_ value, size_t width) {
-                new (self) DynUnsigned(
-                    integer_from_python<DynUnsigned>(value, int_downto_range(width))
-                );
-            }
-        )
-
         .def(
             "__or__",
             [](DynUnsigned const& self, DynUnsigned const& other) { return self | other; }
@@ -356,19 +386,30 @@ void register_signed(nb::module_& m) {
     nb::class_<DynSigned>(m, "Signed")
         .def(
             "__init__",
-            [](DynSigned* self, int64_t value, Range range) {
-                new (self) DynSigned(value, range);
+            [](DynSigned* self, nb::handle value, Range range) {
+                new (self) DynSigned(
+                    integer_from_python<DynSigned>(
+                        to_pyint(value, "Expected int for parameter 'value'"), range
+                    )
+                );
             },
             "value"_a,
-            "range"_a
+            "range"_a,
+            nb::sig("def __init__(self, value: int, range: Range) -> None")
         )
         .def(
             "__init__",
-            [](DynSigned* self, nb::int_ value, Range range) {
-                new (self) DynSigned(integer_from_python<DynSigned>(value, range));
+            [](DynSigned* self, nb::handle value, nb::handle width) {
+                new (self) DynSigned(
+                    integer_from_python<DynSigned>(
+                        to_pyint(value, "Expected int for parameter 'value'"),
+                        width_range(width)
+                    )
+                );
             },
             "value"_a,
-            "range"_a
+            "range"_a,
+            nb::sig("def __init__(self, value: int, range: int) -> None")
         )
         .def_prop_ro("range", &DynSigned::range)
         .def_prop_ro("left", [](DynSigned const& self) { return self.range().left; })
@@ -377,19 +418,6 @@ void register_signed(nb::module_& m) {
             "direction",
             [](DynSigned const& self) { return to_string(self.range().direction); }
         )
-        .def(
-            "__init__",
-            [](DynSigned* self, int64_t v, size_t width) { new (self) DynSigned(v, width); }
-        )
-        .def(
-            "__init__",
-            [](DynSigned* self, nb::int_ value, size_t width) {
-                new (self) DynSigned(
-                    integer_from_python<DynSigned>(value, int_downto_range(width))
-                );
-            }
-        )
-
         .def(
             "__or__",
             [](DynSigned const& self, DynSigned const& other) { return self | other; }
