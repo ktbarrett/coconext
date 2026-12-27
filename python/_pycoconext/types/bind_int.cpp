@@ -1,8 +1,7 @@
 // Python bindings for coconext unsigned dynamic type.
 #include <nanobind/make_iterator.h>
 #include <nanobind/nanobind.h>
-#include <nanobind/stl/string.h>       // IWYU pragma: keep
-#include <nanobind/stl/string_view.h>  // IWYU pragma: keep
+#include <nanobind/stl/string.h>  // IWYU pragma: keep
 
 #include <concepts>
 #include <cstddef>
@@ -10,8 +9,8 @@
 #include <format>
 #include <stdexcept>
 #include <string>
-#include <utility>
 
+#include <coconext/types/detail/bigint.hpp>
 #include <coconext/types/detail/common_math.hpp>
 #include <coconext/types/detail/concepts.hpp>
 #include <coconext/types/direction.hpp>
@@ -19,11 +18,15 @@
 #include <coconext/types/logic.hpp>
 #include <coconext/types/range.hpp>
 
+#include "python_integer.hpp"
+
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
 using namespace coconext::types::detail;
+using coconext::python::bits_from_pyint;
+using coconext::python::IntFit;
 
 namespace {
 
@@ -39,7 +42,26 @@ Integer integer_from_python(nb::int_ value, Range range) {
     if (range.length() == 0 || value < lower || value >= upper) {
         throw std::overflow_error("Integer value does not fit in provided range");
     }
-    return Integer(nb::cast<std::string>(nb::str(value)), range);
+    require_downto_operands(range);
+    constexpr auto fit =
+        std::same_as<Integer, DynSigned> ? IntFit::SIGNED : IntFit::UNSIGNED;
+    return Integer(bits_from_pyint(value, range.length(), fit, "Integer value"), range);
+}
+
+template <typename Integer>
+Integer integer_from_python(nb::int_ value, size_t width) {
+    Range const range = int_downto_range(width);
+    nb::object const limit = nb::int_(1) << nb::int_(width);
+    if (value <= -limit || value >= limit) {
+        throw std::out_of_range("Integer value does not fit in provided width");
+    }
+    if constexpr (std::same_as<Integer, DynSigned>) {
+        nb::object const half = limit >> nb::int_(1);
+        if (value < -half || value >= half) {
+            throw std::invalid_argument("Signed value does not fit in provided width");
+        }
+    }
+    return Integer(bits_from_pyint(value, width, IntFit::WRAP, "Integer value"), range);
 }
 
 }  // namespace
@@ -100,10 +122,8 @@ void register_unsigned(nb::module_& m) {
         // python int has infinite precision
         .def(
             "__init__",
-            [](DynUnsigned* self, nb::int_ value_obj, size_t width) {
-                nb::str py_str = nb::str(value_obj);
-                std::string dec_str = nb::cast<std::string>(py_str);
-                new (self) DynUnsigned(dec_str, width);
+            [](DynUnsigned* self, nb::int_ value, size_t width) {
+                new (self) DynUnsigned(integer_from_python<DynUnsigned>(value, width));
             }
         )
 
@@ -382,23 +402,8 @@ void register_signed(nb::module_& m) {
         )
         .def(
             "__init__",
-            [](DynSigned* self, nb::int_ value_obj, size_t width) {
-                nb::str py_str = nb::str(value_obj);
-                std::string dec_str = nb::cast<std::string>(py_str);
-
-                DynSigned temp(dec_str, width);
-
-                if (width > 0) {
-                    bool str_is_negative = (!dec_str.empty() && dec_str[0] == '-');
-                    bool val_is_negative = storage(temp).get_bit(width - 1);
-                    if (str_is_negative != val_is_negative) {
-                        throw std::invalid_argument(
-                            "Signed value does not fit in provided width"
-                        );
-                    }
-                }
-
-                new (self) DynSigned(std::move(temp));
+            [](DynSigned* self, nb::int_ value, size_t width) {
+                new (self) DynSigned(integer_from_python<DynSigned>(value, width));
             }
         )
 

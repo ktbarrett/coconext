@@ -697,7 +697,13 @@ TEST(TestUnsigned, resize_across_the_tier_boundary) {
 }
 
 TEST(TestUnsigned, saturation_clamps_from_the_wide_tier) {
-    Unsigned<200> big{detail::UInt<200>("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF")};
+    Unsigned<200> big{
+        detail::UInt<200>("0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_1111_1111"
+                          "1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111"
+                          "1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111_1111"
+                          "1111_1111")
+    };
     EXPECT_EQ(static_cast<int>(big.resize<8>(overflow_mode::saturate)), 255);
     EXPECT_EQ(static_cast<int>(big.resize<16>(overflow_mode::saturate)), 65535);
 
@@ -706,12 +712,22 @@ TEST(TestUnsigned, saturation_clamps_from_the_wide_tier) {
     EXPECT_EQ(static_cast<int>(small.resize<8>(overflow_mode::saturate)), 42);
 
     // Wrapping truncates instead.
-    Unsigned<200> v{detail::UInt<200>("0x123456789ABCDEF0123456789")};
+    Unsigned<200> v{
+        detail::UInt<200>("0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0001_0010_0011_0100_0101_0110_0111_1000_1001_1010_1011"
+                          "1100_1101_1110_1111_0000_0001_0010_0011_0100_0101_0110_0111"
+                          "1000_1001")
+    };
     EXPECT_EQ(static_cast<int>(v.resize<16>(overflow_mode::wrap)), 26505);
 }
 
 TEST(TestUnsigned, wide_arithmetic_still_grows) {
-    Unsigned<104> a{detail::UInt<104>("0xFEDCBA98765432100123456789")};
+    Unsigned<104> a{
+        detail::UInt<104>("1111_1110_1101_1100_1011_1010_1001_1000_0111_0110_0101_0100"
+                          "0011_0010_0001_0000_0000_0001_0010_0011_0100_0101_0110_0111"
+                          "1000_1001")
+    };
     Unsigned<104> b(1000);
 
     auto sum = a + b;

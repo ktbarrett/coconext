@@ -3,8 +3,17 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string_view>
 
 namespace coconext::types {
+
+namespace detail {
+
+constexpr size_t count_non_underscore(std::string_view s) {
+    return s.size() - static_cast<size_t>(std::ranges::count(s, '_'));
+}
+
+}  // namespace detail
 
 template <size_t N>
 struct StringLiteral {

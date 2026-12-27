@@ -218,10 +218,6 @@ concept LogicArrayType =
 
 namespace detail {
 
-constexpr size_t count_non_underscore(std::string_view s) {
-    return s.size() - static_cast<size_t>(std::ranges::count(s, '_'));
-}
-
 template <typename ArrayT>
 constexpr void parse_elements(ArrayT& out, std::string_view s) {
     auto const length = count_non_underscore(s);

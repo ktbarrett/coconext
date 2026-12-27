@@ -25,7 +25,6 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -1157,105 +1156,6 @@ constexpr void divide_modulo(
         clear_unused_bits(quotient);
         add_extended<true>(modulo, modulo, rhs);
         clear_unused_bits(modulo);
-    }
-}
-
-// Parse a decimal or (unsigned) 0x-prefixed hex literal into `dst`. Requires
-// dst to be zero-valued on entry. Accepts ' and _ as digit separators.
-// Throws std::invalid_argument on malformed input and std::out_of_range if
-// the value doesn't fit in dst.bit_width() bits.
-template <bool SignedRepresentation = false>
-constexpr void parse_into(WordSpan dst, std::string_view str) {
-    if (str.empty()) {
-        return;
-    }
-    bool is_neg = false;
-    size_t i = 0;
-    if (str[i] == '-') {
-        is_neg = true;
-        i++;
-    } else if (str[i] == '+') {
-        i++;
-    }
-    bool is_hex = false;
-    if (i + 1 < str.length() && str[i] == '0' && (str[i + 1] == 'x' || str[i + 1] == 'X')) {
-        is_hex = true;
-        i += 2;
-    }
-
-    auto d = dst.data();
-    size_t bw = dst.bit_width();
-
-    if (is_hex) {
-        if (is_neg) {
-            throw std::invalid_argument("Hexadecimal value cannot be negative");
-        }
-        unsigned word_idx = 0;
-        unsigned bit_shift = 0;
-        for (int j = static_cast<int>(str.length()) - 1; j >= static_cast<int>(i); --j) {
-            char c = str[j];
-            uint64_t val = 0;
-            if (c >= '0' && c <= '9') {
-                val = c - '0';
-            } else if (c >= 'a' && c <= 'f') {
-                val = c - 'a' + 10;
-            } else if (c >= 'A' && c <= 'F') {
-                val = c - 'A' + 10;
-            } else if (c == '\'' || c == '_') {
-                continue;
-            } else {
-                throw std::invalid_argument("Invalid hexadecimal character");
-            }
-
-            unsigned abs_bit = word_idx * word_bits + bit_shift;
-            if (val != 0 && (abs_bit >= bw || (abs_bit + std::bit_width(val)) > bw)) {
-                throw std::out_of_range("Hexadecimal literal exceeds bit width");
-            }
-
-            if (val != 0) {
-                d[word_idx] |= (val << bit_shift);
-            }
-            bit_shift += 4;
-            if (bit_shift == 64) {
-                bit_shift = 0;
-                word_idx++;
-            }
-        }
-    } else {
-        Word top_mask = dst.last_word_mask();
-        for (; i < str.length(); ++i) {
-            char c = str[i];
-            if (c == '\'' || c == '_') {
-                continue;
-            }
-            if (c < '0' || c > '9') {
-                throw std::invalid_argument("Invalid base-10 character");
-            }
-            uint64_t digit = c - '0';
-            uint64_t carry = digit;
-            for (size_t w = 0; w < d.size(); ++w) {
-                uint64_t lower = (d[w] & 0xFFFFFFFF) * 10 + carry;
-                uint64_t upper = (d[w] >> 32) * 10 + (lower >> 32);
-                d[w] = (lower & 0xFFFFFFFF) | (upper << 32);
-                carry = upper >> 32;
-            }
-            if (carry != 0 || (!d.empty() && (d.back() & ~top_mask) != 0)) {
-                throw std::out_of_range("Decimal literal exceeds bit width");
-            }
-        }
-    }
-
-    if (is_neg) {
-        negate(dst);
-    }
-    clear_unused_bits(dst);
-    if constexpr (SignedRepresentation) {
-        if (!d.empty() && bw % word_bits != 0) {
-            unsigned const valid_bits = bw % word_bits;
-            Word const mask = (Word{1} << valid_bits) - 1;
-            Word const extension = Word{0} - ((d.back() >> (valid_bits - 1)) & Word{1});
-            d.back() = (d.back() & mask) | (extension & ~mask);
-        }
     }
 }
 

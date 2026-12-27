@@ -23,23 +23,31 @@ TEST(Int, storage_tiers_and_formatting) {
     static_assert(sizeof(detail::UInt<32>) == 4);
     static_assert(sizeof(detail::UInt<64>) == 8);
 
-    detail::UInt<200> wide("0x1234567890ABCDEF1122334455667788AABBCCDD");
+    detail::UInt<200> wide(
+        "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0001_0010"
+        "0011_0100_0101_0110_0111_1000_1001_0000_1010_1011_1100_1101"
+        "1110_1111_0001_0001_0010_0010_0011_0011_0100_0100_0101_0101"
+        "0110_0110_0111_0111_1000_1000_1010_1010_1011_1011_1100_1100"
+        "1101_1101"
+    );
     EXPECT_EQ(
         wide.to_hexadecimal_string(), "00000000001234567890abcdef1122334455667788aabbccdd"
     );
     EXPECT_EQ(wide.to_decimal_string(), "103929005307927756724023193881144724129310297309");
     EXPECT_EQ(wide.to_binary_string().size(), 200u);
     EXPECT_EQ(wide.to_octal_string().size(), 67u);
-    EXPECT_EQ(detail::SInt<200>("-5").to_decimal_string(), "-5");
-    EXPECT_THROW(detail::UInt<8>("999"), std::out_of_range);
-    EXPECT_EQ(detail::UInt<8>("").to_decimal_string(), "0");
-    EXPECT_EQ(detail::UInt<8>("+42").to_decimal_string(), "42");
-    EXPECT_EQ(detail::UInt<8>("0X_Af").to_decimal_string(), "175");
-    EXPECT_EQ(detail::SInt<8>("-5").to_decimal_string(), "-5");
-    EXPECT_THROW(detail::SInt<8>("-0x1"), std::invalid_argument);
-    EXPECT_THROW(detail::UInt<8>("0xgg"), std::invalid_argument);
-    EXPECT_THROW(detail::UInt<200>("12x3"), std::invalid_argument);
-    EXPECT_THROW(detail::UInt<200>("0x" + std::string(51, 'F')), std::out_of_range);
+    EXPECT_EQ(detail::SInt<200>(-5).to_decimal_string(), "-5");
+}
+
+TEST(Int, binary_strings_are_exact_width) {
+    EXPECT_EQ(detail::UInt<8>("1010_1111"), detail::UInt<8>(175));
+    EXPECT_EQ(detail::SInt<8>("1111_1011"), detail::SInt<8>(-5));
+    EXPECT_THROW(detail::UInt<8>("101"), std::invalid_argument);
+    EXPECT_THROW(detail::UInt<8>("1_0000_0000"), std::invalid_argument);
+    EXPECT_THROW(detail::UInt<8>("0x000001"), std::invalid_argument);
+    EXPECT_THROW(detail::UInt<8>("0000'001"), std::invalid_argument);
+    EXPECT_THROW(detail::UInt<8>("00000102"), std::invalid_argument);
+    static_assert(detail::UInt<0>("") == detail::UInt<0>{});
 }
 
 TEST(Int, equality_across_signedness_compares_bits) {
@@ -192,28 +200,42 @@ TEST(Int, packed_bit_operations) {
     EXPECT_TRUE(runtime_wide_negative.is_negative());
 
     detail::UInt<233> wide_a(
-        "0x4F33_000000000000_9FF0_000000000000_BD73_000000000000_9AF0_000000"
+        "0_0100_1111_0011_0011_0000_0000_0000_0000_0000_0000_0000"
+        "0000_0000_0000_0000_0000_1001_1111_1111_0000_0000_0000_0000"
+        "0000_0000_0000_0000_0000_0000_0000_0000_0000_1011_1101_0111"
+        "0011_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+        "0000_1001_1010_1111_0000_0000_0000_0000_0000_0000_0000"
     );
     detail::UInt<233> wide_b(
-        "0xABCF_000000000000_997B_000000000000_BD93_000000000000_0AF8_000000"
+        "0_1010_1011_1100_1111_0000_0000_0000_0000_0000_0000_0000"
+        "0000_0000_0000_0000_0000_1001_1001_0111_1011_0000_0000_0000"
+        "0000_0000_0000_0000_0000_0000_0000_0000_0000_1011_1101_1001"
+        "0011_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+        "0000_0000_1010_1111_1000_0000_0000_0000_0000_0000_0000"
     );
     EXPECT_EQ(
         wide_a & wide_b,
-        detail::UInt<233>(
-            "0x0B03_000000000000_9970_000000000000_BD13_000000000000_0AF0_000000"
-        )
+        detail::UInt<233>("0_0000_1011_0000_0011_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_1001_1001_0111_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_1011_1101_0001"
+                          "0011_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_1010_1111_0000_0000_0000_0000_0000_0000_0000")
     );
     EXPECT_EQ(
         wide_a | wide_b,
-        detail::UInt<233>(
-            "0xEFFF_000000000000_9FFB_000000000000_BDF3_000000000000_9AF8_000000"
-        )
+        detail::UInt<233>("0_1110_1111_1111_1111_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_1001_1111_1111_1011_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_1011_1101_1111"
+                          "0011_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_1001_1010_1111_1000_0000_0000_0000_0000_0000_0000")
     );
     EXPECT_EQ(
         wide_a ^ wide_b,
-        detail::UInt<233>(
-            "0xE4FC_000000000000_068B_000000000000_00E0_000000000000_9008_000000"
-        )
+        detail::UInt<233>("0_1110_0100_1111_1100_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0110_1000_1011_0000_0000_0000"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_1110"
+                          "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000"
+                          "0000_1001_0000_0000_1000_0000_0000_0000_0000_0000_0000")
     );
 }
 
@@ -365,7 +387,7 @@ TEST(IntNative, scalar_tiers_cover_the_complete_native_operation) {
     static_assert(quotient == detail::SInt<33>(uint64_t{0x80000000}));
 
     static_assert(detail::SInt<65>(detail::SInt<8>(-1)) < detail::SInt<65>(1));
-    static_assert(detail::UInt<9>("0x1ff") == detail::UInt<9>(511));
+    static_assert(detail::UInt<9>("1_1111_1111") == detail::UInt<9>(511));
 
 #if defined(__SIZEOF_INT128__)
     constexpr auto product = detail::UInt<64>(~uint64_t{0}) * detail::UInt<64>(uint64_t{2});
@@ -392,7 +414,7 @@ TEST(IntNative, scalar_tiers_cover_the_complete_native_operation) {
         runtime_minimum / detail::SInt<32>(-1), detail::SInt<33>(uint64_t{0x80000000})
     );
     EXPECT_LT(detail::SInt<65>(detail::SInt<8>(force_runtime(-1))), detail::SInt<65>(1));
-    EXPECT_EQ(detail::UInt<9>(force_runtime("0x1ff")), detail::UInt<9>(511));
+    EXPECT_EQ(detail::UInt<9>(force_runtime("1_1111_1111")), detail::UInt<9>(511));
 }
 
 TEST(IntGrowing, additive_grows_by_one_bit) {
@@ -527,8 +549,18 @@ TEST(IntGrowing, unary_negate_and_abs_grow_by_one) {
 }
 
 TEST(IntGrowing, wide_operands) {
-    detail::UInt<200> a("0x1234567890ABCDEF1122334455667788AABBCCDD");
-    detail::UInt<104> b("0xFEDCBA98765432100123456789");
+    detail::UInt<200> a(
+        "0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0001_0010"
+        "0011_0100_0101_0110_0111_1000_1001_0000_1010_1011_1100_1101"
+        "1110_1111_0001_0001_0010_0010_0011_0011_0100_0100_0101_0101"
+        "0110_0110_0111_0111_1000_1000_1010_1010_1011_1011_1100_1100"
+        "1101_1101"
+    );
+    detail::UInt<104> b(
+        "1111_1110_1101_1100_1011_1010_1001_1000_0111_0110_0101_0100"
+        "0011_0010_0001_0000_0000_0001_0010_0011_0100_0101_0110_0111"
+        "1000_1001"
+    );
 
     EXPECT_EQ(
         (a + b).to_decimal_string(), "103929005307927776916288754849918835164314678374"
@@ -627,8 +659,8 @@ TEST(Int, conversion_and_parsing_preserve_values) {
     static_assert(narrowed_signed.to_native_integer<uint16_t>() == 0x01FF);
     static_assert(reinterpreted_unsigned.to_native_integer<int16_t>() == -1);
 
-    constexpr detail::UInt<9> parsed_unsigned("511");
-    constexpr detail::SInt<9> parsed_signed("-1");
+    constexpr detail::UInt<9> parsed_unsigned("1_1111_1111");
+    constexpr detail::SInt<9> parsed_signed("1_1111_1111");
     static_assert(parsed_unsigned.to_native_integer<uint16_t>() == 0x01FF);
     static_assert(parsed_signed.to_native_integer<int16_t>() == -1);
 
@@ -639,8 +671,8 @@ TEST(Int, conversion_and_parsing_preserve_values) {
     EXPECT_EQ(runtime_narrowed_signed.to_native_integer<uint16_t>(), 0x01FF);
     EXPECT_EQ(runtime_reinterpreted_unsigned.to_native_integer<int16_t>(), -1);
 
-    detail::UInt<9> runtime_parsed_unsigned(force_runtime("511"));
-    detail::SInt<9> runtime_parsed_signed(force_runtime("-1"));
+    detail::UInt<9> runtime_parsed_unsigned(force_runtime("1_1111_1111"));
+    detail::SInt<9> runtime_parsed_signed(force_runtime("1_1111_1111"));
     EXPECT_EQ(runtime_parsed_unsigned.to_native_integer<uint16_t>(), 0x01FF);
     EXPECT_EQ(runtime_parsed_signed.to_native_integer<int16_t>(), -1);
 }

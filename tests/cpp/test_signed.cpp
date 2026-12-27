@@ -606,7 +606,11 @@ TEST(TestSigned, saturation_clamps_at_both_ends_from_wide) {
 }
 
 TEST(TestSigned, wide_arithmetic_still_grows) {
-    Signed<110> a{detail::SInt<110>("-20192265560968774111035004381065")};
+    Signed<110> a{
+        detail::SInt<110>("11_1111_0000_0001_0010_0011_0100_0101_0110_0111_1000_1001"
+                          "1010_1011_1100_1101_1110_1111_1111_1110_1101_1100_1011_1010"
+                          "1001_1000_0111_0111")
+    };
     Signed<110> b(1000);
 
     auto sum = a + b;

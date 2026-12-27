@@ -27,12 +27,20 @@
 #include <coconext/types/range.hpp>
 
 #include "common.hpp"
+#include "python_integer.hpp"
 
 namespace nb = nanobind;
 using namespace nb::literals;
 
 using namespace coconext::types;
 using namespace coconext::types::detail;
+using coconext::python::bits_from_bytes;
+using coconext::python::bits_from_pyint;
+using coconext::python::bytes_from_bits;
+using coconext::python::IntFit;
+using coconext::python::native_from_pyint;
+using coconext::python::pyint_from_bits;
+using coconext::python::pyint_from_bits_signed;
 using pycoconext::range_repr;
 using pycoconext::to_endianness;
 using pycoconext::to_resolve_method;
@@ -74,20 +82,6 @@ Range required_range_arg(nb::handle range_obj) {
     return *range;
 }
 
-// The value is valid only if `overflow` is 0. If not, `overflow` is the sign of the int.
-struct NativeInt {
-    int64_t value;
-    int overflow;
-
-    bool is_negative() const { return overflow < 0 || (overflow == 0 && value < 0); }
-};
-
-NativeInt native_from_pyint(nb::handle value) {
-    int overflow = 0;
-    int64_t const native = PyLong_AsLongLongAndOverflow(value.ptr(), &overflow);
-    return {native, overflow};
-}
-
 // Python values convert the same way as in `Logic(value)`. The call of the Python class is
 // slow, so valid strings and ints do not use it.
 template <typename Elem>
@@ -123,13 +117,6 @@ std::optional<Elem> try_element(nb::handle value) {
 
 // -- Python int <-> bit patterns ----------------------------------------------
 
-enum class IntFit {
-    UNSIGNED,
-    SIGNED,
-    EITHER,
-    WRAP
-};
-
 IntFit parse_on_overflow(std::string_view on_overflow, IntFit strict) {
     if (on_overflow == "error") {
         return strict;
@@ -138,183 +125,6 @@ IntFit parse_on_overflow(std::string_view on_overflow, IntFit strict) {
         return IntFit::WRAP;
     }
     throw nb::value_error("Invalid value for on_overflow. Expected 'error' or 'wrap'.");
-}
-
-bool native_fits(int64_t value, size_t width, IntFit fit) {
-    if (fit == IntFit::WRAP) {
-        return true;
-    }
-    if (value < 0) {
-        return fit != IntFit::UNSIGNED && (width >= 64 || (value >> (width - 1)) == -1);
-    }
-    size_t const digits = fit == IntFit::SIGNED ? width - 1 : width;
-    return digits >= 63 || (value >> digits) == 0;
-}
-
-[[noreturn]] void throw_does_not_fit(
-    nb::handle value, size_t width, std::string_view what
-) {
-    throw nb::value_error(
-        std::format(
-            "{} {} will not fit in {} bits",
-            what,
-            nb::cast<std::string_view>(nb::repr(value)),
-            width
-        )
-            .c_str()
-    );
-}
-
-nb::handle pyint_type() { return reinterpret_cast<PyObject*>(&PyLong_Type); }
-
-Word word_from_bytes(std::span<unsigned char const> bytes, size_t index, Endianness order) {
-    size_t const size = bytes.size();
-    Word word = 0;
-    size_t const first = index * sizeof(Word);
-    if (order == Endianness::BIG) {
-        for (size_t i = first; i < std::min(size, first + sizeof(Word)); ++i) {
-            unsigned char const byte = bytes[size - 1 - i];
-            word |= static_cast<Word>(byte) << (8 * (i - first));
-        }
-    } else {
-        for (size_t i = first; i < std::min(size, first + sizeof(Word)); ++i) {
-            unsigned char const byte = bytes[i];
-            word |= static_cast<Word>(byte) << (8 * (i - first));
-        }
-    }
-    return word;
-}
-
-DynUInt bits_from_bytes(
-    std::span<unsigned char const> bytes, size_t width, Endianness order
-) {
-    DynUInt bits(width);
-    for (size_t i = 0; i < bits.num_words(); ++i) {
-        bits.set_word(i, word_from_bytes(bytes, i, order));
-    }
-    return bits;
-}
-
-template <bool Signed>
-nb::bytes bytes_from_bits(DynInt<Signed> const& bits, size_t size, Endianness order) {
-    auto result = nb::steal<nb::bytes>(
-        PyBytes_FromStringAndSize(nullptr, static_cast<Py_ssize_t>(size))
-    );
-    if (!result.is_valid()) {
-        throw nb::python_error();
-    }
-    char* const out = PyBytes_AsString(result.ptr());
-    if (order == Endianness::BIG) {
-        for (size_t i = 0; i < size; ++i) {
-            Word const word = bits.word(i / sizeof(Word));
-            out[size - 1 - i] = static_cast<char>(word >> (8 * (i % sizeof(Word))));
-        }
-    } else {
-        for (size_t i = 0; i < size; ++i) {
-            Word const word = bits.word(i / sizeof(Word));
-            out[i] = static_cast<char>(word >> (8 * (i % sizeof(Word))));
-        }
-    }
-    return result;
-}
-
-// `value` does not fit in int64_t.
-DynUInt bits_from_large_pyint(
-    nb::handle value, bool negative, size_t width, IntFit fit, std::string_view what
-) {
-    if (width <= 64) {
-        if (fit == IntFit::WRAP) {
-            uint64_t const low = PyLong_AsUnsignedLongLongMask(value.ptr());
-            return DynUInt(low & (~uint64_t{0} >> (64 - width)), width);
-        }
-        if (width == 64 && fit != IntFit::SIGNED && !negative) {
-            uint64_t const native = PyLong_AsUnsignedLongLong(value.ptr());
-            if (PyErr_Occurred() == nullptr) {
-                return DynUInt(native, width);
-            }
-            PyErr_Clear();
-        }
-        throw_does_not_fit(value, width, what);
-    }
-    nb::object wrapped = nb::borrow(value);
-    if (fit == IntFit::WRAP) {
-        wrapped = wrapped & ((nb::int_(1) << nb::int_(width)) - nb::int_(1));
-        negative = false;
-    }
-    if (negative && fit == IntFit::UNSIGNED) {
-        throw_does_not_fit(value, width, what);
-    }
-    bool const is_signed = negative || fit == IntFit::SIGNED;
-    size_t const words = (width + word_bits - 1) / word_bits;
-    size_t const size = words * sizeof(Word);
-    nb::object bytes;
-    try {
-        auto const to_bytes = pyint_type().attr("to_bytes");
-        bytes = is_signed ? to_bytes(wrapped, size, "little", "signed"_a = true)
-                          : to_bytes(wrapped, size, "little");
-    } catch (nb::python_error const& e) {
-        if (!e.matches(PyExc_OverflowError)) {
-            throw;
-        }
-        throw_does_not_fit(value, width, what);
-    }
-    std::span<unsigned char const> const data(
-        reinterpret_cast<unsigned char const*>(PyBytes_AsString(bytes.ptr())), size
-    );
-    DynUInt bits = bits_from_bytes(data, width, Endianness::LITTLE);
-    // The bytes cover full words. The value fits if its extension from `width` bits gives
-    // the same top word.
-    Word const top = word_from_bytes(data, words - 1, Endianness::LITTLE);
-    Word const extended = is_signed ? DynSInt(bits).word(words - 1) : bits.word(words - 1);
-    if (extended != top) {
-        throw_does_not_fit(value, width, what);
-    }
-    return bits;
-}
-
-// Two's-complement pattern of a Python int in `width` bits.
-DynUInt bits_from_pyint(nb::handle value, size_t width, IntFit fit, std::string_view what) {
-    if (width == 0) {
-        throw nb::value_error(std::format("{} will not fit in a null range", what).c_str());
-    }
-    NativeInt const native = native_from_pyint(value);
-    if (native.overflow != 0) {
-        return bits_from_large_pyint(value, native.is_negative(), width, fit, what);
-    }
-    if (!native_fits(native.value, width, fit)) {
-        throw_does_not_fit(value, width, what);
-    }
-    if (width <= 64) {
-        auto const low = static_cast<uint64_t>(native.value);
-        return DynUInt(low & (~uint64_t{0} >> (64 - width)), width);
-    }
-    return DynUInt(DynSInt(native.value, width));
-}
-
-template <bool Signed>
-nb::int_ large_pyint_from_bits(DynInt<Signed> const& bits) {
-    nb::bytes const bytes =
-        bytes_from_bits(bits, bits.num_words() * sizeof(Word), Endianness::LITTLE);
-    auto const from_bytes = pyint_type().attr("from_bytes");
-    return nb::borrow<nb::int_>(
-        Signed ? from_bytes(bytes, "little", "signed"_a = true)
-               : from_bytes(bytes, "little")
-    );
-}
-
-nb::int_ pyint_from_bits(DynUInt const& bits) {
-    if (bits.size() <= 64) {
-        return nb::int_(bits.to_native_integer<uint64_t>());
-    }
-    return large_pyint_from_bits(bits);
-}
-
-nb::int_ pyint_from_bits_signed(DynUInt const& bits) {
-    DynSInt const value(bits);
-    if (value.size() <= 64) {
-        return nb::int_(value.to_native_integer<int64_t>());
-    }
-    return large_pyint_from_bits(value);
 }
 
 template <typename VectorT>
