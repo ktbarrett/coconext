@@ -36,6 +36,7 @@ nanobind_add_module(
     FREE_THREADED
     NB_STATIC
     LTO
+    NOMINSIZE
     _pycoconext/bind.cpp
     _pycoconext/types/bind_logic.cpp
     _pycoconext/types/bind_logic_array.cpp
