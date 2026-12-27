@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <format>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 
 #include <coconext/types/detail/dyn_bigint.hpp>
@@ -253,6 +254,29 @@ inline nb::int_ pyint_from_bits_signed(DynSInt const& value) {
         return nb::int_(value.to_native_integer<int64_t>());
     }
     return large_pyint_from_bits(value);
+}
+
+// Python values convert the same way as in `Logic(value)`. The call of the Python class is
+// slow, so valid strings and ints do not use it.
+template <typename Elem>
+Elem to_element(nb::handle value) {
+    Elem elem;
+    if (nb::try_cast(value, elem)) {
+        return elem;
+    }
+    if (nb::isinstance<nb::str>(value)) {
+        try {
+            return Elem(nb::cast<std::string_view>(value));
+        } catch (std::invalid_argument const&) {
+            // The Python class raises the error.
+        }
+    } else if (nb::isinstance<nb::int_>(value)) {
+        auto const [native, overflow] = native_from_pyint(value);
+        if (overflow == 0 && (native == 0 || native == 1)) {
+            return Elem(native == 1);
+        }
+    }
+    return nb::cast<Elem>(nb::type<Elem>()(value));
 }
 
 }  // namespace coconext::python

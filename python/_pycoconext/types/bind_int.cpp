@@ -30,6 +30,7 @@ using coconext::python::bits_from_pyint;
 using coconext::python::IntFit;
 using coconext::python::pyint_from_bits;
 using coconext::python::pyint_from_bits_signed;
+using coconext::python::to_element;
 
 namespace {
 
@@ -154,8 +155,8 @@ void register_unsigned(nb::module_& m) {
 
         .def(
             "__setitem__",
-            [](DynUnsigned& self, Range::value_type index, nb::object const& value) {
-                self[index] = nb::cast<Bit>(nb::type<Bit>()(value));
+            [](DynUnsigned& self, Range::value_type index, nb::handle value) {
+                self[index] = to_element<Bit>(value);
             }
         )
 
@@ -423,8 +424,8 @@ void register_signed(nb::module_& m) {
 
         .def(
             "__setitem__",
-            [](DynSigned& self, Range::value_type index, nb::object const& value) {
-                self[index] = nb::cast<Bit>(nb::type<Bit>()(value));
+            [](DynSigned& self, Range::value_type index, nb::handle value) {
+                self[index] = to_element<Bit>(value);
             }
         )
 
