@@ -6,6 +6,7 @@
 #include <nanobind/stl/string_view.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -219,6 +220,22 @@ bool values_equal(LogicVector const& a, LogicVector const& b) {
     return a.size() == b.size() && std::ranges::equal(a, b);
 }
 
+// The Logic value of each character, without regard to case, or 0xFF if the character is
+// not a Logic literal.
+constexpr auto logic_char_values = [] {
+    std::array<uint8_t, 256> values{};
+    values.fill(0xFF);
+    for (unsigned v = 0; v <= static_cast<unsigned>(Logic::DC); ++v) {
+        auto const c =
+            static_cast<unsigned char>(char(Logic(static_cast<Logic::value_type>(v))));
+        values[c] = static_cast<uint8_t>(v);
+        if (c >= 'A' && c <= 'Z') {
+            values[c - 'A' + 'a'] = static_cast<uint8_t>(v);
+        }
+    }
+    return values;
+}();
+
 nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
     if (nb::isinstance<nb::int_>(other)) {
         if (self.size() == 0) {
@@ -234,12 +251,25 @@ nb::object logic_array_eq(LogicVector const& self, nb::handle other) {
     }
     if (nb::isinstance<nb::str>(other)) {
         auto const text = nb::cast<std::string_view>(other);
-        return nb::cast(
-            self.size() == text.size()
-            && std::ranges::equal(self, text, [](Logic elem, char c) {
-                   return char(elem) == (c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
-               })
-        );
+        if (self.size() != text.size()) {
+            return nb::cast(false);
+        }
+        // Fast path for a match of only '0' and '1'.
+        unsigned mismatch = 0;
+        Logic const* elem = self.begin();
+        for (char const c : text) {
+            unsigned const bit = static_cast<unsigned char>(c) ^ unsigned { '0' };
+            mismatch |= (static_cast<unsigned>((elem++)->value()) ^ bit) | (bit & ~1U);
+        }
+        if (mismatch != 0) {
+            mismatch = 0;
+            elem = self.begin();
+            for (char const c : text) {
+                mismatch |= static_cast<unsigned>((elem++)->value())
+                          ^ logic_char_values[static_cast<unsigned char>(c)];
+            }
+        }
+        return nb::cast(mismatch == 0);
     }
     if (nb::isinstance<LogicVector>(other)) {
         return nb::cast(values_equal(self, nb::cast<LogicVector const&>(other)));
