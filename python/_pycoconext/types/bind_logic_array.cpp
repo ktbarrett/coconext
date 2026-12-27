@@ -38,9 +38,9 @@ using coconext::python::bits_from_bytes;
 using coconext::python::bits_from_pyint;
 using coconext::python::bytes_from_bits;
 using coconext::python::IntFit;
-using coconext::python::native_from_pyint;
 using coconext::python::pyint_from_bits;
 using coconext::python::pyint_from_bits_signed;
+using coconext::python::to_element;
 using pycoconext::range_repr;
 using pycoconext::to_endianness;
 using pycoconext::to_resolve_method;
@@ -80,29 +80,6 @@ Range required_range_arg(nb::handle range_obj) {
         throw nb::type_error("Missing required arguments: 'range'");
     }
     return *range;
-}
-
-// Python values convert the same way as in `Logic(value)`. The call of the Python class is
-// slow, so valid strings and ints do not use it.
-template <typename Elem>
-Elem to_element(nb::handle value) {
-    Elem elem;
-    if (nb::try_cast(value, elem)) {
-        return elem;
-    }
-    if (nb::isinstance<nb::str>(value)) {
-        try {
-            return Elem(nb::cast<std::string_view>(value));
-        } catch (std::invalid_argument const&) {
-            // The Python class raises the error.
-        }
-    } else if (nb::isinstance<nb::int_>(value)) {
-        auto const [native, overflow] = native_from_pyint(value);
-        if (overflow == 0 && (native == 0 || native == 1)) {
-            return Elem(native == 1);
-        }
-    }
-    return nb::cast<Elem>(nb::type<Elem>()(value));
 }
 
 // cocotb compares elements with `==`, which is False for values that do not convert.
