@@ -1,14 +1,17 @@
 // LCOV_EXCL_BR_START
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <limits>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -1163,6 +1166,9 @@ TEST(DynInt, mixed_signedness_compound_operators) {
             check_mixed_signedness_compound_matches_static<6, 3>(u, s);
         }
     }
+    check_mixed_signedness_compound_matches_static<63, 8>((1ULL << 63) - 1, -1);
+    check_mixed_signedness_compound_matches_static<129, 8>(0, -1);
+    check_mixed_signedness_compound_matches_static<8, 129>(255, -1);
     check_mixed_signedness_compound_matches_static<64, 8>(
         std::numeric_limits<uint64_t>::max(), -128
     );
@@ -1178,6 +1184,163 @@ TEST(DynInt, mixed_signedness_compound_operators) {
     check_mixed_signedness_compound_matches_static<3, 65>(
         7, std::numeric_limits<int64_t>::min()
     );
+}
+
+// Check every value of two small types against native arithmetic. This shows that the
+// minimum result widths hold the extreme results.
+template <size_t UW, size_t SW>
+void check_mixed_signedness_matches_native() {
+    constexpr size_t sum_width = std::max(UW + 1, SW) + 1;
+    static_assert(
+        std::is_same_v<decltype(Unsigned<UW>{} + Signed<SW>{}), Signed<sum_width>>
+    );
+    static_assert(
+        std::is_same_v<decltype(Signed<SW>{} + Unsigned<UW>{}), Signed<sum_width>>
+    );
+    static_assert(
+        std::is_same_v<decltype(Unsigned<UW>{} - Signed<SW>{}), Signed<sum_width>>
+    );
+    static_assert(
+        std::is_same_v<decltype(Signed<SW>{} - Unsigned<UW>{}), Signed<sum_width>>
+    );
+    static_assert(std::is_same_v<decltype(Unsigned<UW>{} * Signed<SW>{}), Signed<UW + SW>>);
+    static_assert(std::is_same_v<decltype(Signed<SW>{} * Unsigned<UW>{}), Signed<UW + SW>>);
+    static_assert(std::is_same_v<decltype(Unsigned<UW>{} / Signed<SW>{}), Signed<UW + 1>>);
+    static_assert(std::is_same_v<decltype(Signed<SW>{} / Unsigned<UW>{}), Signed<SW>>);
+    static_assert(std::is_same_v<decltype(Unsigned<UW>{} % Signed<SW>{}), Signed<SW>>);
+    static_assert(std::is_same_v<decltype(Signed<SW>{} % Unsigned<UW>{}), Signed<UW + 1>>);
+
+    auto const check = [](auto const& fixed, DynSigned const& dynamic, long long expected) {
+        EXPECT_EQ(dynamic.range(), fixed.range());
+        EXPECT_EQ(static_cast<long long>(fixed), expected);
+        EXPECT_EQ(static_cast<long long>(dynamic), expected);
+    };
+    for (long long u = 0; u < (1LL << UW); ++u) {
+        for (long long s = -(1LL << (SW - 1)); s < (1LL << (SW - 1)); ++s) {
+            SCOPED_TRACE(::testing::Message() << "u=" << u << " s=" << s);
+            Unsigned<UW> const su(u);
+            Signed<SW> const ss(s);
+            DynUnsigned const du(u, UW);
+            DynSigned const ds(s, SW);
+            check(su + ss, du + ds, u + s);
+            check(ss + su, ds + du, s + u);
+            check(su - ss, du - ds, u - s);
+            check(ss - su, ds - du, s - u);
+            check(su * ss, du * ds, u * s);
+            check(ss * su, ds * du, s * u);
+            if (s != 0) {
+                check(su / ss, du / ds, u / s);
+                check(su % ss, du % ds, u % s);
+            }
+            if (u != 0) {
+                check(ss / su, ds / du, s / u);
+                check(ss % su, ds % du, s % u);
+            }
+        }
+    }
+}
+
+TEST(DynInt, mixed_signedness_minimum_widths_hold_every_value) {
+    check_mixed_signedness_matches_native<1, 1>();
+    check_mixed_signedness_matches_native<1, 2>();
+    check_mixed_signedness_matches_native<1, 5>();
+    check_mixed_signedness_matches_native<2, 1>();
+    check_mixed_signedness_matches_native<2, 2>();
+    check_mixed_signedness_matches_native<3, 4>();
+    check_mixed_signedness_matches_native<4, 3>();
+    check_mixed_signedness_matches_native<5, 1>();
+    check_mixed_signedness_matches_native<5, 5>();
+}
+
+template <size_t W, bool IsSigned>
+std::vector<detail::Int<W, IsSigned>> mixed_signedness_boundary_values() {
+    using Value = detail::Int<W, IsSigned>;
+    Value one;
+    one.set_bit(0, true);
+    Value top_bit;
+    top_bit.set_bit(W - 1, true);
+    std::string pattern(W, '0');
+    for (size_t i = 0; i < W; i += 3) {
+        pattern[i] = '1';
+    }
+    return {Value{}, one, ~Value{}, top_bit, ~top_bit, Value(std::string_view(pattern))};
+}
+
+// The reference is the same-sign operator after the unsigned operand is converted by value
+// to a signed type with one more bit.
+template <size_t UW, size_t SW>
+void check_mixed_signedness_matches_widened_operand() {
+    using detail::SInt;
+    using detail::UInt;
+    constexpr size_t sum_width = std::max(UW + 1, SW) + 1;
+    static_assert(std::is_same_v<decltype(UInt<UW>{} + SInt<SW>{}), SInt<sum_width>>);
+    static_assert(std::is_same_v<decltype(SInt<SW>{} - UInt<UW>{}), SInt<sum_width>>);
+    static_assert(std::is_same_v<decltype(UInt<UW>{} * SInt<SW>{}), SInt<UW + SW>>);
+    static_assert(std::is_same_v<decltype(UInt<UW>{} / SInt<SW>{}), SInt<UW + 1>>);
+    static_assert(std::is_same_v<decltype(SInt<SW>{} / UInt<UW>{}), SInt<SW>>);
+    static_assert(std::is_same_v<decltype(UInt<UW>{} % SInt<SW>{}), SInt<SW>>);
+    static_assert(std::is_same_v<decltype(SInt<SW>{} % UInt<UW>{}), SInt<UW + 1>>);
+
+    auto const check =
+        [](auto const& fixed, auto const& reference, DynSInt const& dynamic) {
+            EXPECT_EQ(fixed.to_decimal_string(), reference.to_decimal_string());
+            EXPECT_EQ(dynamic.size(), fixed.width);
+            EXPECT_EQ(dynamic, DynSInt(fixed));
+        };
+    for (auto const& u : mixed_signedness_boundary_values<UW, false>()) {
+        SInt<UW + 1> const widened(u);
+        DynUInt const du(u);
+        for (auto const& s : mixed_signedness_boundary_values<SW, true>()) {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << "u=" << u.to_decimal_string() << " s=" << s.to_decimal_string()
+            );
+            DynSInt const ds(s);
+            check(u + s, widened + s, du + ds);
+            check(s + u, s + widened, ds + du);
+            check(u - s, widened - s, du - ds);
+            check(s - u, s - widened, ds - du);
+            check(u * s, widened * s, du * ds);
+            check(s * u, s * widened, ds * du);
+            if (s != SInt<SW>{}) {
+                check(u / s, widened / s, du / ds);
+                check(u % s, widened % s, du % ds);
+            } else {
+                EXPECT_THROW(u / s, std::domain_error);
+                EXPECT_THROW(u % s, std::domain_error);
+                EXPECT_THROW(du / ds, std::domain_error);
+                EXPECT_THROW(du % ds, std::domain_error);
+            }
+            if (u != UInt<UW>{}) {
+                check(s / u, s / widened, ds / du);
+                check(s % u, s % widened, ds % du);
+            } else {
+                EXPECT_THROW(s / u, std::domain_error);
+                EXPECT_THROW(s % u, std::domain_error);
+                EXPECT_THROW(ds / du, std::domain_error);
+                EXPECT_THROW(ds % du, std::domain_error);
+            }
+        }
+    }
+}
+
+template <size_t UW>
+void check_mixed_signedness_across_storage_tiers() {
+    check_mixed_signedness_matches_widened_operand<UW, 8>();
+    check_mixed_signedness_matches_widened_operand<UW, 63>();
+    check_mixed_signedness_matches_widened_operand<UW, 64>();
+    check_mixed_signedness_matches_widened_operand<UW, 65>();
+    check_mixed_signedness_matches_widened_operand<UW, 128>();
+    check_mixed_signedness_matches_widened_operand<UW, 129>();
+}
+
+TEST(DynInt, mixed_signedness_across_storage_tiers) {
+    check_mixed_signedness_across_storage_tiers<8>();
+    check_mixed_signedness_across_storage_tiers<63>();
+    check_mixed_signedness_across_storage_tiers<64>();
+    check_mixed_signedness_across_storage_tiers<65>();
+    check_mixed_signedness_across_storage_tiers<128>();
+    check_mixed_signedness_across_storage_tiers<129>();
 }
 
 // LCOV_EXCL_BR_STOP

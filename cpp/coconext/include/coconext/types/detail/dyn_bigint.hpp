@@ -775,11 +775,41 @@ class DynInt {
         );
     }
 
+    template <bool OtherSigned>
+    DynInt& operator+=(DynInt<OtherSigned> const& rhs) {
+        if (is_native()) {
+            storage_.native_ = native_from_logical_bits(storage_.native_ + rhs.low_word());
+        } else {
+            NativeBuffer buffer{};
+            WordSpan dst{heap_words(), physical_width()};
+            add_extended<SignedRepresentation, OtherSigned>(
+                dst, dst, rhs.physical_cref(buffer)
+            );
+            canonicalize_padding_bits();
+        }
+        return *this;
+    }
+
+    template <bool OtherSigned>
+    DynInt& operator-=(DynInt<OtherSigned> const& rhs) {
+        if (is_native()) {
+            storage_.native_ = native_from_logical_bits(storage_.native_ - rhs.low_word());
+        } else {
+            NativeBuffer buffer{};
+            WordSpan dst{heap_words(), physical_width()};
+            sub_extended<SignedRepresentation, OtherSigned>(
+                dst, dst, rhs.physical_cref(buffer)
+            );
+            canonicalize_padding_bits();
+        }
+        return *this;
+    }
+
     template <bool Sa, bool Sb>
     static DynInt arithmetic(
         DynInt<Sa> const& a, DynInt<Sb> const& b, size_t result_width, char operation
     ) {
-        static_assert(Sa == Sb);
+        static_assert(Sa == Sb || SignedRepresentation);
         DynInt result(result_width);
         if (a.is_native() && b.is_native()) {
             if (result.is_native()) {
@@ -787,15 +817,8 @@ class DynInt {
                     // The growing result width makes these operations
                     // representable in NativeSInt, so native signed arithmetic
                     // cannot overflow here.
-                    NativeSInt lhs;
-                    NativeSInt rhs;
-                    if constexpr (Sa) {
-                        lhs = static_cast<NativeSInt>(a.storage_.native_);
-                        rhs = static_cast<NativeSInt>(b.storage_.native_);
-                    } else {
-                        lhs = static_cast<NativeSInt>(a.logical_native_value());
-                        rhs = static_cast<NativeSInt>(b.logical_native_value());
-                    }
+                    NativeSInt lhs = a.template extended_native_value<NativeSInt>();
+                    NativeSInt rhs = b.template extended_native_value<NativeSInt>();
                     if (operation == '+') {
                         result.storage_.native_ = static_cast<NativeUInt>(lhs + rhs);
                     } else if (operation == '-') {
@@ -818,15 +841,8 @@ class DynInt {
             }
 #if defined(__SIZEOF_INT128__)
             if constexpr (SignedRepresentation) {
-                __int128_t lhs;
-                __int128_t rhs;
-                if constexpr (Sa) {
-                    lhs = static_cast<NativeSInt>(a.storage_.native_);
-                    rhs = static_cast<NativeSInt>(b.storage_.native_);
-                } else {
-                    lhs = static_cast<__int128_t>(a.logical_native_value());
-                    rhs = static_cast<__int128_t>(b.logical_native_value());
-                }
+                __int128_t lhs = a.template extended_native_value<__int128_t>();
+                __int128_t rhs = b.template extended_native_value<__int128_t>();
                 if (operation == '+') {
                     result.assign_int128(lhs + rhs);
                 } else if (operation == '-') {
@@ -856,13 +872,11 @@ class DynInt {
         auto lhs = a.physical_cref(a_buffer);
         auto rhs = b.physical_cref(b_buffer);
         if (operation == '+') {
-            add_extended<Sa>(output, lhs, rhs);
+            add_extended<Sa, Sb>(output, lhs, rhs);
         } else if (operation == '-') {
-            sub_extended<Sa>(output, lhs, rhs);
-        } else if constexpr (Sa) {
-            multiply_signed(output, lhs, rhs);
+            sub_extended<Sa, Sb>(output, lhs, rhs);
         } else {
-            multiply_unsigned(output, lhs, rhs);
+            multiply_extended<Sa, Sb>(output, lhs, rhs);
         }
         result.finish_output(result_buffer);
         return result;
@@ -884,9 +898,41 @@ class DynInt {
         return divmod(rhs).second;
     }
 
-    static std::pair<DynInt, DynInt> divide(DynInt const& a, DynInt const& b, bool modulo) {
+    template <bool Sa, bool Sb>
+    static std::pair<DynInt, DynInt> divide(
+        DynInt<Sa> const& a, DynInt<Sb> const& b, bool modulo
+    ) {
+        static_assert(Sa == Sb ? Sa == SignedRepresentation : SignedRepresentation);
+        size_t const quotient_width = a.width_ + ((Sa && !Sb) ? 0 : 1);
+        // The remainder of a signed dividend and an unsigned divisor has a magnitude of up
+        // to b.width_ bits and a sign.
+        size_t const remainder_width = b.width_ + ((Sa && !Sb) ? 1 : 0);
         if (a.is_native() && b.is_native()) {
-            if constexpr (SignedRepresentation) {
+            if constexpr (Sa != Sb) {
+                assert(!modulo);
+                NativeUInt lhs = a.template extended_native_value<NativeUInt>();
+                NativeUInt rhs = b.template extended_native_value<NativeUInt>();
+                bool lhs_negative = false;
+                bool rhs_negative = false;
+                if constexpr (Sa) {
+                    lhs_negative = static_cast<NativeSInt>(lhs) < 0;
+                    if (lhs_negative) {
+                        lhs = NativeUInt{0} - lhs;
+                    }
+                } else {
+                    rhs_negative = static_cast<NativeSInt>(rhs) < 0;
+                    if (rhs_negative) {
+                        rhs = NativeUInt{0} - rhs;
+                    }
+                }
+                if (rhs == 0) {
+                    throw std::domain_error("Division by zero");
+                }
+                return {
+                    from_magnitude(lhs / rhs, lhs_negative != rhs_negative, quotient_width),
+                    from_magnitude(lhs % rhs, lhs_negative, remainder_width)
+                };
+            } else if constexpr (SignedRepresentation) {
                 NativeSInt lhs = static_cast<NativeSInt>(a.storage_.native_);
                 NativeSInt rhs = static_cast<NativeSInt>(b.storage_.native_);
                 if (rhs == 0) {
@@ -916,18 +962,21 @@ class DynInt {
         }
         size_t lhs_limbs = a.num_words() * limbs_per_word;
         size_t rhs_limbs = b.num_words() * limbs_per_word;
-        DynInt quotient(a.width_ + 1);
-        DynInt remainder(b.width_);
+        DynInt quotient(quotient_width);
+        DynInt remainder(remainder_width);
         OwnedDivScratch scratch = make_owned_div_scratch(lhs_limbs, rhs_limbs);
         NativeBuffer quotient_buffer{};
         NativeBuffer remainder_buffer{};
-        NativeBuffer a_buffer{};
-        NativeBuffer b_buffer{};
+        typename DynInt<Sa>::NativeBuffer a_buffer{};
+        typename DynInt<Sb>::NativeBuffer b_buffer{};
         auto quotient_view = quotient.physical_mut(quotient_buffer);
         auto remainder_view = remainder.physical_mut(remainder_buffer);
         auto lhs = a.physical_cref(a_buffer);
         auto rhs = b.physical_cref(b_buffer);
-        if constexpr (SignedRepresentation) {
+        if constexpr (Sa != Sb) {
+            assert(!modulo);
+            divide_signed<Sa, Sb>(quotient_view, remainder_view, lhs, rhs, scratch.view);
+        } else if constexpr (SignedRepresentation) {
             if (modulo) {
                 divide_modulo(quotient_view, remainder_view, lhs, rhs, scratch.view);
             } else {
@@ -1020,6 +1069,33 @@ class DynInt {
     }
 
     NativeUInt logical_native_value() const { return storage_.native_ & native_mask(); }
+
+    template <typename Target>
+    Target extended_native_value() const {
+        if constexpr (SignedRepresentation) {
+            return static_cast<Target>(static_cast<NativeSInt>(storage_.native_));
+        } else {
+            return static_cast<Target>(logical_native_value());
+        }
+    }
+
+    static DynInt from_magnitude(NativeUInt magnitude, bool negative, size_t width)
+        requires SignedRepresentation
+    {
+        DynInt result(width);
+        NativeUInt const low = negative ? NativeUInt{0} - magnitude : magnitude;
+        if (result.is_native()) {
+            result.storage_.native_ = low;
+        } else {
+            auto words = result.heap_words();
+            words[0] = low;
+            Word const extension = negative && magnitude != 0 ? ~Word{0} : Word{0};
+            for (size_t i = 1; i < words.size(); ++i) {
+                words[i] = extension;
+            }
+        }
+        return result;
+    }
 
     template <typename IntT>
     static NativeUInt native_from_value(IntT value) {
@@ -1249,6 +1325,37 @@ inline DynUInt operator/(DynUInt const& a, DynUInt const& b) { return a.divrem(b
 inline DynSInt operator/(DynSInt const& a, DynSInt const& b) { return a.divrem(b).first; }
 inline DynUInt operator%(DynUInt const& a, DynUInt const& b) { return a.divrem(b).second; }
 inline DynSInt operator%(DynSInt const& a, DynSInt const& b) { return a.divrem(b).second; }
+
+inline DynSInt operator+(DynUInt const& a, DynSInt const& b) {
+    return DynSInt::arithmetic(a, b, std::max(a.size() + 1, b.size()) + 1, '+');
+}
+inline DynSInt operator+(DynSInt const& a, DynUInt const& b) {
+    return DynSInt::arithmetic(a, b, std::max(a.size(), b.size() + 1) + 1, '+');
+}
+inline DynSInt operator-(DynUInt const& a, DynSInt const& b) {
+    return DynSInt::arithmetic(a, b, std::max(a.size() + 1, b.size()) + 1, '-');
+}
+inline DynSInt operator-(DynSInt const& a, DynUInt const& b) {
+    return DynSInt::arithmetic(a, b, std::max(a.size(), b.size() + 1) + 1, '-');
+}
+inline DynSInt operator*(DynUInt const& a, DynSInt const& b) {
+    return DynSInt::arithmetic(a, b, a.size() + b.size(), '*');
+}
+inline DynSInt operator*(DynSInt const& a, DynUInt const& b) {
+    return DynSInt::arithmetic(a, b, a.size() + b.size(), '*');
+}
+inline DynSInt operator/(DynUInt const& a, DynSInt const& b) {
+    return DynSInt::divide(a, b, false).first;
+}
+inline DynSInt operator/(DynSInt const& a, DynUInt const& b) {
+    return DynSInt::divide(a, b, false).first;
+}
+inline DynSInt operator%(DynUInt const& a, DynSInt const& b) {
+    return DynSInt::divide(a, b, false).second;
+}
+inline DynSInt operator%(DynSInt const& a, DynUInt const& b) {
+    return DynSInt::divide(a, b, false).second;
+}
 
 inline DynSInt operator-(DynSInt const& a) { return DynSInt::growing_negate(a); }
 inline DynSInt operator-(DynUInt const& a) { return DynSInt::growing_negate(a); }

@@ -574,65 +574,84 @@ inline DynSigned operator-(DynUnsigned const& lhs, DynUnsigned const& rhs) {
 
 // DynUnsigned X DynSigned binary operators
 inline DynSigned operator+(DynUnsigned const& lhs, DynSigned const& rhs) {
-    return (+lhs) + rhs;
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) + storage(rhs));
 }
 
 inline DynSigned operator-(DynUnsigned const& lhs, DynSigned const& rhs) {
-    return (+lhs) - rhs;
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) - storage(rhs));
 }
 
 inline DynSigned operator*(DynUnsigned const& lhs, DynSigned const& rhs) {
-    return (+lhs) * rhs;
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) * storage(rhs));
 }
 
 inline DynSigned operator/(DynUnsigned const& lhs, DynSigned const& rhs) {
-    return (+lhs) / rhs;
+    require_downto_operands(lhs.range(), rhs.range());
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return DynSigned(storage(lhs) / storage(rhs));
 }
 
 inline DynSigned operator%(DynUnsigned const& lhs, DynSigned const& rhs) {
-    return (+lhs) % rhs;
+    require_downto_operands(lhs.range(), rhs.range());
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return DynSigned(storage(lhs) % storage(rhs), rhs.range());
 }
 
 // DynSigned X DynUnsigned binary operators
 inline DynSigned operator+(DynSigned const& lhs, DynUnsigned const& rhs) {
-    return lhs + (+rhs);
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) + storage(rhs));
 }
 
 inline DynSigned operator-(DynSigned const& lhs, DynUnsigned const& rhs) {
-    return lhs - (+rhs);
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) - storage(rhs));
 }
 
 inline DynSigned operator*(DynSigned const& lhs, DynUnsigned const& rhs) {
-    return lhs * (+rhs);
+    require_downto_operands(lhs.range(), rhs.range());
+    return DynSigned(storage(lhs) * storage(rhs));
 }
 
 inline DynSigned operator/(DynSigned const& lhs, DynUnsigned const& rhs) {
-    return lhs / (+rhs);
+    require_downto_operands(lhs.range(), rhs.range());
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return DynSigned(storage(lhs) / storage(rhs));
 }
 
 inline DynSigned operator%(DynSigned const& lhs, DynUnsigned const& rhs) {
-    return lhs % (+rhs);
+    require_downto_operands(lhs.range(), rhs.range());
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return DynSigned(storage(lhs) % storage(rhs));
 }
 
 // DynUnsigned X DynSigned compound operators
 inline DynUnsigned& operator+=(DynUnsigned& lhs, DynSigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto result = DynSInt(storage(lhs), lhs.size()) + storage(rhs);
-    lhs.value_ = DynUInt(result, lhs.size());
+    lhs.value_ += storage(rhs);
     return lhs;
 }
 
 inline DynUnsigned& operator-=(DynUnsigned& lhs, DynSigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto result = DynSInt(storage(lhs), lhs.size()) - storage(rhs);
-    lhs.value_ = DynUInt(result, lhs.size());
+    lhs.value_ -= storage(rhs);
     return lhs;
 }
 
 inline DynUnsigned& operator*=(DynUnsigned& lhs, DynSigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto result = DynSInt(storage(lhs), lhs.size()) * storage(rhs);
-    lhs.value_ = DynUInt(result, lhs.size());
+    lhs.value_ = DynUInt(storage(lhs) * storage(rhs), lhs.size());
     return lhs;
 }
 
@@ -641,13 +660,7 @@ inline DynUnsigned& operator/=(DynUnsigned& lhs, DynSigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-
-    size_t safe_width = std::max(lhs.size() + 1, rhs.size());
-    auto lhs_positive = DynSInt(storage(lhs), safe_width);
-
-    auto quotient = lhs_positive / storage(rhs);
-    lhs.value_ = DynUInt(quotient, lhs.size());
-
+    lhs.value_ = DynUInt(storage(lhs) / storage(rhs), lhs.size());
     return lhs;
 }
 
@@ -656,38 +669,26 @@ inline DynUnsigned& operator%=(DynUnsigned& lhs, DynSigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-
-    size_t safe_width = std::max(lhs.size() + 1, rhs.size());
-    auto lhs_positive = DynSInt(storage(lhs), safe_width);
-
-    auto remainder = lhs_positive % storage(rhs);
-    lhs.value_ = DynUInt(remainder, lhs.size());
-
+    lhs.value_ = DynUInt(storage(lhs) % storage(rhs), lhs.size());
     return lhs;
 }
 
 // DynSigned X DynUnsigned compound operators
 inline DynSigned& operator+=(DynSigned& lhs, DynUnsigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto rhs_positive = DynSInt(storage(rhs), rhs.size() + 1);
-    auto result = storage(lhs) + rhs_positive;
-    lhs.value_ = DynSInt(result, lhs.size());
+    lhs.value_ += storage(rhs);
     return lhs;
 }
 
 inline DynSigned& operator-=(DynSigned& lhs, DynUnsigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto rhs_positive = DynSInt(storage(rhs), rhs.size() + 1);
-    auto result = storage(lhs) - rhs_positive;
-    lhs.value_ = DynSInt(result, lhs.size());
+    lhs.value_ -= storage(rhs);
     return lhs;
 }
 
 inline DynSigned& operator*=(DynSigned& lhs, DynUnsigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    auto rhs_positive = DynSInt(storage(rhs), rhs.size() + 1);
-    auto result = storage(lhs) * rhs_positive;
-    lhs.value_ = DynSInt(result, lhs.size());
+    lhs.value_ = DynSInt(storage(lhs) * storage(rhs), lhs.size());
     return lhs;
 }
 
@@ -696,14 +697,7 @@ inline DynSigned& operator/=(DynSigned& lhs, DynUnsigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-
-    size_t safe_width = std::max(lhs.size() + 1, rhs.size());
-    auto lhs_ext = DynSInt(storage(lhs), safe_width);
-    auto rhs_positive = DynSInt(storage(rhs), rhs.size() + 1);
-
-    auto quotient = lhs_ext / rhs_positive;
-    lhs.value_ = DynSInt(quotient, lhs.size());
-
+    lhs.value_ = DynSInt(storage(lhs) / storage(rhs), lhs.size());
     return lhs;
 }
 
@@ -712,15 +706,7 @@ inline DynSigned& operator%=(DynSigned& lhs, DynUnsigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-
-    size_t safe_width = std::max(lhs.size(), rhs.size()) + 1;
-
-    auto lhs_ext = DynSInt(storage(lhs), safe_width);
-    auto rhs_positive = DynSInt(storage(rhs), safe_width);
-
-    auto remainder = lhs_ext % rhs_positive;
-    lhs.value_ = DynSInt(remainder, lhs.size());
-
+    lhs.value_ = DynSInt(storage(lhs) % storage(rhs), lhs.size());
     return lhs;
 }
 

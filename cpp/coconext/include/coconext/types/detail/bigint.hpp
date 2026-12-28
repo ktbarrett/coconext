@@ -237,6 +237,18 @@ class Int {
         return storage_ & logical_mask;
     }
 
+    template <typename Target>
+    constexpr Target extended_native_value() const
+        requires(!is_wide && W > 0)
+    {
+        if constexpr (SignedRepresentation) {
+            using SignedIntType = typename as_signed<IntType>::type;
+            return static_cast<Target>(static_cast<SignedIntType>(storage_));
+        } else {
+            return static_cast<Target>(storage_);
+        }
+    }
+
     constexpr WordConstSpan logical_wide_cref() const
         requires is_wide
     {
@@ -1216,21 +1228,17 @@ class Int {
 
     template <size_t Wa, bool Sa, size_t Wb, bool Sb>
     static constexpr Int arithmetic(Int<Wa, Sa> const& a, Int<Wb, Sb> const& b, char op) {
-        static_assert(Sa == Sb);
+        static_assert(Sa == Sb || SignedRepresentation);
         Int result;
         if constexpr (
             W > 0 && Wa > 0 && Wb > 0 && !is_wide && !Int<Wa, Sa>::is_wide
             && !Int<Wb, Sb>::is_wide
         )
         {
-            if constexpr (Sa) {
+            if constexpr (Sa || Sb) {
                 using ResultSigned = typename as_signed<IntType>::type;
-                using A_Signed = typename as_signed<typename Int<Wa, Sa>::IntType>::type;
-                using B_Signed = typename as_signed<typename Int<Wb, Sb>::IntType>::type;
-                ResultSigned lhs =
-                    static_cast<ResultSigned>(static_cast<A_Signed>(a.storage_));
-                ResultSigned rhs =
-                    static_cast<ResultSigned>(static_cast<B_Signed>(b.storage_));
+                ResultSigned lhs = a.template extended_native_value<ResultSigned>();
+                ResultSigned rhs = b.template extended_native_value<ResultSigned>();
                 if (op == '+') {
                     result.storage_ = static_cast<IntType>(lhs + rhs);
                 } else if (op == '-') {
@@ -1258,13 +1266,11 @@ class Int {
         auto av = a.physical_wide_cref(a_buffer);
         auto bv = b.physical_wide_cref(b_buffer);
         if (op == '+') {
-            add_extended<Sa>(out, av, bv);
+            add_extended<Sa, Sb>(out, av, bv);
         } else if (op == '-') {
-            sub_extended<Sa>(out, av, bv);
-        } else if constexpr (Sa) {
-            multiply_signed(out, av, bv);
+            sub_extended<Sa, Sb>(out, av, bv);
         } else {
-            multiply_unsigned(out, av, bv);
+            multiply_extended<Sa, Sb>(out, av, bv);
         }
         result.finish_output(result_buffer);
         return result;
@@ -1292,21 +1298,55 @@ class Int {
     }
 
     template <size_t Wa, bool Sa, size_t Wb, bool Sb>
-    static constexpr std::pair<Int, Int<Wb, SignedRepresentation>> divide(
-        Int<Wa, Sa> const& a, Int<Wb, Sb> const& b, bool modulo
-    ) {
-        static_assert(Sa == Sb && Sa == SignedRepresentation);
+    static constexpr auto divide(Int<Wa, Sa> const& a, Int<Wb, Sb> const& b, bool modulo) {
+        static_assert(Sa == Sb ? Sa == SignedRepresentation : SignedRepresentation);
+        // The remainder of a signed dividend and an unsigned divisor has a magnitude of up
+        // to Wb bits and a sign.
+        using Remainder = Int<Wb + ((Sa && !Sb) ? 1 : 0), SignedRepresentation>;
+        using Result = std::pair<Int, Remainder>;
         if constexpr (
-            Wa > 0 && Wb > 0 && !is_wide && !Int<Wb, SignedRepresentation>::is_wide
-            && !Int<Wa, Sa>::is_wide && !Int<Wb, Sb>::is_wide
+            Wa > 0 && Wb > 0 && !is_wide && !Remainder::is_wide && !Int<Wa, Sa>::is_wide
+            && !Int<Wb, Sb>::is_wide
         )
         {
             Int quotient;
-            Int<Wb, SignedRepresentation> remainder;
+            Remainder remainder;
             constexpr size_t common_width =
                 std::max(Int<Wa, Sa>::physical_width, Int<Wb, Sb>::physical_width);
             using CommonUnsigned = typename IntTypePicker<common_width>::type;
-            if constexpr (SignedRepresentation) {
+            if constexpr (Sa != Sb) {
+                assert(!modulo);
+                using CommonSigned = typename as_signed<CommonUnsigned>::type;
+                bool lhs_negative = false;
+                bool rhs_negative = false;
+                CommonUnsigned lhs = a.template extended_native_value<CommonUnsigned>();
+                CommonUnsigned rhs = b.template extended_native_value<CommonUnsigned>();
+                if constexpr (Sa) {
+                    lhs_negative = static_cast<CommonSigned>(lhs) < 0;
+                    if (lhs_negative) {
+                        lhs = static_cast<CommonUnsigned>(CommonUnsigned{0} - lhs);
+                    }
+                } else {
+                    rhs_negative = static_cast<CommonSigned>(rhs) < 0;
+                    if (rhs_negative) {
+                        rhs = static_cast<CommonUnsigned>(CommonUnsigned{0} - rhs);
+                    }
+                }
+                if (rhs == 0) {
+                    throw std::domain_error("Division by zero");
+                }
+                quotient.storage_ = static_cast<IntType>(lhs / rhs);
+                if (lhs_negative != rhs_negative) {
+                    quotient.storage_ =
+                        static_cast<IntType>(IntType{0} - quotient.storage_);
+                }
+                using RemainderInt = typename Remainder::IntType;
+                remainder.storage_ = static_cast<RemainderInt>(lhs % rhs);
+                if (lhs_negative) {
+                    remainder.storage_ =
+                        static_cast<RemainderInt>(RemainderInt{0} - remainder.storage_);
+                }
+            } else if constexpr (SignedRepresentation) {
                 using CommonSigned = typename as_signed<CommonUnsigned>::type;
                 using A_Signed = typename as_signed<typename Int<Wa, Sa>::IntType>::type;
                 using B_Signed = typename as_signed<typename Int<Wb, Sb>::IntType>::type;
@@ -1330,9 +1370,7 @@ class Int {
                     }
                     quotient.storage_ = static_cast<IntType>(quotient_value);
                     remainder.storage_ =
-                        static_cast<typename Int<Wb, SignedRepresentation>::IntType>(
-                            remainder_value
-                        );
+                        static_cast<typename Remainder::IntType>(remainder_value);
                 }
             } else {
                 CommonUnsigned lhs = static_cast<CommonUnsigned>(a.storage_);
@@ -1341,19 +1379,18 @@ class Int {
                     throw std::domain_error("Division by zero");
                 }
                 quotient.storage_ = static_cast<IntType>(lhs / rhs);
-                remainder.storage_ =
-                    static_cast<typename Int<Wb, SignedRepresentation>::IntType>(lhs % rhs);
+                remainder.storage_ = static_cast<typename Remainder::IntType>(lhs % rhs);
             }
-            return {quotient, remainder};
+            return Result{quotient, remainder};
         }
         constexpr size_t lhs_limbs =
             (Int<Wa, Sa>::physical_width + word_bits - 1) / word_bits * limbs_per_word;
         constexpr size_t rhs_limbs =
             (Int<Wb, Sb>::physical_width + word_bits - 1) / word_bits * limbs_per_word;
         Int quotient;
-        Int<Wb, SignedRepresentation> remainder;
+        Remainder remainder;
         NativeBuffer quotient_buffer{};
-        typename Int<Wb, SignedRepresentation>::NativeBuffer remainder_buffer{};
+        typename Remainder::NativeBuffer remainder_buffer{};
         typename Int<Wa, Sa>::NativeBuffer a_buffer{};
         typename Int<Wb, Sb>::NativeBuffer b_buffer{};
         std::array<DivLimb, lhs_limbs + 1> u{};
@@ -1365,7 +1402,10 @@ class Int {
         auto remainder_view = remainder.physical_mut(remainder_buffer);
         auto av = a.physical_wide_cref(a_buffer);
         auto bv = b.physical_wide_cref(b_buffer);
-        if constexpr (SignedRepresentation) {
+        if constexpr (Sa != Sb) {
+            assert(!modulo);
+            divide_signed<Sa, Sb>(quotient_view, remainder_view, av, bv, scratch);
+        } else if constexpr (SignedRepresentation) {
             if (modulo) {
                 divide_modulo(quotient_view, remainder_view, av, bv, scratch);
             } else {
@@ -1376,7 +1416,7 @@ class Int {
         }
         quotient.finish_output(quotient_buffer);
         remainder.finish_output(remainder_buffer);
-        return {quotient, remainder};
+        return Result{quotient, remainder};
     }
 
   private:
@@ -1440,6 +1480,47 @@ constexpr UInt<Wb> operator%(UInt<Wa> const& a, UInt<Wb> const& b) {
 template <size_t Wa, size_t Wb>
 constexpr SInt<Wb> operator%(SInt<Wa> const& a, SInt<Wb> const& b) {
     return a.divrem(b).second;
+}
+
+template <size_t Wa, size_t Wb>
+constexpr SInt<std::max(Wa + 1, Wb) + 1> operator+(UInt<Wa> const& a, SInt<Wb> const& b) {
+    return SInt<std::max(Wa + 1, Wb) + 1>::arithmetic(a, b, '+');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<std::max(Wa, Wb + 1) + 1> operator+(SInt<Wa> const& a, UInt<Wb> const& b) {
+    return SInt<std::max(Wa, Wb + 1) + 1>::arithmetic(a, b, '+');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<std::max(Wa + 1, Wb) + 1> operator-(UInt<Wa> const& a, SInt<Wb> const& b) {
+    return SInt<std::max(Wa + 1, Wb) + 1>::arithmetic(a, b, '-');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<std::max(Wa, Wb + 1) + 1> operator-(SInt<Wa> const& a, UInt<Wb> const& b) {
+    return SInt<std::max(Wa, Wb + 1) + 1>::arithmetic(a, b, '-');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wa + Wb> operator*(UInt<Wa> const& a, SInt<Wb> const& b) {
+    return SInt<Wa + Wb>::arithmetic(a, b, '*');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wa + Wb> operator*(SInt<Wa> const& a, UInt<Wb> const& b) {
+    return SInt<Wa + Wb>::arithmetic(a, b, '*');
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wa + 1> operator/(UInt<Wa> const& a, SInt<Wb> const& b) {
+    return SInt<Wa + 1>::divide(a, b, false).first;
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wa> operator/(SInt<Wa> const& a, UInt<Wb> const& b) {
+    return SInt<Wa>::divide(a, b, false).first;
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wb> operator%(UInt<Wa> const& a, SInt<Wb> const& b) {
+    return SInt<Wa + 1>::divide(a, b, false).second;
+}
+template <size_t Wa, size_t Wb>
+constexpr SInt<Wb + 1> operator%(SInt<Wa> const& a, UInt<Wb> const& b) {
+    return SInt<Wa>::divide(a, b, false).second;
 }
 
 template <size_t W>

@@ -577,52 +577,87 @@ constexpr auto operator<=>(Signed<R> const& lhs, Signed<R> const& rhs) noexcept 
 
 template <Range R1, Range R2>
 constexpr auto operator+(Unsigned<R1> const& lhs, Signed<R2> const& rhs) {
-    return (+lhs) + rhs;
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res =
+        detail::int_downto_range(std::max(R1.length() + 1, R2.length()) + 1);
+    return Signed<R_res>(storage(lhs) + storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator-(Unsigned<R1> const& lhs, Signed<R2> const& rhs) {
-    return (+lhs) - rhs;
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res =
+        detail::int_downto_range(std::max(R1.length() + 1, R2.length()) + 1);
+    return Signed<R_res>(storage(lhs) - storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator*(Unsigned<R1> const& lhs, Signed<R2> const& rhs) {
-    return (+lhs) * rhs;
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res = detail::int_downto_range(R1.length() + R2.length());
+    return Signed<R_res>(storage(lhs) * storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator/(Unsigned<R1> const& lhs, Signed<R2> const& rhs) {
-    return (+lhs) / rhs;
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res = detail::int_downto_range(R1.length() + 1);
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return Signed<R_res>(storage(lhs) / storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator%(Unsigned<R1> const& lhs, Signed<R2> const& rhs) {
-    return (+lhs) % rhs;
+    require_downto_operands<R1, R2>();
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return Signed<R2>(storage(lhs) % storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator+(Signed<R1> const& lhs, Unsigned<R2> const& rhs) {
-    return lhs + (+rhs);
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res =
+        detail::int_downto_range(std::max(R1.length(), R2.length() + 1) + 1);
+    return Signed<R_res>(storage(lhs) + storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator-(Signed<R1> const& lhs, Unsigned<R2> const& rhs) {
-    return lhs - (+rhs);
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res =
+        detail::int_downto_range(std::max(R1.length(), R2.length() + 1) + 1);
+    return Signed<R_res>(storage(lhs) - storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator*(Signed<R1> const& lhs, Unsigned<R2> const& rhs) {
-    return lhs * (+rhs);
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res = detail::int_downto_range(R1.length() + R2.length());
+    return Signed<R_res>(storage(lhs) * storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator/(Signed<R1> const& lhs, Unsigned<R2> const& rhs) {
-    return lhs / (+rhs);
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res = detail::int_downto_range(R1.length());
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return Signed<R_res>(storage(lhs) / storage(rhs));
 }
 
 template <Range R1, Range R2>
 constexpr auto operator%(Signed<R1> const& lhs, Unsigned<R2> const& rhs) {
-    return lhs % (+rhs);
+    require_downto_operands<R1, R2>();
+    constexpr Range R_res = detail::int_downto_range(R2.length() + 1);
+    if (!static_cast<bool>(rhs)) {
+        throw std::domain_error("Division by zero");
+    }
+    return Signed<R_res>(storage(lhs) % storage(rhs));
 }
 
 template <Range R>
