@@ -859,12 +859,12 @@ constexpr void sub_assign(WordSpan dst, WordConstSpan rhs) {
     clear_unused_bits(dst);
 }
 
-template <bool SignedOperands>
+template <bool LhsSigned, bool RhsSigned = LhsSigned>
 constexpr void add_extended(WordSpan dst, WordConstSpan lhs, WordConstSpan rhs) {
     Word carry = 0;
     for (size_t i = 0; i < dst.num_words(); ++i) {
-        Word a = extended_word(lhs, i, SignedOperands);
-        Word b = extended_word(rhs, i, SignedOperands);
+        Word a = extended_word(lhs, i, LhsSigned);
+        Word b = extended_word(rhs, i, RhsSigned);
         Word sum = a + b;
         Word next_carry = sum < a;
         Word with_carry = sum + carry;
@@ -875,12 +875,12 @@ constexpr void add_extended(WordSpan dst, WordConstSpan lhs, WordConstSpan rhs) 
     clear_unused_bits(dst);
 }
 
-template <bool SignedOperands>
+template <bool LhsSigned, bool RhsSigned = LhsSigned>
 constexpr void sub_extended(WordSpan dst, WordConstSpan lhs, WordConstSpan rhs) {
     Word borrow = 0;
     for (size_t i = 0; i < dst.num_words(); ++i) {
-        Word a = extended_word(lhs, i, SignedOperands);
-        Word b = extended_word(rhs, i, SignedOperands);
+        Word a = extended_word(lhs, i, LhsSigned);
+        Word b = extended_word(rhs, i, RhsSigned);
         Word difference = a - b;
         Word next_borrow = a < b;
         Word with_borrow = difference - borrow;
@@ -1060,12 +1060,13 @@ constexpr void subtract_shifted(WordSpan dst, WordConstSpan rhs, size_t shift) {
     clear_unused_bits(dst);
 }
 
-constexpr void multiply_signed(WordSpan dst, WordConstSpan lhs, WordConstSpan rhs) {
+template <bool LhsSigned, bool RhsSigned>
+constexpr void multiply_extended(WordSpan dst, WordConstSpan lhs, WordConstSpan rhs) {
     multiply_unsigned(dst, lhs, rhs);
-    if (is_negative(lhs)) {
+    if (LhsSigned && is_negative(lhs)) {
         subtract_shifted(dst, rhs, lhs.bit_width());
     }
-    if (is_negative(rhs)) {
+    if (RhsSigned && is_negative(rhs)) {
         subtract_shifted(dst, lhs, rhs.bit_width());
     }
 }
@@ -1114,7 +1115,9 @@ constexpr void divide_unsigned(
     clear_unused_bits(remainder);
 }
 
-// Truncating signed division. The remainder follows the dividend's sign.
+// Truncating division with a signed result. The remainder follows the dividend's sign. An
+// operand that is not signed is read as a magnitude.
+template <bool LhsSigned = true, bool RhsSigned = true>
 constexpr void divide_signed(
     WordSpan quotient,
     WordSpan remainder,
@@ -1122,8 +1125,8 @@ constexpr void divide_signed(
     WordConstSpan rhs,
     DivideScratch scratch
 ) {
-    bool lhs_negative = is_negative(lhs);
-    bool rhs_negative = is_negative(rhs);
+    bool lhs_negative = LhsSigned && is_negative(lhs);
+    bool rhs_negative = RhsSigned && is_negative(rhs);
 
     unsigned lhs_limbs = load_divide_operand(
         lhs.data(),

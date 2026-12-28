@@ -142,6 +142,32 @@ TEST(TestSigned, ArithmeticOperators) {
     auto mixed_sum = u + s2;
     static_assert(std::is_same_v<decltype(mixed_sum), Signed<10>>);
     EXPECT_EQ(static_cast<int>(mixed_sum), 5);
+
+    static_assert(std::is_same_v<decltype(s2 - u), Signed<10>>);
+    static_assert(std::is_same_v<decltype(u * s2), Signed<13>>);
+    static_assert(std::is_same_v<decltype(u / s2), Signed<9>>);
+    static_assert(std::is_same_v<decltype(s2 / u), Signed<5>>);
+    static_assert(std::is_same_v<decltype(u % s2), Signed<5>>);
+    static_assert(std::is_same_v<decltype(s2 % u), Signed<9>>);
+    EXPECT_EQ(static_cast<int>(s2 - u), -15);
+    EXPECT_EQ(static_cast<int>(Unsigned<8>(255) * Signed<5>(-16)), -4080);
+    EXPECT_EQ(static_cast<int>(Unsigned<8>(255) / Signed<5>(-1)), -255);
+    EXPECT_EQ(static_cast<int>(Signed<5>(-16) / Unsigned<8>(1)), -16);
+    EXPECT_EQ(static_cast<int>(Unsigned<8>(255) % Signed<5>(-16)), 15);
+    EXPECT_EQ(static_cast<int>(Signed<5>(-16) % Unsigned<8>(255)), -16);
+    EXPECT_THROW(u / Signed<5>(0), std::domain_error);
+    EXPECT_THROW(s2 % Unsigned<8>(0), std::domain_error);
+
+    static_assert((Unsigned<8>(255) * Signed<8>(-128)) == Signed<16>(-32640));
+    static_assert((Unsigned<8>(255) / Signed<8>(-1)) == Signed<9>(-255));
+    static_assert((Signed<8>(-128) % Unsigned<8>(255)) == Signed<9>(-128));
+    static_assert(
+        (Unsigned<64>(~0ULL) + Signed<64>(-1)) == Signed<66>(Unsigned<64>(~0ULL - 1))
+    );
+    static_assert((Unsigned<64>(~0ULL) / Signed<64>(-1)) == -Unsigned<64>(~0ULL));
+    static_assert((Unsigned<130>(7) * Signed<130>(-3)) == Signed<260>(-21));
+    static_assert((Signed<130>(-22) / Unsigned<130>(3)) == Signed<130>(-7));
+    static_assert((Signed<130>(-22) % Unsigned<130>(3)) == Signed<131>(-1));
 }
 
 TEST(SignedMixedSignednessTest, CompoundAssignmentOperators) {
