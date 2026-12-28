@@ -548,8 +548,6 @@ TEST(DynFixed, MixedAndNativeArithmetic) {
     EXPECT_DOUBLE_EQ(static_cast<double>(u + unsigned_integer), 7.25);
     EXPECT_DOUBLE_EQ(static_cast<double>(u + signed_integer), 3.25);
     EXPECT_DOUBLE_EQ(static_cast<double>(signed_integer + u), 3.25);
-    EXPECT_DOUBLE_EQ(static_cast<double>(s + 2), -0.5);
-    EXPECT_DOUBLE_EQ(static_cast<double>(2 + s), -0.5);
 
     DynUfixed compound_u(5.25, range);
     compound_u += unsigned_integer;

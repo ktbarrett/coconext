@@ -33,3 +33,4 @@ Reason: `numeric_std` gives questionable results here (`TO_INTEGER` of a null ve
 
 - SystemVerilog-style wrap to the context width on assignment. It loses bits silently at each assignment.
 - Unbounded integers that grow as needed. Storage of intermediate values would be unpredictable; with the width in the type, the storage of each value is known.
+- Native integer operands in binary arithmetic (`DynSfixed + int`). A native integer has no range, so the range of the result would come from the width of the C++ integer type, which the caller cannot see or choose.

@@ -1301,65 +1301,6 @@ Fixed& operator%=(Fixed& lhs, Integer const& rhs) {
     return lhs;
 }
 
-template <NativeInteger T>
-auto native_as_fixed(T value) {
-    bool negative = false;
-    auto magnitude = dyn_fixed_detail::native_magnitude(value, negative);
-    Range const range = int_downto_range(magnitude.size());
-    if constexpr (std::numeric_limits<T>::is_signed) {
-        return DynSfixed(
-            DynSInt(
-                negative ? dyn_fixed_detail::wrapped_negate(magnitude) : magnitude,
-                magnitude.size()
-            ),
-            range
-        );
-    } else {
-        return DynUfixed(std::move(magnitude), range);
-    }
-}
-
-template <DynFixedOperand Fixed, NativeInteger Integer>
-auto operator+(Fixed const& lhs, Integer rhs) {
-    return lhs + native_as_fixed(rhs);
-}
-template <NativeInteger Integer, DynFixedOperand Fixed>
-auto operator+(Integer lhs, Fixed const& rhs) {
-    return native_as_fixed(lhs) + rhs;
-}
-template <DynFixedOperand Fixed, NativeInteger Integer>
-auto operator-(Fixed const& lhs, Integer rhs) {
-    return lhs - native_as_fixed(rhs);
-}
-template <NativeInteger Integer, DynFixedOperand Fixed>
-auto operator-(Integer lhs, Fixed const& rhs) {
-    return native_as_fixed(lhs) - rhs;
-}
-template <DynFixedOperand Fixed, NativeInteger Integer>
-auto operator*(Fixed const& lhs, Integer rhs) {
-    return lhs * native_as_fixed(rhs);
-}
-template <NativeInteger Integer, DynFixedOperand Fixed>
-auto operator*(Integer lhs, Fixed const& rhs) {
-    return native_as_fixed(lhs) * rhs;
-}
-template <DynFixedOperand Fixed, NativeInteger Integer>
-auto operator/(Fixed const& lhs, Integer rhs) {
-    return lhs / native_as_fixed(rhs);
-}
-template <NativeInteger Integer, DynFixedOperand Fixed>
-auto operator/(Integer lhs, Fixed const& rhs) {
-    return native_as_fixed(lhs) / rhs;
-}
-template <DynFixedOperand Fixed, NativeInteger Integer>
-auto operator%(Fixed const& lhs, Integer rhs) {
-    return lhs % native_as_fixed(rhs);
-}
-template <NativeInteger Integer, DynFixedOperand Fixed>
-auto operator%(Integer lhs, Fixed const& rhs) {
-    return native_as_fixed(lhs) % rhs;
-}
-
 inline DynSfixed abs(DynSfixed const& value) { return value.abs(); }
 
 }  // namespace coconext::types::detail
