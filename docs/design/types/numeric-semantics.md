@@ -17,6 +17,7 @@ The integer and fixed-point types follow VHDL `numeric_std` and `fixed_pkg`, not
   - `u % s`: `B` bits. `s % u`: `A + 1` bits.
 - `Ufixed` with `Sfixed` arithmetic gives `Sfixed`. The unsigned operand gets one more integer bit (unary `+`), and then the `Sfixed` rule applies.
 - The binary arithmetic operators take no native integers; the compound assignments (`+=`, ...) and the shift amounts do.
+- The dynamic compound assignments compute in place at the width of the left operand. `+=` and `-=` do not allocate, and `*=`, `/=`, and `%=` do not allocate up to 64 bits. A binary operator makes the grown value first, so `(a + b).resize(64)` allocates for 64-bit operands; the compound form is the one to use where that matters.
 - Division or modulo by zero throws `std::domain_error`.
 - Storage is sized by the width in the type. It never grows at run time.
 
@@ -43,4 +44,6 @@ Reason: `numeric_std` gives questionable results here (`TO_INTEGER` of a null ve
 - Unbounded integers that grow as needed. Storage of intermediate values would be unpredictable; with the width in the type, the storage of each value is known.
 - `Unsigned` with `Signed` as a compile error.
 - `Unsigned` with `Signed` multiply and divide by the rule of the explicit conversion (`Signed<A + 1>(u) op s`). The result has one more bit than any value needs. For example, `Unsigned<32> * Signed<32>` would have 65 bits and leave the 64-bit storage.
+- A wider inline buffer in `DynInt` (two words, or one 128-bit scalar), so that the results of 64-bit operands do not allocate. Two words beside the 64-bit scalar is a third storage form with its own code paths. One 128-bit scalar raises the alignment and the size of each value, and MSVC has no 128-bit integer.
+- Lazy binary operators, so that `(a + b).resize(n)` computes at `n` bits. `auto x = a + b` would then be an expression that holds references to its operands.
 - Native integer operands in binary arithmetic (`DynSfixed + int`). A native integer has no range, so the range of the result would come from the width of the C++ integer type, which the caller cannot see or choose.
