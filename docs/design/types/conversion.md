@@ -24,6 +24,7 @@
 - A range check in `as()` between two fixed-point types.
 - A dynamic constructor that takes the range of its source: it is a second spelling of `as()`.
 - A constructor of a numeric type from a binary string or from a range of `Bit`. The caller makes a bit container and calls `as()`.
+- An implicit `Bit` to `Logic` conversion, as an exception because it is total, lossless, and O(1). An element of a bit container is a `BitReference` proxy that converts to `Bit`, and C++ applies only one user-defined conversion, so `Logic l = bit` compiles but `Logic l = bits[i]` does not. A `Logic` conversion on the proxy makes each overload set on `Bit` and `Logic` ambiguous for a proxy argument (for example `bits[i] & bits[j]`).
 
 ## Open questions
 
