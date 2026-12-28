@@ -299,8 +299,7 @@ class Sfixed {
             "Sfixed with a null range has no integer representation; use default "
             "construction"
         );
-        constexpr size_t SourceW =
-            std::numeric_limits<T>::digits + (std::is_signed_v<T> ? 1 : 0);
+        constexpr size_t SourceW = native_bit_length<T>;
         if constexpr (std::is_signed_v<T>) {
             assign_signed_integer(SInt<SourceW>(v));
         } else {

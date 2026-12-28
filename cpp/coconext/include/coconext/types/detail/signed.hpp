@@ -411,45 +411,45 @@ class Signed {
 
     template <NativeInteger T>
     constexpr Signed& operator+=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this + Signed<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = SInt<R.length()>(value_ + native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Signed& operator-=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this - Signed<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = SInt<R.length()>(value_ - native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Signed& operator*=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this * Signed<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = SInt<R.length()>(value_ * native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Signed& operator/=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this / Signed<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = SInt<R.length()>(value_ / native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Signed& operator%=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this % Signed<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = SInt<R.length()>(value_ % native_operand(rhs));
         }
         return *this;
     }

@@ -393,7 +393,7 @@ class DynInt {
             throw std::domain_error("zero-width DynInt has no native integer value");
         }
 
-        constexpr size_t native_bits = sizeof(T) * CHAR_BIT;
+        constexpr size_t native_bits = native_bit_length<T>;
         constexpr bool target_signed = std::numeric_limits<T>::is_signed;
         bool negative = false;
         if constexpr (SignedRepresentation) {
@@ -1371,6 +1371,11 @@ Int<W, SignedRepresentation>::Int(DynInt<OtherSigned> const& other) {
 
 using DynUInt = DynInt<false>;
 using DynSInt = DynInt<true>;
+
+template <NativeInteger T>
+DynInt<std::is_signed_v<T>> dyn_native_operand(T value) {
+    return {value, native_bit_length<T>};
+}
 
 inline DynUInt operator+(DynUInt const& a, DynUInt const& b) {
     return DynUInt::arithmetic(a, b, std::max(a.size(), b.size()) + 1, '+');

@@ -417,7 +417,7 @@ class Int {
     constexpr T to_native_integer() const {
         static_assert(W > 0, "zero-width Int has no native integer value");
 
-        constexpr size_t native_bits = sizeof(T) * CHAR_BIT;
+        constexpr size_t native_bits = native_bit_length<T>;
         constexpr bool target_signed = std::numeric_limits<T>::is_signed;
         bool negative = false;
         if constexpr (SignedRepresentation) {
@@ -1428,6 +1428,11 @@ using UInt = Int<W, false>;
 
 template <size_t W>
 using SInt = Int<W, true>;
+
+template <NativeInteger T>
+constexpr Int<native_bit_length<T>, std::is_signed_v<T>> native_operand(T value) {
+    return value;
+}
 
 template <size_t W, bool LhsSigned, bool RhsSigned>
     requires(LhsSigned != RhsSigned)

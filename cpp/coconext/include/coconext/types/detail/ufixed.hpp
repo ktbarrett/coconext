@@ -342,8 +342,7 @@ class Ufixed {
 
     template <NativeInteger T>
     static constexpr auto integer_magnitude_operand(T value) {
-        constexpr size_t SourceW =
-            std::numeric_limits<T>::digits + (std::is_signed_v<T> ? 1 : 0);
+        constexpr size_t SourceW = native_bit_length<T>;
         UInt<SourceW> const source = [&] {
             if constexpr (std::is_signed_v<T>) {
                 return SInt<SourceW>(value).logical_bits();
@@ -532,11 +531,10 @@ class Ufixed {
             "Ufixed with a null range has no integer representation; use default "
             "construction"
         );
+        constexpr size_t SourceW = native_bit_length<T>;
         if constexpr (std::is_signed_v<T>) {
-            constexpr size_t SourceW = std::numeric_limits<T>::digits + 1;
             assign_signed_integer(SInt<SourceW>(v));
         } else {
-            constexpr size_t SourceW = std::numeric_limits<T>::digits;
             assign_unsigned_integer(UInt<SourceW>(v));
         }
     }
