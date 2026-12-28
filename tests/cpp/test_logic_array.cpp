@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1929,6 +1930,35 @@ TEST(TestBitArray, BitVectorToStringKeepsBitOrder) {
         EXPECT_EQ(to_string(Vector<Bit>(text)), text) << "width " << width;
         EXPECT_EQ(detail::storage(Vector<Bit>(text)).to_binary_string(), text);
     }
+}
+
+TEST(TestBitArray, BitVectorHashFollowsEquality) {
+    for (size_t width : {8, 64, 65, 130}) {
+        std::string text;
+        for (size_t i = 0; i < width; ++i) {
+            text += (i * 5 + i / 4) % 3 == 0 ? '1' : '0';
+        }
+        std::string other_text = text;
+        other_text.back() = other_text.back() == '0' ? '1' : '0';
+        auto const length = static_cast<Range::value_type>(width);
+        Vector<Bit> const a(text);
+        Vector<Bit> const same(text);
+        Vector<Bit> const other(other_text);
+        Vector<Bit> const moved(text, Range{0, Direction::TO, length - 1});
+        EXPECT_EQ(std::hash<Vector<Bit>>{}(a), std::hash<Vector<Bit>>{}(same));
+        std::unordered_set<Vector<Bit>> const set{a, same, other, moved};
+        EXPECT_EQ(set.size(), 3U) << "width " << width;
+    }
+}
+
+TEST(TestBitArray, StaticBitArrayHashFollowsEquality) {
+    std::string const text = std::string(65, '1') + std::string(65, '0');
+    BitArray<130> const a(text);
+    BitArray<130> const same(text);
+    BitArray<130> const other(std::string(130, '1'));
+    EXPECT_EQ(std::hash<BitArray<130>>{}(a), std::hash<BitArray<130>>{}(same));
+    std::unordered_set<BitArray<130>> const set{a, same, other};
+    EXPECT_EQ(set.size(), 2U);
 }
 
 TEST(TestBitArray, BitVectorStringReportsFirstInvalidCharacter) {

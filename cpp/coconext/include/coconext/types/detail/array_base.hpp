@@ -545,6 +545,14 @@ template <typename T, coconext::types::Range R>
 struct std::hash<coconext::types::detail::Array<T, R>> {
     size_t operator()(coconext::types::detail::Array<T, R> const& arr) const noexcept {
         size_t seed = typeid(coconext::types::detail::Array<T, R>).hash_code();
+        if constexpr (
+            coconext::types::detail::HasStorage<coconext::types::detail::Array<T, R>>
+        )
+        {
+            return coconext::types::detail::hash_mix(
+                seed, coconext::types::detail::storage(arr).hash_value()
+            );
+        }
         for (auto const& elem : arr) {
             seed = coconext::types::detail::hash_combine(seed, elem);
         }
@@ -559,6 +567,11 @@ struct std::hash<coconext::types::Vector<T>> {
         seed = coconext::types::detail::hash_mix(
             seed, hash<coconext::types::Range>{}(arr.range())
         );
+        if constexpr (coconext::types::detail::HasStorage<coconext::types::Vector<T>>) {
+            return coconext::types::detail::hash_mix(
+                seed, coconext::types::detail::storage(arr).hash_value()
+            );
+        }
         for (auto const& elem : arr) {
             seed = coconext::types::detail::hash_combine(seed, elem);
         }
