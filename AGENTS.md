@@ -2,12 +2,18 @@
 
 coconext is a staging area for new cocotb features. It contains:
 
-- `cpp/coconext/`: the C++ library. The HDL value types are under `cpp/coconext/include/coconext/types/`, and the scheduler is beside them.
+- `cpp/coconext/`: the C++ library.
+   - `types/`: the HDL value types.
+   - `/`: the scheduler
+   - `/simulator/`: simulator-specific libraries
 - `cpp/coconext_nb/`: header-only nanobind helpers for user extension modules.
 - `cpp/gpi/`: cocotb's simulator interface (GPI) libraries.
 - `python/_pycoconext/`: the `_pycoconext` Python extension, which binds the C++ types. The generated stub is `python/_pycoconext.pyi`.
 - `python/coconext/`: the Python package. `python/cocotb/`, `python/cocotb_tools/`, and `python/cocotb_previews/` are cocotb, merged from upstream.
-- `tests/`: `tests/cpp` (gtest), `tests/python` (C++ extension tests), `tests/pytest` and `tests/integration_tests` (Python), and the simulator tests.
+- `tests/`: all tests
+   - `cpp/` (gtest),
+   - `python/` (C++ extension tests),
+   - `pytest/` and `tests/integration_tests` (Python)
 
 ## Design documents
 
