@@ -345,31 +345,36 @@ class DynUnsigned {
 
     template <NativeInteger T>
     DynUnsigned& operator+=(T const& rhs) {
-        *this += DynUnsigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ += dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynUnsigned& operator-=(T const& rhs) {
-        *this -= DynUnsigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ -= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynUnsigned& operator*=(T const& rhs) {
-        *this *= DynUnsigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ *= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynUnsigned& operator/=(T const& rhs) {
-        *this /= DynUnsigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ /= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynUnsigned& operator%=(T const& rhs) {
-        *this %= DynUnsigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ %= dyn_native_operand(rhs);
         return *this;
     }
 

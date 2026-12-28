@@ -38,7 +38,7 @@ class DynUfixed {
     template <NativeInteger T>
     T to_native_int() const {
         dyn_fixed_detail::require_numeric_range(range_);
-        constexpr size_t target_width = sizeof(T) * CHAR_BIT;
+        constexpr size_t target_width = native_bit_length<T>;
         auto aligned =
             dyn_fixed_detail::align_magnitude(value_, range_.right, 0, target_width + 1);
         if (aligned.discarded) {

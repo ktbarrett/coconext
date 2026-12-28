@@ -1,6 +1,7 @@
 #ifndef COCONEXT_DETAIL_CONCEPTS_HPP
 #define COCONEXT_DETAIL_CONCEPTS_HPP
 
+#include <climits>
 #include <concepts>
 #include <cstddef>
 #include <format>
@@ -67,6 +68,9 @@ template <typename T>
 inline constexpr bool is_fixed = false;
 
 namespace detail {
+
+template <NativeInteger T>
+inline constexpr size_t native_bit_length = sizeof(T) * CHAR_BIT;
 
 template <typename T>
 concept Hashable = requires(T a) {

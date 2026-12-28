@@ -233,9 +233,6 @@ def test_compound_assignment_harsh():
     with pytest.raises(ValueError):
         f %= 0
 
-    with pytest.raises(OverflowError):
-        f += -5
-
     f += 10
     assert int(f) == 254
 

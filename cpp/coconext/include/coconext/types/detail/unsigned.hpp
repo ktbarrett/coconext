@@ -441,46 +441,45 @@ class Unsigned {
 
     template <NativeInteger T>
     constexpr Unsigned& operator+=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this + Unsigned<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = UInt<R.length()>(value_ + native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Unsigned& operator-=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            auto res = (*this - Unsigned<make_int_range<R.length()>()>(rhs))
-                           .template resize<R.length()>();
-            *this = std::move(res).template as<Unsigned<R>>();
+            value_ = UInt<R.length()>(value_ - native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Unsigned& operator*=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this * Unsigned<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = UInt<R.length()>(value_ * native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Unsigned& operator/=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this / Unsigned<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = UInt<R.length()>(value_ / native_operand(rhs));
         }
         return *this;
     }
 
     template <NativeInteger T>
     constexpr Unsigned& operator%=(T const& rhs) {
+        require_downto_operands<R>();
         if constexpr (R.length() > 0) {
-            *this = (*this % Unsigned<make_int_range<R.length()>()>(rhs))
-                        .template resize<R.length()>();
+            value_ = UInt<R.length()>(value_ % native_operand(rhs));
         }
         return *this;
     }

@@ -41,7 +41,7 @@ class DynSfixed {
     template <NativeInteger T>
     T to_native_int() const {
         dyn_fixed_detail::require_numeric_range(range_);
-        constexpr size_t target_width = sizeof(T) * CHAR_BIT;
+        constexpr size_t target_width = native_bit_length<T>;
         bool const negative = value_.is_negative();
         auto magnitude = dyn_fixed_detail::unsigned_magnitude(value_);
         auto aligned =

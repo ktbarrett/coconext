@@ -359,31 +359,36 @@ class DynSigned {
 
     template <NativeInteger T>
     DynSigned& operator+=(T const& rhs) {
-        *this += DynSigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ += dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynSigned& operator-=(T const& rhs) {
-        *this -= DynSigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ -= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynSigned& operator*=(T const& rhs) {
-        *this *= DynSigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ *= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynSigned& operator/=(T const& rhs) {
-        *this /= DynSigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ /= dyn_native_operand(rhs);
         return *this;
     }
 
     template <NativeInteger T>
     DynSigned& operator%=(T const& rhs) {
-        *this %= DynSigned(rhs, std::numeric_limits<T>::digits);
+        require_downto_operands(range_);
+        value_ %= dyn_native_operand(rhs);
         return *this;
     }
 

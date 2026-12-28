@@ -1446,6 +1446,108 @@ TYPED_TEST(DynIntStorage, negation_matches_subtraction_from_zero) {
     }
 }
 
+#if defined(__SIZEOF_INT128__)
+// Check every value of a small type with a native integer operand against 128-bit
+// arithmetic, wrapped to the width of the left operand.
+template <size_t W, typename T>
+void check_native_compound_wraps(T rhs) {
+    auto const wrap = [](__int128_t value, bool is_signed) {
+        __uint128_t const bits =
+            static_cast<__uint128_t>(value) & ((__uint128_t{1} << W) - 1);
+        if (is_signed && ((bits >> (W - 1)) & 1) != 0) {
+            return static_cast<long long>(
+                static_cast<__int128_t>(bits) - (static_cast<__int128_t>(1) << W)
+            );
+        }
+        return static_cast<long long>(bits);
+    };
+    __int128_t const r = rhs;
+    auto const check_all = [&]<typename Fixed, typename Dynamic>(long long lhs) {
+        SCOPED_TRACE(::testing::Message() << "lhs=" << lhs << " width=" << W);
+        constexpr bool is_signed = std::is_same_v<Dynamic, DynSigned>;
+        auto const check = [&](auto op, __int128_t expected) {
+            Fixed fixed(lhs);
+            Dynamic dynamic(lhs, W);
+            op(fixed);
+            op(dynamic);
+            EXPECT_EQ(static_cast<long long>(fixed), wrap(expected, is_signed));
+            EXPECT_EQ(static_cast<long long>(dynamic), wrap(expected, is_signed));
+        };
+        check([&](auto& value) { value += rhs; }, lhs + r);
+        check([&](auto& value) { value -= rhs; }, lhs - r);
+        check([&](auto& value) { value *= rhs; }, lhs * r);
+        if (rhs != 0) {
+            check([&](auto& value) { value /= rhs; }, lhs / r);
+            check([&](auto& value) { value %= rhs; }, lhs % r);
+        } else {
+            Fixed fixed(lhs);
+            Dynamic dynamic(lhs, W);
+            EXPECT_THROW(fixed /= rhs, std::domain_error);
+            EXPECT_THROW(fixed %= rhs, std::domain_error);
+            EXPECT_THROW(dynamic /= rhs, std::domain_error);
+            EXPECT_THROW(dynamic %= rhs, std::domain_error);
+        }
+    };
+    for (long long lhs = 0; lhs < (1LL << W); ++lhs) {
+        check_all.template operator()<Unsigned<W>, DynUnsigned>(lhs);
+    }
+    for (long long lhs = -(1LL << (W - 1)); lhs < (1LL << (W - 1)); ++lhs) {
+        check_all.template operator()<Signed<W>, DynSigned>(lhs);
+    }
+}
+
+template <size_t W>
+void check_native_compound_wraps_for_width() {
+    check_native_compound_wraps<W>(std::numeric_limits<signed char>::min());
+    check_native_compound_wraps<W>(static_cast<unsigned char>(255));
+    check_native_compound_wraps<W>(static_cast<short>(-300));
+    check_native_compound_wraps<W>(std::numeric_limits<int>::min());
+    check_native_compound_wraps<W>(-1);
+    check_native_compound_wraps<W>(0);
+    check_native_compound_wraps<W>(1);
+    check_native_compound_wraps<W>(300);
+    check_native_compound_wraps<W>(std::numeric_limits<int>::max());
+    check_native_compound_wraps<W>(std::numeric_limits<unsigned>::max());
+    check_native_compound_wraps<W>(std::numeric_limits<long long>::min());
+    check_native_compound_wraps<W>(std::numeric_limits<long long>::max());
+    check_native_compound_wraps<W>(std::numeric_limits<unsigned long long>::max());
+}
+
+TEST(DynInt, native_integer_compound_arithmetic_wraps) {
+    check_native_compound_wraps_for_width<1>();
+    check_native_compound_wraps_for_width<3>();
+    check_native_compound_wraps_for_width<8>();
+}
+#endif
+
+TEST(DynInt, native_integer_compound_arithmetic_wraps_wide_values) {
+    DynUnsigned dynamic_ones(0, 200);
+    dynamic_ones += -1;
+    EXPECT_EQ(detail::storage(dynamic_ones), ~DynUInt(200));
+    Unsigned<200> fixed_ones;
+    fixed_ones -= 1;
+    EXPECT_EQ(detail::storage(fixed_ones), ~detail::UInt<200>{});
+
+    DynSigned dynamic_sum(0, 100);
+    dynamic_sum += std::numeric_limits<unsigned long long>::max();
+    EXPECT_EQ(detail::storage(dynamic_sum).to_decimal_string(), "18446744073709551615");
+    dynamic_sum -= std::numeric_limits<long long>::min();
+    EXPECT_EQ(detail::storage(dynamic_sum).to_decimal_string(), "27670116110564327423");
+    Signed<100> fixed_sum;
+    fixed_sum += std::numeric_limits<unsigned long long>::max();
+    fixed_sum -= std::numeric_limits<long long>::min();
+    EXPECT_EQ(detail::storage(fixed_sum).to_decimal_string(), "27670116110564327423");
+
+    DynSigned full_width(0, 64);
+    full_width += std::numeric_limits<long long>::min();
+    EXPECT_EQ(static_cast<long long>(full_width), std::numeric_limits<long long>::min());
+    Signed<64> fixed_full_width;
+    fixed_full_width += std::numeric_limits<long long>::min();
+    EXPECT_EQ(
+        static_cast<long long>(fixed_full_width), std::numeric_limits<long long>::min()
+    );
+}
+
 TEST(DynInt, compound_operators_return_the_left_operand) {
     DynUnsigned u(5, 100);
     DynSigned s(-5, 100);
