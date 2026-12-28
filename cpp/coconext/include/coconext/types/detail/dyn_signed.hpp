@@ -392,6 +392,25 @@ class DynSigned {
         return *this;
     }
 
+    DynSigned& operator++() {
+        *this += 1;
+        return *this;
+    }
+    DynSigned operator++(int) {
+        auto copy = *this;
+        ++*this;
+        return copy;
+    }
+    DynSigned& operator--() {
+        *this -= 1;
+        return *this;
+    }
+    DynSigned operator--(int) {
+        auto copy = *this;
+        --*this;
+        return copy;
+    }
+
     DynSigned rem(DynSigned const& rhs) const { return *this % rhs; }
 
     DynSigned mod(DynSigned const& rhs) const {

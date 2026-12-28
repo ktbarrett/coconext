@@ -378,6 +378,25 @@ class DynUnsigned {
         return *this;
     }
 
+    DynUnsigned& operator++() {
+        *this += 1;
+        return *this;
+    }
+    DynUnsigned operator++(int) {
+        auto copy = *this;
+        ++*this;
+        return copy;
+    }
+    DynUnsigned& operator--() {
+        *this -= 1;
+        return *this;
+    }
+    DynUnsigned operator--(int) {
+        auto copy = *this;
+        --*this;
+        return copy;
+    }
+
     friend DynUnsigned& operator+=(DynUnsigned& lhs, DynSigned const& rhs);
     friend DynUnsigned& operator-=(DynUnsigned& lhs, DynSigned const& rhs);
     friend DynUnsigned& operator*=(DynUnsigned& lhs, DynSigned const& rhs);
