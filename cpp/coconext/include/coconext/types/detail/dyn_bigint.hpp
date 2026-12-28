@@ -231,6 +231,14 @@ class DynInt {
         return (storage_.heap_[index / word_bits] >> (index % word_bits)) & Word{1};
     }
 
+    size_t hash_value() const noexcept {
+        size_t result = 0;
+        for (size_t i = 0; i < num_words(); ++i) {
+            result = hash_combine(result, word(i));
+        }
+        return result;
+    }
+
     Word word(size_t index) const {
         return is_native() ? native_physical_word() : storage_.heap_[index];
     }

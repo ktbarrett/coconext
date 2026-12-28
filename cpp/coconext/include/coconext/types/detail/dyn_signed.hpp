@@ -734,12 +734,12 @@ using DynSigned = detail::DynSigned;
 
 template <>
 struct std::hash<coconext::types::detail::DynSigned> {
-    size_t operator()(coconext::types::detail::DynSigned const& value) const {
+    size_t operator()(coconext::types::detail::DynSigned const& value) const noexcept {
         using namespace coconext::types;
         return detail::hash_combine(
             std::string_view(typeid(value).name()),
             value.range(),
-            detail::storage(value).to_binary_string()
+            detail::storage(value).hash_value()
         );
     }
 };

@@ -1199,6 +1199,19 @@ TYPED_TEST(DynIntegerIteration, equality_and_hash_include_the_range) {
     EXPECT_EQ(set.size(), 3U);
 }
 
+TYPED_TEST(DynIntegerIteration, hash_of_wide_values) {
+    for (size_t width : {64, 65, 130}) {
+        Range const range{static_cast<Range::value_type>(width) - 1, Direction::DOWNTO, 0};
+        std::string const ones(width - 1, '1');
+        TypeParam const a = BitVector("0" + ones, range).as<TypeParam>();
+        TypeParam const same = BitVector("0" + ones, range).as<TypeParam>();
+        TypeParam const other = BitVector(ones + "0", range).as<TypeParam>();
+        EXPECT_EQ(std::hash<TypeParam>{}(a), std::hash<TypeParam>{}(same));
+        std::unordered_set<TypeParam> const set{a, same, other};
+        EXPECT_EQ(set.size(), 2U) << "width " << width;
+    }
+}
+
 TYPED_TEST(DynIntegerIteration, to_range_rejects_integer_operations) {
     Range const ascending{-4, Direction::TO, 3};
     TypeParam const to_value = BitVector("00001010", ascending).as<TypeParam>();

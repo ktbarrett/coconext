@@ -1071,3 +1071,19 @@ TEST(DynFixed, static_and_dynamic_compare_range_and_value) {
     EXPECT_NE((Sfixed<3, -4>(-1.5)), (Sfixed<3, -4>(1.5).as<DynSfixed>()));
     EXPECT_EQ((Sfixed<100, -50>(-0.5)), (Sfixed<100, -50>(-0.5).as<DynSfixed>()));
 }
+
+TEST(DynFixed, hash_follows_equality) {
+    Range const range{70, Direction::DOWNTO, -70};
+    DynUfixed const u(9.5, range);
+    DynSfixed const s(-9.5, range);
+    EXPECT_EQ(std::hash<DynUfixed>{}(u), std::hash<DynUfixed>{}(DynUfixed(9.5, range)));
+    EXPECT_EQ(std::hash<DynSfixed>{}(s), std::hash<DynSfixed>{}(DynSfixed(-9.5, range)));
+    std::unordered_set<DynUfixed> const unsigned_set{
+        u, DynUfixed(9.5, range), DynUfixed(9.25, range)
+    };
+    std::unordered_set<DynSfixed> const signed_set{
+        s, DynSfixed(-9.5, range), DynSfixed(9.5, range)
+    };
+    EXPECT_EQ(unsigned_set.size(), 2U);
+    EXPECT_EQ(signed_set.size(), 2U);
+}
