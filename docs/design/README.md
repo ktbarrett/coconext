@@ -12,7 +12,7 @@ These documents record the design of coconext: the decisions, the reasons for th
 - [types/logic-and-bit.md](types/logic-and-bit.md): the `Logic` and `Bit` scalars and resolution.
 - [python-bindings.md](python-bindings.md): the rules for the `_pycoconext` Python API.
 
-Not yet written: the scheduler, the GPI startup and shutdown redesign, the design hierarchy extraction, the fixed-point rounding rules, and the integer storage kernels.
+Not yet written: the scheduler and the integer storage kernels.
 
 ## Conventions
 
