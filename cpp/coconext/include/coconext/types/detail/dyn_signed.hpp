@@ -319,70 +319,70 @@ class DynSigned {
         return DynSigned(value_ % rhs.value_, rhs.range_);
     }
 
-    auto operator+=(DynSigned const& rhs) {
+    DynSigned& operator+=(DynSigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynSInt(value_ + rhs.value_, size());
+        value_ += rhs.value_;
         return *this;
     }
 
-    auto operator-=(DynSigned const& rhs) {
+    DynSigned& operator-=(DynSigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynSInt(value_ - rhs.value_, size());
+        value_ -= rhs.value_;
         return *this;
     }
 
-    auto operator*=(DynSigned const& rhs) {
+    DynSigned& operator*=(DynSigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynSInt(value_ * rhs.value_, size());
+        value_ *= rhs.value_;
         return *this;
     }
 
-    auto operator/=(DynSigned const& rhs) {
+    DynSigned& operator/=(DynSigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
 
-        value_ = DynSInt(value_ / rhs.value_, size());
+        value_ /= rhs.value_;
         return *this;
     }
 
-    auto operator%=(DynSigned const& rhs) {
+    DynSigned& operator%=(DynSigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
 
-        value_ = DynSInt(value_ % rhs.value_, size());
+        value_ %= rhs.value_;
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator+=(T const& rhs) {
+    DynSigned& operator+=(T const& rhs) {
         *this += DynSigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator-=(T const& rhs) {
+    DynSigned& operator-=(T const& rhs) {
         *this -= DynSigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator*=(T const& rhs) {
+    DynSigned& operator*=(T const& rhs) {
         *this *= DynSigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator/=(T const& rhs) {
+    DynSigned& operator/=(T const& rhs) {
         *this /= DynSigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator%=(T const& rhs) {
+    DynSigned& operator%=(T const& rhs) {
         *this %= DynSigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
@@ -651,7 +651,7 @@ inline DynUnsigned& operator-=(DynUnsigned& lhs, DynSigned const& rhs) {
 
 inline DynUnsigned& operator*=(DynUnsigned& lhs, DynSigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    lhs.value_ = DynUInt(storage(lhs) * storage(rhs), lhs.size());
+    lhs.value_ *= storage(rhs);
     return lhs;
 }
 
@@ -660,7 +660,7 @@ inline DynUnsigned& operator/=(DynUnsigned& lhs, DynSigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-    lhs.value_ = DynUInt(storage(lhs) / storage(rhs), lhs.size());
+    lhs.value_ /= storage(rhs);
     return lhs;
 }
 
@@ -669,7 +669,7 @@ inline DynUnsigned& operator%=(DynUnsigned& lhs, DynSigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-    lhs.value_ = DynUInt(storage(lhs) % storage(rhs), lhs.size());
+    lhs.value_ %= storage(rhs);
     return lhs;
 }
 
@@ -688,7 +688,7 @@ inline DynSigned& operator-=(DynSigned& lhs, DynUnsigned const& rhs) {
 
 inline DynSigned& operator*=(DynSigned& lhs, DynUnsigned const& rhs) {
     require_downto_operands(lhs.range(), rhs.range());
-    lhs.value_ = DynSInt(storage(lhs) * storage(rhs), lhs.size());
+    lhs.value_ *= storage(rhs);
     return lhs;
 }
 
@@ -697,7 +697,7 @@ inline DynSigned& operator/=(DynSigned& lhs, DynUnsigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-    lhs.value_ = DynSInt(storage(lhs) / storage(rhs), lhs.size());
+    lhs.value_ /= storage(rhs);
     return lhs;
 }
 
@@ -706,7 +706,7 @@ inline DynSigned& operator%=(DynSigned& lhs, DynUnsigned const& rhs) {
     if (!static_cast<bool>(rhs)) {
         throw std::domain_error("Division by zero");
     }
-    lhs.value_ = DynSInt(storage(lhs) % storage(rhs), lhs.size());
+    lhs.value_ %= storage(rhs);
     return lhs;
 }
 

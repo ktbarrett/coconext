@@ -307,68 +307,68 @@ class DynUnsigned {
         return DynUnsigned(value_ % rhs.value_, rhs.range_);
     }
 
-    auto operator+=(DynUnsigned const& rhs) {
+    DynUnsigned& operator+=(DynUnsigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynUInt(value_ + rhs.value_, size());
+        value_ += rhs.value_;
         return *this;
     }
 
-    auto operator-=(DynUnsigned const& rhs) {
+    DynUnsigned& operator-=(DynUnsigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynUInt(value_ - rhs.value_, size());
+        value_ -= rhs.value_;
         return *this;
     }
 
-    auto operator*=(DynUnsigned const& rhs) {
+    DynUnsigned& operator*=(DynUnsigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
-        value_ = DynUInt(value_ * rhs.value_, size());
+        value_ *= rhs.value_;
         return *this;
     }
 
-    auto operator/=(DynUnsigned const& rhs) {
+    DynUnsigned& operator/=(DynUnsigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
-        value_ = DynUInt(value_ / rhs.value_, size());
+        value_ /= rhs.value_;
         return *this;
     }
 
-    auto operator%=(DynUnsigned const& rhs) {
+    DynUnsigned& operator%=(DynUnsigned const& rhs) {
         require_downto_operands(range_, rhs.range_);
         if (!static_cast<bool>(rhs)) {
             throw std::domain_error("Division by zero");
         }
-        value_ = DynUInt(value_ % rhs.value_, size());
+        value_ %= rhs.value_;
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator+=(T const& rhs) {
+    DynUnsigned& operator+=(T const& rhs) {
         *this += DynUnsigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator-=(T const& rhs) {
+    DynUnsigned& operator-=(T const& rhs) {
         *this -= DynUnsigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator*=(T const& rhs) {
+    DynUnsigned& operator*=(T const& rhs) {
         *this *= DynUnsigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator/=(T const& rhs) {
+    DynUnsigned& operator/=(T const& rhs) {
         *this /= DynUnsigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }
 
     template <NativeInteger T>
-    auto operator%=(T const& rhs) {
+    DynUnsigned& operator%=(T const& rhs) {
         *this %= DynUnsigned(rhs, std::numeric_limits<T>::digits);
         return *this;
     }

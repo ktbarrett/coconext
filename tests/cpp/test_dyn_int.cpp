@@ -1343,6 +1343,126 @@ TEST(DynInt, mixed_signedness_across_storage_tiers) {
     check_mixed_signedness_across_storage_tiers<129>();
 }
 
+template <bool IsSigned>
+std::vector<detail::DynInt<IsSigned>> compound_boundary_values(size_t width) {
+    using Value = detail::DynInt<IsSigned>;
+    Value one(width);
+    one.set_bit(0, true);
+    Value top_bit(width);
+    top_bit.set_bit(width - 1, true);
+    std::string pattern(width, '0');
+    for (size_t i = 0; i < width; i += 3) {
+        pattern[i] = '1';
+    }
+    return {Value(width), one, ~Value(width), top_bit, ~top_bit, Value(pattern, width)};
+}
+
+// The reference is the growing binary operator, converted to the width of the left operand.
+template <bool LhsSigned, bool RhsSigned>
+void check_compound_matches_growing_operator(size_t lhs_width, size_t rhs_width) {
+    using Lhs = detail::DynInt<LhsSigned>;
+    for (auto const& lhs : compound_boundary_values<LhsSigned>(lhs_width)) {
+        for (auto const& rhs : compound_boundary_values<RhsSigned>(rhs_width)) {
+            SCOPED_TRACE(
+                ::testing::Message()
+                << "lhs=" << lhs.to_decimal_string() << " (" << lhs_width << " bits)"
+                << " rhs=" << rhs.to_decimal_string() << " (" << rhs_width << " bits)"
+            );
+            Lhs sum(lhs);
+            EXPECT_EQ(&(sum += rhs), &sum);
+            EXPECT_EQ(sum, Lhs(lhs + rhs, lhs_width));
+            Lhs difference(lhs);
+            difference -= rhs;
+            EXPECT_EQ(difference, Lhs(lhs - rhs, lhs_width));
+            Lhs product(lhs);
+            product *= rhs;
+            EXPECT_EQ(product, Lhs(lhs * rhs, lhs_width));
+            Lhs quotient(lhs);
+            Lhs remainder(lhs);
+            if (rhs.popcount() != 0) {
+                quotient /= rhs;
+                EXPECT_EQ(quotient, Lhs(lhs / rhs, lhs_width));
+                remainder %= rhs;
+                EXPECT_EQ(remainder, Lhs(lhs % rhs, lhs_width));
+            } else {
+                EXPECT_THROW(quotient /= rhs, std::domain_error);
+                EXPECT_THROW(remainder %= rhs, std::domain_error);
+                EXPECT_EQ(quotient, lhs);
+                EXPECT_EQ(remainder, lhs);
+            }
+        }
+    }
+}
+
+TEST(DynInt, compound_arithmetic_wraps_to_the_left_width) {
+    for (size_t lhs_width : {1u, 8u, 63u, 64u, 65u, 128u, 129u, 200u}) {
+        for (size_t rhs_width : {1u, 8u, 63u, 64u, 65u, 128u, 129u, 200u}) {
+            check_compound_matches_growing_operator<false, false>(lhs_width, rhs_width);
+            check_compound_matches_growing_operator<true, true>(lhs_width, rhs_width);
+            check_compound_matches_growing_operator<false, true>(lhs_width, rhs_width);
+            check_compound_matches_growing_operator<true, false>(lhs_width, rhs_width);
+        }
+    }
+}
+
+TYPED_TEST(DynIntStorage, compound_arithmetic_with_itself) {
+    for (size_t width : {8u, 64u, 65u, 129u}) {
+        SCOPED_TRACE(width);
+        for (auto const& value : compound_boundary_values<TypeParam::is_signed>(width)) {
+            TypeParam sum(value);
+            sum += sum;
+            EXPECT_EQ(sum, TypeParam(value + value, width));
+            TypeParam difference(value);
+            difference -= difference;
+            EXPECT_EQ(difference, TypeParam(width));
+            TypeParam product(value);
+            product *= product;
+            EXPECT_EQ(product, TypeParam(value * value, width));
+            if (value.popcount() != 0) {
+                TypeParam quotient(value);
+                quotient /= quotient;
+                EXPECT_EQ(quotient, TypeParam(value / value, width));
+                TypeParam remainder(value);
+                remainder %= remainder;
+                EXPECT_EQ(remainder, TypeParam(width));
+            }
+        }
+    }
+}
+
+TYPED_TEST(DynIntStorage, negation_matches_subtraction_from_zero) {
+    for (size_t width : {8u, 63u, 64u, 65u, 128u, 129u, 200u}) {
+        SCOPED_TRACE(width);
+        for (auto const& value : compound_boundary_values<TypeParam::is_signed>(width)) {
+            SCOPED_TRACE(value.to_decimal_string());
+            EXPECT_EQ(-value, TypeParam(width) - value);
+            if constexpr (TypeParam::is_signed) {
+                EXPECT_EQ(
+                    detail::abs(value),
+                    value.is_negative() ? DynSInt(width) - value : DynSInt(value, width + 1)
+                );
+            }
+        }
+    }
+}
+
+TEST(DynInt, compound_operators_return_the_left_operand) {
+    DynUnsigned u(5, 100);
+    DynSigned s(-5, 100);
+    static_assert(std::is_same_v<decltype(u += u), DynUnsigned&>);
+    static_assert(std::is_same_v<decltype(u /= u), DynUnsigned&>);
+    static_assert(std::is_same_v<decltype(u += 1), DynUnsigned&>);
+    static_assert(std::is_same_v<decltype(u += s), DynUnsigned&>);
+    static_assert(std::is_same_v<decltype(s -= s), DynSigned&>);
+    static_assert(std::is_same_v<decltype(s %= s), DynSigned&>);
+    static_assert(std::is_same_v<decltype(s *= 2), DynSigned&>);
+    static_assert(std::is_same_v<decltype(s += u), DynSigned&>);
+    EXPECT_EQ(&(u += u), &u);
+    EXPECT_EQ(&(s *= 2), &s);
+    EXPECT_EQ(u, DynUnsigned(10, 100));
+    EXPECT_EQ(s, DynSigned(-10, 100));
+}
+
 // LCOV_EXCL_BR_STOP
 
 TYPED_TEST(DynIntegerIteration, equality_and_hash_include_the_range) {
