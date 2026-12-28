@@ -1548,6 +1548,72 @@ TEST(DynInt, native_integer_compound_arithmetic_wraps_wide_values) {
     );
 }
 
+template <size_t W>
+void check_increment_and_decrement_match_static() {
+    auto const check = [](auto const& dynamic, auto const& fixed) {
+        EXPECT_EQ(dynamic.range(), fixed.range());
+        EXPECT_EQ(
+            detail::storage(dynamic),
+            std::remove_cvref_t<decltype(detail::storage(dynamic))>(detail::storage(fixed))
+        );
+    };
+    auto const check_all = [&]<typename Dynamic, typename Fixed>(Fixed const& start) {
+        Fixed fixed = start;
+        Dynamic dynamic = start.template as<Dynamic>();
+        check(dynamic++, fixed++);
+        check(dynamic, fixed);
+        check(++dynamic, ++fixed);
+        check(dynamic--, fixed--);
+        check(dynamic, fixed);
+        check(--dynamic, --fixed);
+        check(--dynamic, --fixed);
+        check(dynamic, fixed);
+        EXPECT_EQ(&++dynamic, &dynamic);
+        EXPECT_EQ(&--dynamic, &dynamic);
+    };
+    Unsigned<W> const unsigned_max = (~Unsigned<W>{}).template as<Unsigned<W>>();
+    Signed<W> const signed_max = (unsigned_max >> 1).template as<Signed<W>>();
+    Signed<W> const signed_min = (~signed_max).template as<Signed<W>>();
+    check_all.template operator()<DynUnsigned>(Unsigned<W>{});
+    check_all.template operator()<DynUnsigned>(unsigned_max);
+    check_all.template operator()<DynSigned>(Signed<W>{});
+    check_all.template operator()<DynSigned>(signed_max);
+    check_all.template operator()<DynSigned>(signed_min);
+    check_all.template operator()<DynSigned>((~Signed<W>{}).template as<Signed<W>>());
+}
+
+TEST(DynInt, increment_and_decrement) {
+    static_assert(std::is_same_v<decltype(++std::declval<DynUnsigned&>()), DynUnsigned&>);
+    static_assert(std::is_same_v<decltype(std::declval<DynUnsigned&>()++), DynUnsigned>);
+    static_assert(std::is_same_v<decltype(--std::declval<DynSigned&>()), DynSigned&>);
+    static_assert(std::is_same_v<decltype(std::declval<DynSigned&>()--), DynSigned>);
+
+    DynUnsigned u(255, 8);
+    EXPECT_EQ(u++, DynUnsigned(255, 8));
+    EXPECT_EQ(u, DynUnsigned(0, 8));
+    EXPECT_EQ(--u, DynUnsigned(255, 8));
+    DynSigned s(127, 8);
+    EXPECT_EQ(++s, DynSigned(-128, 8));
+    EXPECT_EQ(s--, DynSigned(-128, 8));
+    EXPECT_EQ(s, DynSigned(127, 8));
+
+    DynUnsigned wide(std::numeric_limits<uint64_t>::max(), 100);
+    ++wide;
+    EXPECT_EQ(detail::storage(wide).to_decimal_string(), "18446744073709551616");
+    --wide;
+    EXPECT_EQ(detail::storage(wide).to_decimal_string(), "18446744073709551615");
+
+    check_increment_and_decrement_match_static<1>();
+    check_increment_and_decrement_match_static<8>();
+    check_increment_and_decrement_match_static<64>();
+    check_increment_and_decrement_match_static<65>();
+    check_increment_and_decrement_match_static<129>();
+
+    DynUnsigned ascending(Range{0, Direction::TO, 7});
+    EXPECT_THROW(++ascending, std::invalid_argument);
+    EXPECT_THROW(ascending--, std::invalid_argument);
+}
+
 TEST(DynInt, compound_operators_return_the_left_operand) {
     DynUnsigned u(5, 100);
     DynSigned s(-5, 100);
