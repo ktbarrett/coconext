@@ -1951,6 +1951,22 @@ TEST(TestBitArray, BitVectorHashFollowsEquality) {
     }
 }
 
+TEST(TestBitArray, PackedEqualityAcrossWords) {
+    for (size_t width : {8, 64, 65, 130}) {
+        std::string const text = std::string(width - 1, '1') + '0';
+        std::string const other_text = std::string(width, '1');
+        auto const length = static_cast<Range::value_type>(width);
+        EXPECT_EQ(Vector<Bit>(text), Vector<Bit>(text));
+        EXPECT_NE(Vector<Bit>(text), Vector<Bit>(other_text));
+        EXPECT_NE(
+            Vector<Bit>(text), Vector<Bit>(text, Range{0, Direction::TO, length - 1})
+        );
+    }
+    std::string const text = std::string(129, '1') + '0';
+    EXPECT_EQ(BitArray<130>(text), BitArray<130>(text));
+    EXPECT_NE(BitArray<130>(text), BitArray<130>(std::string(130, '1')));
+}
+
 TEST(TestBitArray, StaticBitArrayHashFollowsEquality) {
     std::string const text = std::string(65, '1') + std::string(65, '0');
     BitArray<130> const a(text);

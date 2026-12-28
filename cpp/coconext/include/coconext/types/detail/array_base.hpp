@@ -413,7 +413,11 @@ namespace detail {
 template <typename T, Range R>
     requires std::equality_comparable<T>
 constexpr bool operator==(Array<T, R> const& lhs, Array<T, R> const& rhs) noexcept {
-    return std::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+    if constexpr (HasStorage<Array<T, R>>) {
+        return storage(lhs) == storage(rhs);
+    } else {
+        return std::equal(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+    }
 }
 
 template <typename T, Range R>
@@ -511,12 +515,16 @@ constexpr bool operator==(Vector<ValueT> const& lhs, Vector<ValueT> const& rhs) 
     if (lhs.range() != rhs.range()) {
         return false;
     }
-    for (auto it1 = lhs.begin(), it2 = rhs.begin(); it1 != lhs.end(); ++it1, ++it2) {
-        if (!(*it1 == *it2)) {
-            return false;
+    if constexpr (detail::HasStorage<Vector<ValueT>>) {
+        return detail::storage(lhs) == detail::storage(rhs);
+    } else {
+        for (auto it1 = lhs.begin(), it2 = rhs.begin(); it1 != lhs.end(); ++it1, ++it2) {
+            if (!(*it1 == *it2)) {
+                return false;
+            }
         }
+        return true;
     }
-    return true;
 }
 
 namespace detail {
