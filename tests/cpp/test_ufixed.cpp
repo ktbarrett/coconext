@@ -78,7 +78,7 @@ TEST(TestUfixed, AsReinterpretationMatrix) {
 
 TEST(TestUfixed, ReviewRegressions) {
     Ufixed<3, 0> deduced_resize = Ufixed<7, 0>(200).resize();
-    EXPECT_EQ(static_cast<int>(deduced_resize), 15);
+    EXPECT_EQ(static_cast<int>(deduced_resize), 8);
 
     Ufixed<200, 0> high_word(1);
     high_word <<= 150;
@@ -395,15 +395,17 @@ TEST(TestUfixed, Constructors) {
     EXPECT_DOUBLE_EQ(static_cast<double>(val_float), 5.0625);
 
     Ufixed<3, -4> val_f(0.09375);
-    EXPECT_DOUBLE_EQ(static_cast<double>(val_f), 0.125);
+    EXPECT_DOUBLE_EQ(static_cast<double>(val_f), 0.0625);
 
     Ufixed<3, -4> val_fi(100.0);
-    EXPECT_DOUBLE_EQ(static_cast<double>(val_fi), 15.9375);
+    EXPECT_DOUBLE_EQ(static_cast<double>(val_fi), 4.0);
 
-    Ufixed<3, -4> inf_val(std::numeric_limits<double>::infinity());
+    Ufixed<3, -4> inf_val(std::numeric_limits<double>::infinity(), overflow_mode::saturate);
     EXPECT_DOUBLE_EQ(static_cast<double>(inf_val), 15.9375);
 
-    Ufixed<3, -4> neg_inf_val(-std::numeric_limits<double>::infinity());
+    Ufixed<3, -4> neg_inf_val(
+        -std::numeric_limits<double>::infinity(), overflow_mode::saturate
+    );
     EXPECT_DOUBLE_EQ(static_cast<double>(neg_inf_val), 0.0);
 
     EXPECT_THROW(
@@ -423,7 +425,7 @@ TEST(TestUfixed, Constructors) {
     EXPECT_DOUBLE_EQ(static_cast<double>(pos_uf), 5.0);
 
     Ufixed<7, 0> wide(200);
-    Ufixed<3, 0> narrow_saturated = wide.resize<3, 0>();
+    Ufixed<3, 0> narrow_saturated = wide.resize<3, 0>(overflow_mode::saturate);
     Ufixed<3, 0> narrow_wrapped =
         wide.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even);
 
@@ -462,16 +464,20 @@ TEST(TestUfixed, as_overloads) {
 
 TEST(TestUfixed, resize) {
     Ufixed<7, 0> large_val(100);
-    auto sat_res = large_val.resize<3, 0>();
+    auto sat_res = large_val.resize<3, 0>(overflow_mode::saturate);
     EXPECT_EQ(static_cast<int>(sat_res), 15);
+    EXPECT_EQ(static_cast<int>(large_val.resize<3, 0>()), 4);
 
     Ufixed<3, -4> even_tie1(2.5);
-    auto rnd_res1 = even_tie1.resize<3, 0>();
+    auto rnd_res1 =
+        even_tie1.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res1), 2.0);
 
     Ufixed<3, -4> even_tie2(3.5);
-    auto rnd_res2 = even_tie2.resize<3, 0>();
+    auto rnd_res2 =
+        even_tie2.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res2), 4.0);
+    EXPECT_DOUBLE_EQ(static_cast<double>(even_tie2.resize<3, 0>()), 3.0);
 
     Ufixed<3, 0> u_orig(10);
     auto u_wide = u_orig.resize<7, -4>();
@@ -934,7 +940,7 @@ TEST(TestUfixed, Arithmetic) {
     EXPECT_EQ(g, (Ufixed<11, -10>(24.80)));
 
     auto d = a - b;
-    EXPECT_EQ(d, (Sfixed<11, -10>(13.7)));
+    EXPECT_EQ(d, (Sfixed<11, -10>(13.7001953125)));
 
     auto e = b - a;
     EXPECT_EQ(e, (Sfixed<11, -10>(-13.7)));
@@ -969,7 +975,7 @@ TEST(TestUfixed, DivisionFamily) {
 
     auto quotient = two / three;
     static_assert(std::is_same_v<decltype(quotient), Ufixed<1, -2>>);
-    EXPECT_DOUBLE_EQ(static_cast<double>(quotient), 0.75);
+    EXPECT_DOUBLE_EQ(static_cast<double>(quotient), 0.5);
     EXPECT_EQ(quotient, two.divide(three));
 
     // With one guard bit, 2/3 looks like an exact tie whose retained LSB is
@@ -1017,7 +1023,12 @@ TEST(TestUfixed, DivisionFamily) {
     Ufixed<5, 4> coarse_dividend(32);
     Ufixed<0, -1> one_and_a_half(1.5);
     static_assert(std::is_same_v<decltype(coarse_dividend / one_and_a_half), Ufixed<6, 3>>);
-    EXPECT_DOUBLE_EQ(static_cast<double>(coarse_dividend / one_and_a_half), 24.0);
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            coarse_dividend.divide(one_and_a_half, round_mode::round_to_even)
+        ),
+        24.0
+    );
     EXPECT_DOUBLE_EQ(
         static_cast<double>(
             coarse_dividend.divide(one_and_a_half, round_mode::round_to_even, 1)
@@ -1054,7 +1065,7 @@ TEST(TestUfixed, CompoundArithmetic) {
 
     Ufixed<11, -10> d = a.resize();
     d -= b;
-    EXPECT_EQ(d, (Ufixed<11, -10>(13.7)));
+    EXPECT_EQ(d, (Ufixed<11, -10>(13.7001953125)));
 
     Ufixed<16, -16> f = a.resize();
     f *= b;
@@ -1159,7 +1170,7 @@ TEST(TestUfixed, ImplicitUnsignedArithmetic) {
     auto div_res_r = b / a;
 
     EXPECT_NEAR(static_cast<double>(div_res), 1.2833, 1e-4);
-    EXPECT_NEAR(static_cast<double>(div_res_r), 0.78125, 1e-6);
+    EXPECT_NEAR(static_cast<double>(div_res_r), 0.765625, 1e-6);
 
     auto mod_res = a % b;
     auto mod_res_r = b % a;

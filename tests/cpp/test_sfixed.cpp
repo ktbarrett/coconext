@@ -12,7 +12,7 @@ using namespace coconext::types::literals;
 
 TEST(TestSfixed, ReviewRegressions) {
     Sfixed<3, 0> deduced_resize = Sfixed<7, 0>(100).resize();
-    EXPECT_EQ(static_cast<int>(deduced_resize), 7);
+    EXPECT_EQ(static_cast<int>(deduced_resize), 4);
 
     Sfixed<3, 0> converted(Ufixed<3, 0>(1));
     EXPECT_EQ(static_cast<int>(converted), 1);
@@ -342,10 +342,12 @@ TEST(TestSfixed, Constructors) {
     Sfixed<3, -4> val_float(-5.0625);
     EXPECT_DOUBLE_EQ(static_cast<double>(val_float), -5.0625);
 
-    Sfixed<3, -4> inf_val(std::numeric_limits<double>::infinity());
+    Sfixed<3, -4> inf_val(std::numeric_limits<double>::infinity(), overflow_mode::saturate);
     EXPECT_DOUBLE_EQ(static_cast<double>(inf_val), 7.9375);  // Saturates to max
 
-    Sfixed<3, -4> neg_inf_val(-std::numeric_limits<double>::infinity());
+    Sfixed<3, -4> neg_inf_val(
+        -std::numeric_limits<double>::infinity(), overflow_mode::saturate
+    );
     EXPECT_DOUBLE_EQ(static_cast<double>(neg_inf_val), -8.0);  // Saturates to min
 
     EXPECT_THROW(
@@ -353,7 +355,7 @@ TEST(TestSfixed, Constructors) {
     );
 
     Sfixed<7, 0> wide(-100);
-    Sfixed<3, 0> narrow_saturated = wide.resize<3, 0>();
+    Sfixed<3, 0> narrow_saturated = wide.resize<3, 0>(overflow_mode::saturate);
     Sfixed<3, 0> narrow_wrapped =
         wide.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even);
 
@@ -383,15 +385,19 @@ TEST(TestSfixed, as_overloads) {
 
 TEST(TestSfixed, resize) {
     Sfixed<7, 0> large_neg_val(-100);
-    auto sat_res = large_neg_val.resize<3, 0>();
+    auto sat_res = large_neg_val.resize<3, 0>(overflow_mode::saturate);
     EXPECT_EQ(static_cast<int>(sat_res), -8);
+    EXPECT_EQ(static_cast<int>(large_neg_val.resize<3, 0>()), -4);
 
     Sfixed<3, -4> even_tie1(-2.5);
-    auto rnd_res1 = even_tie1.resize<3, 0>();
+    auto rnd_res1 =
+        even_tie1.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res1), -2.0);  // Ties to even
+    EXPECT_DOUBLE_EQ(static_cast<double>(even_tie1.resize<3, 0>()), -3.0);
 
     Sfixed<3, -4> even_tie2(-3.5);
-    auto rnd_res2 = even_tie2.resize<3, 0>();
+    auto rnd_res2 =
+        even_tie2.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res2), -4.0);  // Ties to even
 
     Sfixed<3, 0> s_orig(-5);
@@ -862,7 +868,7 @@ TEST(TestSfixed, Arithmetic) {
     EXPECT_EQ(g, (Sfixed<11, -10>(24.80)));
 
     auto d = a - b;
-    EXPECT_EQ(d, (Sfixed<11, -10>(13.7)));
+    EXPECT_EQ(d, (Sfixed<11, -10>(13.7001953125)));
 
     auto e = b - a;
     EXPECT_EQ(e, (Sfixed<11, -10>(-13.7)));
@@ -890,21 +896,21 @@ TEST(TestSfixed, Arithmetic) {
     EXPECT_EQ(a_n + b, (Sfixed<11, -10>(-13.7)));
     EXPECT_EQ(a + b_n, (Sfixed<11, -10>(13.7)));
 
-    EXPECT_EQ(a_n - b_n, (Sfixed<11, -10>(-13.7)));
-    EXPECT_EQ(a_n - b, (Sfixed<11, -10>(-24.80)));
-    EXPECT_EQ(a - b_n, (Sfixed<11, -10>(24.80)));
+    EXPECT_EQ(a_n - b_n, (Sfixed<11, -10>(-13.69921875)));
+    EXPECT_EQ(a_n - b, (Sfixed<11, -10>(-24.7998046875)));
+    EXPECT_EQ(a - b_n, (Sfixed<11, -10>(24.80078125)));
 
-    EXPECT_NEAR(static_cast<double>(a_n * b_n), 106.83374, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a_n * b_n), 106.85254, 1e-4);
     EXPECT_NEAR(static_cast<double>(a_n * b), -106.83374, 1e-4);
-    EXPECT_NEAR(static_cast<double>(a * b_n), -106.83374, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a * b_n), -106.85254, 1e-4);
 
-    EXPECT_NEAR(static_cast<double>(a_n / b_n), 3.46859, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a_n / b_n), 3.46797, 1e-4);
     EXPECT_NEAR(static_cast<double>(a_n / b), -3.46859, 1e-4);
-    EXPECT_NEAR(static_cast<double>(a / b_n), -3.46859, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a / b_n), -3.46799, 1e-4);
 
-    EXPECT_NEAR(static_cast<double>(a_n % b_n), -2.60058, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a_n % b_n), -2.59766, 1e-4);
     EXPECT_NEAR(static_cast<double>(a_n % b), -2.60058, 1e-4);
-    EXPECT_NEAR(static_cast<double>(a % b_n), 2.60058, 1e-4);
+    EXPECT_NEAR(static_cast<double>(a % b_n), 2.59766, 1e-4);
 
     Sfixed<100, -50> w_arith_a(19.25), w_arith_b(5.5);
     auto w_arith_c = w_arith_a + w_arith_b;
@@ -970,7 +976,12 @@ TEST(TestSfixed, DivisionFamily) {
     Sfixed<6, 4> coarse_dividend(32);
     Sfixed<1, -1> one_and_a_half(1.5);
     static_assert(std::is_same_v<decltype(coarse_dividend / one_and_a_half), Sfixed<8, 3>>);
-    EXPECT_DOUBLE_EQ(static_cast<double>(coarse_dividend / one_and_a_half), 24.0);
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            coarse_dividend.divide(one_and_a_half, round_mode::round_to_even)
+        ),
+        24.0
+    );
     EXPECT_DOUBLE_EQ(
         static_cast<double>(
             coarse_dividend.divide(one_and_a_half, round_mode::round_to_even, 1)
@@ -1016,7 +1027,7 @@ TEST(TestSfixed, CompoundArithmetic) {
 
     Sfixed<11, -10> d = a.resize();
     d -= b;
-    EXPECT_EQ(d, (Sfixed<11, -10>(13.7)));
+    EXPECT_EQ(d, (Sfixed<11, -10>(13.7001953125)));
 
     Sfixed<16, -16> f = a.resize();
     f *= b;
@@ -1050,23 +1061,23 @@ TEST(TestSfixed, CompoundArithmetic) {
 
     Sfixed<11, -10> d_nn = a_n.resize();
     d_nn -= b_n;
-    EXPECT_EQ(d_nn, (Sfixed<11, -10>(-13.7)));
+    EXPECT_EQ(d_nn, (Sfixed<11, -10>(-13.69921875)));
     Sfixed<11, -10> d_np = a_n.resize();
     d_np -= b;
-    EXPECT_EQ(d_np, (Sfixed<11, -10>(-24.80)));
+    EXPECT_EQ(d_np, (Sfixed<11, -10>(-24.7998046875)));
     Sfixed<11, -10> d_pn = a.resize();
     d_pn -= b_n;
-    EXPECT_EQ(d_pn, (Sfixed<11, -10>(24.80)));
+    EXPECT_EQ(d_pn, (Sfixed<11, -10>(24.80078125)));
 
     Sfixed<16, -16> f_nn = a_n.resize();
     f_nn *= b_n;
-    EXPECT_NEAR(static_cast<double>(f_nn), 106.83374, 1e-4);
+    EXPECT_NEAR(static_cast<double>(f_nn), 106.85254, 1e-4);
     Sfixed<16, -16> f_np = a_n.resize();
     f_np *= b;
     EXPECT_NEAR(static_cast<double>(f_np), -106.83374, 1e-4);
     Sfixed<16, -16> f_pn = a.resize();
     f_pn *= b_n;
-    EXPECT_NEAR(static_cast<double>(f_pn), -106.83374, 1e-4);
+    EXPECT_NEAR(static_cast<double>(f_pn), -106.85254, 1e-4);
 
     Sfixed<15, -10> div_nn = a_n.resize();
     div_nn /= b_n;
@@ -1080,13 +1091,13 @@ TEST(TestSfixed, CompoundArithmetic) {
 
     Sfixed<10, -10> mod_nn = a_n.resize();
     mod_nn %= b_n;
-    EXPECT_NEAR(static_cast<double>(mod_nn), -2.60058, 1e-4);
+    EXPECT_NEAR(static_cast<double>(mod_nn), -2.59766, 1e-4);
     Sfixed<10, -10> mod_np = a_n.resize();
     mod_np %= b;
     EXPECT_NEAR(static_cast<double>(mod_np), -2.60058, 1e-4);
     Sfixed<10, -10> mod_pn = a.resize();
     mod_pn %= b_n;
-    EXPECT_NEAR(static_cast<double>(mod_pn), 2.60058, 1e-4);
+    EXPECT_NEAR(static_cast<double>(mod_pn), 2.59766, 1e-4);
 
     Sfixed<100, -50> w_comp_a(19.25), w_comp_b(5.5);
     w_comp_a += w_comp_b;
@@ -1208,29 +1219,29 @@ TEST(TestSfixed, CrossKindArithmetic) {
     EXPECT_EQ(u + s_neg, (Sfixed<11, -10>(13.7)));
     EXPECT_EQ(s_neg + u, (Sfixed<11, -10>(13.7)));
 
-    EXPECT_EQ(u - s_pos, (Sfixed<11, -10>(13.7)));
+    EXPECT_EQ(u - s_pos, (Sfixed<11, -10>(13.7001953125)));
     EXPECT_EQ(s_pos - u, (Sfixed<11, -10>(-13.7)));
 
-    EXPECT_EQ(u - s_neg, (Sfixed<11, -10>(24.80)));
+    EXPECT_EQ(u - s_neg, (Sfixed<11, -10>(24.80078125)));
     EXPECT_EQ(s_neg - u, (Sfixed<11, -10>(-24.80)));
 
     EXPECT_NEAR(static_cast<double>(u * s_pos), 106.83374, 1e-4);
     EXPECT_NEAR(static_cast<double>(s_pos * u), 106.83374, 1e-4);
 
-    EXPECT_NEAR(static_cast<double>(u * s_neg), -106.83374, 1e-4);
-    EXPECT_NEAR(static_cast<double>(s_neg * u), -106.83374, 1e-4);
+    EXPECT_NEAR(static_cast<double>(u * s_neg), -106.85254, 1e-4);
+    EXPECT_NEAR(static_cast<double>(s_neg * u), -106.85254, 1e-4);
 
     EXPECT_NEAR(static_cast<double>(u / s_pos), 3.46859, 1e-4);
     EXPECT_NEAR(static_cast<double>(s_pos / u), 0.28830, 1e-4);
 
-    EXPECT_NEAR(static_cast<double>(u / s_neg), -3.46859, 1e-4);
+    EXPECT_NEAR(static_cast<double>(u / s_neg), -3.46799, 1e-4);
     EXPECT_NEAR(static_cast<double>(s_neg / u), -0.28830, 1e-4);
 
     EXPECT_NEAR(static_cast<double>(u % s_pos), 2.60058, 1e-4);
     EXPECT_NEAR(static_cast<double>(s_pos % u), 5.54980, 1e-4);
 
-    EXPECT_NEAR(static_cast<double>(u % s_neg), 2.60058, 1e-4);
-    EXPECT_NEAR(static_cast<double>(s_neg % u), -5.54980, 1e-4);
+    EXPECT_NEAR(static_cast<double>(u % s_neg), 2.59766, 1e-4);
+    EXPECT_NEAR(static_cast<double>(s_neg % u), -5.55078, 1e-4);
 
     auto result = u + s_pos;
     EXPECT_TRUE((std::is_same_v<decltype(result), Sfixed<11, -10>>));
@@ -1376,7 +1387,7 @@ TEST(TestSfixed, ImplicitSignedArithmetic) {
     auto div_res_r = b / a;
 
     EXPECT_NEAR(static_cast<double>(div_res), 1.2833, 1e-4);
-    EXPECT_NEAR(static_cast<double>(div_res_r), 0.78125, 1e-6);
+    EXPECT_NEAR(static_cast<double>(div_res_r), 0.75, 1e-6);
 
     auto mod_res = a % b;
     auto mod_res_r = b % a;
