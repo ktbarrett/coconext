@@ -26,16 +26,9 @@ namespace coconext::types::detail {
 class DynSfixed {
     template <NativeInteger T>
     static DynSfixed integer_operand(T value) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(value, negative);
-        Range range = int_downto_range(magnitude.size());
-        return DynSfixed(
-            DynSInt(
-                negative ? dyn_fixed_detail::wrapped_negate(magnitude) : magnitude,
-                magnitude.size()
-            ),
-            range
-        );
+        constexpr size_t width =
+            native_bit_length<T> + (std::numeric_limits<T>::is_signed ? 0 : 1);
+        return DynSfixed(DynSInt(value, width), int_downto_range(width));
     }
 
     template <NativeInteger T>

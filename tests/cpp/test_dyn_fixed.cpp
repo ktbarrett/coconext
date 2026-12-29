@@ -1071,3 +1071,30 @@ TEST(DynFixed, static_and_dynamic_compare_range_and_value) {
     EXPECT_NE((Sfixed<3, -4>(-1.5)), (Sfixed<3, -4>(1.5).as<DynSfixed>()));
     EXPECT_EQ((Sfixed<100, -50>(-0.5)), (Sfixed<100, -50>(-0.5).as<DynSfixed>()));
 }
+
+TEST(DynFixed, signed_compound_keeps_the_value_of_an_unsigned_integer) {
+    Range const range{100, Direction::DOWNTO, -4};
+    DynSfixed sum(0, range);
+    sum += 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(sum), 4294967295LL);
+    sum -= 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(sum), 0);
+    sum += std::numeric_limits<unsigned long long>::max();
+    EXPECT_EQ(
+        static_cast<unsigned long long>(sum), std::numeric_limits<unsigned long long>::max()
+    );
+
+    DynSfixed product(1, range);
+    product *= 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(product), 4294967295LL);
+    product /= 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(product), 1);
+
+    DynSfixed remainder(5, range);
+    remainder %= 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(remainder), 5);
+
+    DynSfixed coarse(64, Range{100, Direction::DOWNTO, 5});
+    coarse += 0xFFFFFFFFU;
+    EXPECT_EQ(static_cast<long long>(coarse), 4294967328LL);
+}
