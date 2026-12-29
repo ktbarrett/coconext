@@ -139,6 +139,58 @@ inline DynSInt shift_left_widened(DynSInt const& value, size_t shift) {
     return DynSInt(value, width) << shift;
 }
 
+// lhs += rhs * 2^shift (or -=), wrapped to the width of lhs.
+template <char Op, bool LhsSigned, bool RhsSigned>
+void add_aligned(DynInt<LhsSigned>& lhs, DynInt<RhsSigned> const& rhs, size_t shift) {
+    if (shift >= lhs.size() || rhs.size() == 0) {
+        return;
+    }
+    auto apply = [&lhs](DynInt<RhsSigned> const& operand) {
+        if constexpr (Op == '+') {
+            lhs += operand;
+        } else {
+            lhs -= operand;
+        }
+    };
+    if (shift == 0) {
+        apply(rhs);
+        return;
+    }
+    DynInt<RhsSigned> operand(rhs, std::min(lhs.size(), rhs.size() + shift));
+    operand <<= shift;
+    apply(operand);
+}
+
+// lhs -= rhs * 2^shift. Throws std::out_of_range if the exact difference is negative.
+inline void subtract_aligned_unsigned(DynUInt& lhs, DynUInt const& rhs, size_t shift) {
+    size_t const width = lhs.size();
+    size_t const rhs_length = rhs.size() - rhs.count_leading_zeros();
+    if (rhs_length == 0) {
+        return;
+    }
+    bool negative = shift >= width || rhs_length > width - shift;
+    if (!negative) {
+        if (shift == 0 && rhs.size() == width) {
+            negative = lhs < rhs;
+            if (!negative) {
+                lhs -= rhs;
+            }
+        } else {
+            DynUInt operand(rhs, width);
+            operand <<= shift;
+            negative = lhs < operand;
+            if (!negative) {
+                lhs -= operand;
+            }
+        }
+    }
+    if (negative) {
+        throw std::out_of_range(
+            "Compound subtraction does not allow a negative DynUfixed result"
+        );
+    }
+}
+
 struct aligned_magnitude {
     explicit aligned_magnitude(size_t width) : bits(width) {}
     explicit aligned_magnitude(DynUInt value) : bits(std::move(value)) {}
@@ -447,6 +499,15 @@ inline std::pair<DynSInt, DynSInt> divrem_signed_fixed(
         remainder_magnitude.size()
     );
     return {std::move(quotient), std::move(remainder)};
+}
+
+template <NativeInteger T>
+constexpr bool native_is_negative(T value) {
+    if constexpr (std::numeric_limits<T>::is_signed) {
+        return value < 0;
+    } else {
+        return false;
+    }
 }
 
 template <NativeInteger T>

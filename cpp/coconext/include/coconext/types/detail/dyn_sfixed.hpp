@@ -587,6 +587,14 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
+        if (rhs.range_.right >= range_.right) {
+            dyn_fixed_detail::add_aligned<'+'>(
+                value_,
+                rhs.value_,
+                dyn_fixed_detail::index_distance(rhs.range_.right, range_.right)
+            );
+            return *this;
+        }
         return *this = (*this + rhs)
                            .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
     }
@@ -594,6 +602,14 @@ class DynSfixed {
         dyn_fixed_detail::require_downto(range_);
         dyn_fixed_detail::require_downto(rhs.range_);
         if (size() == 0) {
+            return *this;
+        }
+        if (rhs.range_.right >= range_.right) {
+            dyn_fixed_detail::add_aligned<'-'>(
+                value_,
+                rhs.value_,
+                dyn_fixed_detail::index_distance(rhs.range_.right, range_.right)
+            );
             return *this;
         }
         return *this = (*this - rhs)
@@ -635,15 +651,19 @@ class DynSfixed {
 
     template <NativeInteger T>
     DynSfixed& operator+=(T rhs) {
-        return *this += integer_operand(rhs);
+        return add_integer<'+'>(rhs);
     }
     template <NativeInteger T>
     DynSfixed& operator-=(T rhs) {
-        return *this -= integer_operand(rhs);
+        return add_integer<'-'>(rhs);
     }
     template <NativeInteger T>
     DynSfixed& operator*=(T rhs) {
-        return *this *= integer_operand(rhs);
+        dyn_fixed_detail::require_downto(range_);
+        if (size() != 0) {
+            value_ *= dyn_native_operand(rhs);
+        }
+        return *this;
     }
     template <NativeInteger T>
     DynSfixed& operator/=(T rhs) {
@@ -674,6 +694,24 @@ class DynSfixed {
     }
 
   private:
+    template <char Op, NativeInteger T>
+    DynSfixed& add_integer(T rhs) {
+        dyn_fixed_detail::require_downto(range_);
+        if (range_.right > 0) {
+            if constexpr (Op == '+') {
+                return *this += integer_operand(rhs);
+            } else {
+                return *this -= integer_operand(rhs);
+            }
+        }
+        dyn_fixed_detail::add_aligned<Op>(
+            value_,
+            dyn_native_operand(rhs),
+            dyn_fixed_detail::index_distance(0, range_.right)
+        );
+        return *this;
+    }
+
     std::pair<DynSfixed, DynSfixed> divide_impl(
         DynSfixed const& rhs, bool modulo, round_mode rounding, size_t guard_bits
     ) const {
@@ -892,6 +930,14 @@ inline DynUfixed& DynUfixed::operator-=(DynUfixed const& rhs) {
     dyn_fixed_detail::require_downto(range_);
     dyn_fixed_detail::require_downto(rhs.range_);
     if (size() == 0) {
+        return *this;
+    }
+    if (rhs.range_.right >= range_.right) {
+        dyn_fixed_detail::subtract_aligned_unsigned(
+            value_,
+            rhs.value_,
+            dyn_fixed_detail::index_distance(rhs.range_.right, range_.right)
+        );
         return *this;
     }
     auto difference = *this - rhs;

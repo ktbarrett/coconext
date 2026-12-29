@@ -543,6 +543,14 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
+        if (rhs.range_.right >= range_.right) {
+            dyn_fixed_detail::add_aligned<'+'>(
+                value_,
+                rhs.value_,
+                dyn_fixed_detail::index_distance(rhs.range_.right, range_.right)
+            );
+            return *this;
+        }
         return *this = (*this + rhs)
                            .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
     }
@@ -583,31 +591,24 @@ class DynUfixed {
 
     template <NativeInteger T>
     DynUfixed& operator+=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        auto const range = int_downto_range(magnitude.size());
-        DynUfixed operand(std::move(magnitude), range);
-        return negative ? *this -= operand : *this += operand;
+        return add_integer<'+'>(rhs);
     }
     template <NativeInteger T>
     DynUfixed& operator-=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        auto const range = int_downto_range(magnitude.size());
-        DynUfixed operand(std::move(magnitude), range);
-        return negative ? *this += operand : *this -= operand;
+        return add_integer<'-'>(rhs);
     }
     template <NativeInteger T>
     DynUfixed& operator*=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        if (negative && static_cast<bool>(*this)) {
+        dyn_fixed_detail::require_downto(range_);
+        if (dyn_fixed_detail::native_is_negative(rhs) && static_cast<bool>(*this)) {
             throw std::out_of_range(
                 "Compound arithmetic does not allow a negative DynUfixed result"
             );
         }
-        auto const range = int_downto_range(magnitude.size());
-        return *this *= DynUfixed(std::move(magnitude), range);
+        if (size() != 0) {
+            value_ *= dyn_native_operand(rhs);
+        }
+        return *this;
     }
     template <NativeInteger T>
     DynUfixed& operator/=(T rhs) {
@@ -649,6 +650,32 @@ class DynUfixed {
     }
 
   private:
+    template <char Op, NativeInteger T>
+    DynUfixed& add_integer(T rhs) {
+        dyn_fixed_detail::require_downto(range_);
+        bool const subtract = (Op == '-') != dyn_fixed_detail::native_is_negative(rhs);
+        if (range_.right > 0) {
+            bool negative = false;
+            auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
+            auto const range = int_downto_range(magnitude.size());
+            DynUfixed operand(std::move(magnitude), range);
+            return subtract ? *this -= operand : *this += operand;
+        }
+        if (size() == 0) {
+            return *this;
+        }
+        size_t const shift = dyn_fixed_detail::index_distance(0, range_.right);
+        if (subtract) {
+            bool negative = false;
+            dyn_fixed_detail::subtract_aligned_unsigned(
+                value_, dyn_fixed_detail::native_magnitude(rhs, negative), shift
+            );
+        } else {
+            dyn_fixed_detail::add_aligned<Op>(value_, dyn_native_operand(rhs), shift);
+        }
+        return *this;
+    }
+
     void require_same_range(DynUfixed const& rhs) const {
         if (range_ != rhs.range_) {
             throw std::invalid_argument("DynUfixed comparison requires equal ranges");
