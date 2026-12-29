@@ -370,8 +370,8 @@ class Sfixed {
     template <std::floating_point FloatType>
     explicit Sfixed(
         FloatType v,
-        overflow_mode om = overflow_mode::saturate,
-        round_mode rm = round_mode::round_to_even
+        overflow_mode om = overflow_mode::wrap,
+        round_mode rm = round_mode::truncate
     ) {
         static_assert(
             R.direction == Direction::DOWNTO,
@@ -432,29 +432,25 @@ class Sfixed {
     template <auto... Args>
         requires(sizeof...(Args) > 0 && sizeof...(Args) <= 3)
     [[nodiscard]] constexpr auto resize(
-        overflow_mode ovf = overflow_mode::saturate,
-        round_mode rnd = round_mode::round_to_even
+        overflow_mode ovf = overflow_mode::wrap, round_mode rnd = round_mode::truncate
     ) const {
         return Sfixed<make_fixed_range<Args...>()>(resize(ovf, rnd));
     }
 
     [[nodiscard]] constexpr auto resize(
-        overflow_mode ovf = overflow_mode::saturate,
-        round_mode rnd = round_mode::round_to_even
+        overflow_mode ovf = overflow_mode::wrap, round_mode rnd = round_mode::truncate
     ) const& noexcept {
         return auto_resized<Sfixed const&>(*this, ovf, rnd);
     }
 
     [[nodiscard]] constexpr auto resize(
-        overflow_mode ovf = overflow_mode::saturate,
-        round_mode rnd = round_mode::round_to_even
+        overflow_mode ovf = overflow_mode::wrap, round_mode rnd = round_mode::truncate
     ) && noexcept {
         return auto_resized<Sfixed>(std::move(*this), ovf, rnd);
     }
 
     [[nodiscard]] constexpr auto resize(
-        overflow_mode ovf = overflow_mode::saturate,
-        round_mode rnd = round_mode::round_to_even
+        overflow_mode ovf = overflow_mode::wrap, round_mode rnd = round_mode::truncate
     ) const&& noexcept {
         return auto_resized<Sfixed>(*this, ovf, rnd);
     }
@@ -748,8 +744,7 @@ class Sfixed {
     }
 
     constexpr auto reciprocal(
-        round_mode rounding = round_mode::round_to_even,
-        size_t guard_bits = fixed_guard_bits
+        round_mode rounding = round_mode::truncate, size_t guard_bits = fixed_guard_bits
     ) const {
         constexpr Range ResultRange{-R.right + 1, Direction::DOWNTO, -R.left};
         auto quotient =
@@ -760,7 +755,7 @@ class Sfixed {
     template <Range R2>
     constexpr auto remainder(
         Sfixed<R2> const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return divrem(rhs, rounding, guard_bits).second;
@@ -769,7 +764,7 @@ class Sfixed {
     template <Range R2>
     constexpr auto rem(
         Sfixed<R2> const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return remainder(rhs, rounding, guard_bits);
@@ -778,8 +773,8 @@ class Sfixed {
     template <Range R2>
     constexpr auto modulo(
         Sfixed<R2> const& rhs,
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even,
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return divmod(rhs, overflow, rounding, guard_bits).second;
@@ -788,8 +783,8 @@ class Sfixed {
     template <Range R2>
     constexpr auto mod(
         Sfixed<R2> const& rhs,
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even,
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return modulo(rhs, overflow, rounding, guard_bits);
@@ -798,7 +793,7 @@ class Sfixed {
     template <Range R2>
     constexpr auto divide(
         Sfixed<R2> const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         static_assert(
@@ -811,7 +806,7 @@ class Sfixed {
     template <Range R2>
     constexpr auto divrem(
         Sfixed<R2> const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         static_assert(
@@ -853,8 +848,8 @@ class Sfixed {
     template <Range R2>
     constexpr auto divmod(
         Sfixed<R2> const& rhs,
-        [[maybe_unused]] overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even,
+        [[maybe_unused]] overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         static_assert(
