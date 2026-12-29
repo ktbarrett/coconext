@@ -109,8 +109,8 @@ class DynUfixed {
     explicit DynUfixed(
         T value,
         Range range,
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     )
         : range_(range), value_(range.length()) {
         dyn_fixed_detail::require_numeric_range(range_);
@@ -229,8 +229,8 @@ class DynUfixed {
 
     [[nodiscard]] DynUfixed resize(
         Range target,
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     ) const {
         dyn_fixed_detail::require_downto(range_);
         return DynUfixed(
@@ -244,8 +244,8 @@ class DynUfixed {
     template <auto... Args>
         requires(sizeof...(Args) > 0)
     [[nodiscard]] auto resize(
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     ) const {
         constexpr Range target = make_fixed_range<Args...>();
         static_assert(
@@ -256,22 +256,22 @@ class DynUfixed {
     }
 
     [[nodiscard]] auto resize(
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     ) const& noexcept {
         return auto_resized<DynUfixed const&>(*this, overflow, rounding);
     }
 
     [[nodiscard]] auto resize(
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     ) && noexcept {
         return auto_resized<DynUfixed>(std::move(*this), overflow, rounding);
     }
 
     [[nodiscard]] auto resize(
-        overflow_mode overflow = overflow_mode::saturate,
-        round_mode rounding = round_mode::round_to_even
+        overflow_mode overflow = overflow_mode::wrap,
+        round_mode rounding = round_mode::truncate
     ) const&& {
         return auto_resized<DynUfixed>(*this, overflow, rounding);
     }
@@ -448,7 +448,7 @@ class DynUfixed {
 
     std::pair<DynUfixed, DynUfixed> divrem(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         Range const quotient_range =
@@ -479,8 +479,7 @@ class DynUfixed {
     }
 
     DynUfixed reciprocal(
-        round_mode rounding = round_mode::round_to_even,
-        size_t guard_bits = fixed_guard_bits
+        round_mode rounding = round_mode::truncate, size_t guard_bits = fixed_guard_bits
     ) const {
         Range const one_range{0, Direction::DOWNTO, 0};
         return DynUfixed(1, one_range).divide(*this, rounding, guard_bits);
@@ -488,7 +487,7 @@ class DynUfixed {
 
     DynUfixed remainder(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return divrem(rhs, rounding, guard_bits).second;
@@ -496,7 +495,7 @@ class DynUfixed {
 
     DynUfixed rem(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return remainder(rhs, rounding, guard_bits);
@@ -504,7 +503,7 @@ class DynUfixed {
 
     DynUfixed modulo(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return remainder(rhs, rounding, guard_bits);
@@ -512,7 +511,7 @@ class DynUfixed {
 
     DynUfixed mod(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return remainder(rhs, rounding, guard_bits);
@@ -520,7 +519,7 @@ class DynUfixed {
 
     std::pair<DynUfixed, DynUfixed> divmod(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return divrem(rhs, rounding, guard_bits);
@@ -528,7 +527,7 @@ class DynUfixed {
 
     DynUfixed divide(
         DynUfixed const& rhs,
-        round_mode rounding = round_mode::round_to_even,
+        round_mode rounding = round_mode::truncate,
         size_t guard_bits = fixed_guard_bits
     ) const {
         return divrem(rhs, rounding, guard_bits).first;

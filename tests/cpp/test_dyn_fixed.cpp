@@ -256,7 +256,7 @@ TEST(DynFixed, UnsignedArithmetic) {
     auto quotient = BitVector("10", Range{1, Direction::DOWNTO, 0}).as<DynUfixed>()
                   / BitVector("11", Range{1, Direction::DOWNTO, 0}).as<DynUfixed>();
     EXPECT_EQ(quotient.range(), (Range{1, Direction::DOWNTO, -2}));
-    EXPECT_DOUBLE_EQ(static_cast<double>(quotient), 0.75);
+    EXPECT_DOUBLE_EQ(static_cast<double>(quotient), 0.5);
 }
 
 TEST(DynFixed, WideStorageAndValidation) {
@@ -360,7 +360,12 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
     );
 
     DynUfixed too_large(200, {7, Direction::DOWNTO, 0});
-    EXPECT_EQ(static_cast<int>(too_large.resize(Range{3, Direction::DOWNTO, 0})), 15);
+    EXPECT_EQ(
+        static_cast<int>(
+            too_large.resize(Range{3, Direction::DOWNTO, 0}, overflow_mode::saturate)
+        ),
+        15
+    );
     EXPECT_EQ(
         static_cast<int>(too_large.resize(
             {3, Direction::DOWNTO, 0}, overflow_mode::wrap, round_mode::round_to_even
@@ -374,7 +379,9 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
         DynUfixed(std::numeric_limits<double>::quiet_NaN(), fractional), std::domain_error
     );
     EXPECT_DOUBLE_EQ(
-        static_cast<double>(DynSfixed(std::numeric_limits<double>::infinity(), fractional)),
+        static_cast<double>(DynSfixed(
+            std::numeric_limits<double>::infinity(), fractional, overflow_mode::saturate
+        )),
         7.9375
     );
 }
@@ -445,7 +452,7 @@ TEST(DynFixed, StaticConversionResizeAndReinterpretation) {
     );
 
     DynUfixed too_large(200, {7, Direction::DOWNTO, 0});
-    EXPECT_EQ(static_cast<int>(too_large.resize<3, 0>()), 15);
+    EXPECT_EQ(static_cast<int>(too_large.resize<3, 0>(overflow_mode::saturate)), 15);
     EXPECT_EQ(
         static_cast<int>(
             too_large.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even)
@@ -458,7 +465,7 @@ TEST(DynFixed, DeferredResize) {
     Range const fractional{7, Direction::DOWNTO, -1};
     DynUfixed unsigned_source(9.5, fractional);
     Ufixed<3, 0> rounded_unsigned = unsigned_source.resize();
-    EXPECT_EQ(static_cast<int>(rounded_unsigned), 10);
+    EXPECT_EQ(static_cast<int>(rounded_unsigned), 9);
     rounded_unsigned =
         unsigned_source.resize(overflow_mode::saturate, round_mode::truncate);
     EXPECT_EQ(static_cast<int>(rounded_unsigned), 9);
@@ -474,13 +481,13 @@ TEST(DynFixed, DeferredResize) {
     Ufixed<3, 0> wrapped_unsigned = std::move(unsigned_temporary);
     EXPECT_EQ(static_cast<int>(wrapped_unsigned), 8);
 
-    auto signed_temporary = DynSfixed(-100, fractional).resize();
+    auto signed_temporary = DynSfixed(-100, fractional).resize(overflow_mode::saturate);
     Sfixed<3, 0> saturated_signed = std::move(signed_temporary);
     EXPECT_EQ(static_cast<int>(saturated_signed), -8);
 
     auto unsigned_const_temporary = [] {
         DynUfixed const source(200, {7, Direction::DOWNTO, 0});
-        return std::move(source).resize();
+        return std::move(source).resize(overflow_mode::saturate);
     }();
     Ufixed<3, 0> saturated_unsigned = std::move(unsigned_const_temporary);
     EXPECT_EQ(static_cast<int>(saturated_unsigned), 15);
@@ -497,7 +504,7 @@ TEST(DynFixed, DivisionFamilyAndRounding) {
     DynUfixed two(2, {1, Direction::DOWNTO, 0});
     DynUfixed three(3, {1, Direction::DOWNTO, 0});
 
-    EXPECT_DOUBLE_EQ(static_cast<double>(two / three), 0.75);
+    EXPECT_DOUBLE_EQ(static_cast<double>(two / three), 0.5);
     EXPECT_DOUBLE_EQ(
         static_cast<double>(two.divide(three, round_mode::round_to_even, 1)), 0.5
     );
