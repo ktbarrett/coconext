@@ -1112,6 +1112,64 @@ TEST(DynFixed, signed_compound_keeps_the_value_of_an_unsigned_integer) {
     EXPECT_EQ(static_cast<long long>(coarse), 4294967328LL);
 }
 
+TEST(DynFixed, compound_add_and_subtract_wrap_to_the_left_range) {
+    Range const range{3, Direction::DOWNTO, -2};
+
+    DynUfixed u(1.5, range);
+    u += DynUfixed(6, Range{2, Direction::DOWNTO, 1});
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 7.5);
+    u += DynUfixed(12, Range{3, Direction::DOWNTO, 2});
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 3.5);
+    u += DynUfixed(64, Range{8, Direction::DOWNTO, 6});
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 3.5);
+    u += DynUfixed(Range{-1, Direction::DOWNTO, 0});
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 3.5);
+    u += u;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 7.0);
+    u -= DynUfixed(2, Range{1, Direction::DOWNTO, 1});
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 5.0);
+    u -= DynUfixed(1.25, range);
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 3.75);
+    u -= u;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 0.0);
+
+    DynUfixed small(1, range);
+    small -= DynUfixed(1.25, range);
+    EXPECT_DOUBLE_EQ(static_cast<double>(small), 15.75);
+    small -= DynUfixed(16, Range{4, Direction::DOWNTO, 0});
+    EXPECT_DOUBLE_EQ(static_cast<double>(small), 15.75);
+    small -= DynUfixed(2, Range{1, Direction::DOWNTO, 1});
+    EXPECT_DOUBLE_EQ(static_cast<double>(small), 13.75);
+    small -= DynUfixed(16, Range{4, Direction::DOWNTO, 4});
+    EXPECT_DOUBLE_EQ(static_cast<double>(small), 13.75);
+
+    DynUfixed finer_difference(1, range);
+    finer_difference -= DynUfixed(1.125, Range{0, Direction::DOWNTO, -3});
+    EXPECT_DOUBLE_EQ(static_cast<double>(finer_difference), 15.75);
+
+    DynUfixed finer(1.5, range);
+    finer += DynUfixed(0.125, Range{0, Direction::DOWNTO, -3});
+    EXPECT_DOUBLE_EQ(static_cast<double>(finer), 1.5);
+
+    DynSfixed s(7.5, range);
+    s += DynSfixed(1, Range{1, Direction::DOWNTO, 0});
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), -7.5);
+    s -= DynSfixed(-2, Range{1, Direction::DOWNTO, 1});
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), -5.5);
+    s += s;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), 5.0);
+    s -= s;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), 0.0);
+
+    DynSfixed signed_finer(-1, range);
+    signed_finer += DynSfixed(0.125, Range{1, Direction::DOWNTO, -3});
+    EXPECT_DOUBLE_EQ(static_cast<double>(signed_finer), -1.0);
+    signed_finer -= DynSfixed(-0.25, Range{1, Direction::DOWNTO, -3});
+    EXPECT_DOUBLE_EQ(static_cast<double>(signed_finer), -0.75);
+    signed_finer -= DynSfixed(0.125, Range{1, Direction::DOWNTO, -3});
+    EXPECT_DOUBLE_EQ(static_cast<double>(signed_finer), -1.0);
+}
+
 TEST(DynFixed, compound_division_truncates_the_quotient_of_the_binary_operator) {
     Range const range{3, Direction::DOWNTO, -2};
     DynSfixed const dividend(-1, range);
@@ -1135,4 +1193,73 @@ TEST(DynFixed, compound_division_truncates_the_quotient_of_the_binary_operator) 
     Sfixed<3, -2> dynamic_divisor(-1);
     dynamic_divisor /= divisor;
     EXPECT_EQ(dynamic_divisor, static_quotient);
+}
+
+TEST(DynFixed, compound_with_native_integer_wraps_to_the_left_range) {
+    Range const range{3, Direction::DOWNTO, -2};
+
+    DynSfixed s(7, range);
+    s += 1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), -8.0);
+    s -= 1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), 7.0);
+    s += -16;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), 7.0);
+    s *= 3;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), 5.0);
+    s *= -1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(s), -5.0);
+
+    DynSfixed signed_coarse(2, Range{7, Direction::DOWNTO, 1});
+    signed_coarse += 3;
+    EXPECT_EQ(static_cast<int>(signed_coarse), 4);
+    signed_coarse -= 7;
+    EXPECT_EQ(static_cast<int>(signed_coarse), -4);
+
+    DynUfixed u(1.5, range);
+    u += 2;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 3.5);
+    u -= 1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 2.5);
+    u += -1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 1.5);
+    u -= -14;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 15.5);
+    u += 1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 0.5);
+    u -= 1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 15.5);
+    u += -1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 14.5);
+    u *= 3U;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 11.5);
+    u *= -1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 4.5);
+    u /= -2;
+    EXPECT_DOUBLE_EQ(static_cast<double>(u), 13.75);
+
+    DynUfixed unsigned_coarse(2, Range{7, Direction::DOWNTO, 1});
+    unsigned_coarse += 3;
+    EXPECT_EQ(static_cast<int>(unsigned_coarse), 4);
+    unsigned_coarse -= 1;
+    EXPECT_EQ(static_cast<int>(unsigned_coarse), 2);
+    unsigned_coarse += -2;
+    EXPECT_EQ(static_cast<int>(unsigned_coarse), 0);
+
+    DynSfixed signed_null(Range{-1, Direction::DOWNTO, 0});
+    signed_null += 1;
+    signed_null *= 2;
+    EXPECT_EQ(signed_null.size(), 0U);
+    DynUfixed unsigned_null(Range{-1, Direction::DOWNTO, 0});
+    unsigned_null += 1;
+    unsigned_null -= 1;
+    unsigned_null *= 2;
+    EXPECT_EQ(unsigned_null.size(), 0U);
+
+    DynSfixed signed_to(Range{0, Direction::TO, 3});
+    EXPECT_THROW(signed_to += 1, std::invalid_argument);
+    EXPECT_THROW(signed_to *= 1, std::invalid_argument);
+    DynUfixed unsigned_to(Range{0, Direction::TO, 3});
+    EXPECT_THROW(unsigned_to += 1, std::invalid_argument);
+    EXPECT_THROW(unsigned_to *= 1, std::invalid_argument);
 }
