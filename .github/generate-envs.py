@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 
-"""Generate test environments and the suites relevant to each one.
+"""Generate the CI jobs of a job set.
 
-The primary environment runs every suite. Other environments exercise only
-the dimensions they vary: simulator, OS/compiler, C++ standard, or Python version.
+The job sets and their rules are described in docs/design/test-plan.md.
 """
 
 from __future__ import annotations
@@ -11,79 +10,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from typing import Any, Callable
 
-ALL_TESTS = "dev_build coverage_reset cpp_tests python_tests integration_tests simulator_tests cocotb_tests generate_report"
-OS_TESTS = "dev_build coverage_reset cpp_tests python_tests simulator_tests cocotb_tests generate_report"
-CXX_STANDARD_TESTS = "dev_build coverage_reset cpp_tests python_tests generate_report"
-PYTHON_VERSION_TESTS = (
-    "dev_build coverage_reset python_tests simulator_tests cocotb_tests generate_report"
-)
-
-ENVS = [
-    {
-        # Test Linux with clang
-        "python-version": "3.13",
-        "simulator-version": "1.23.1",
-        "os": "ubuntu-24.04",
-        "simulator": "nvc",
-        "toplevel_lang": "vhdl",
-        "cc": "clang",
-        "cxx": "clang++",
-        "gcov": "llvm-cov gcov",
-        "cxx-standard": "20",
-        "make-targets": ALL_TESTS,
-    },
-    {
-        # Retain Verilog coverage with Icarus.
-        "python-version": "3.13",
-        "simulator": "icarus",
-        "toplevel_lang": "verilog",
-        "os": "ubuntu-24.04",
-        "cxx-standard": "20",
-        "make-targets": ALL_TESTS,
-    },
-    {
-        # Test VHDL with GHDL.
-        "python-version": "3.13",
-        "simulator": "ghdl",
-        "toplevel_lang": "vhdl",
-        "vhdl-gpi-interface": "vpi",
-        "os": "ubuntu-24.04",
-        "cxx-standard": "20",
-        "make-targets": ALL_TESTS,
-    },
-    {
-        # Test Verilog with Verilator.
-        "python-version": "3.13",
-        "simulator": "verilator",
-        "simulator-version": "v5.052",
-        "toplevel_lang": "verilog",
-        "os": "ubuntu-24.04",
-        "cxx-standard": "20",
-        "make-targets": ALL_TESTS,
-    },
-    {
-        # Test macOS 26 (Apple Silicon)
-        "python-version": "3.13",
-        "simulator": "nvc",
-        "toplevel_lang": "vhdl",
-        "os": "macos-26",
-        "cxx-standard": "20",
-        "make-targets": OS_TESTS,
-    },
-    {
-        # Test C++23
-        "python-version": "3.13",
-        "simulator-version": "1.23.1",
-        "os": "ubuntu-24.04",
-        "simulator": "nvc",
-        "toplevel_lang": "vhdl",
-        "cxx-standard": "23",
-        "make-targets": CXX_STANDARD_TESTS,
-    },
-]
-
-python_versions = [
+PYTHON_VERSIONS = [
     "3.9",
     "3.10",
     "3.11",
@@ -94,70 +23,224 @@ python_versions = [
     "3.15",
     "3.15t",
 ]
-for ver in python_versions:
-    ENVS += [
-        {
-            "python-version": ver,
-            "simulator": "nvc",
-            "os": "ubuntu-24.04",
-            "simulator-version": "1.23.1",
-            "toplevel_lang": "vhdl",
-            "cxx-standard": "20",
-            "make-targets": PYTHON_VERSION_TESTS,
-            # Skip checking stubs for Python 3.9
-            "check_stubs": "true" if ver != "3.9" else "false",
-        }
+
+CXX_STANDARDS = ["20", "23"]
+
+SIMULATORS: dict[str, dict[str, str]] = {
+    "icarus": {"toplevel_lang": "verilog", "simulator-version": "v13_0"},
+    "ghdl": {
+        "toplevel_lang": "vhdl",
+        "vhdl-gpi-interface": "vpi",
+        "simulator-version": "5.1.1",
+    },
+    "nvc": {"toplevel_lang": "vhdl", "simulator-version": "1.23.1"},
+    "verilator": {"toplevel_lang": "verilog", "simulator-version": "v5.052"},
+}
+
+COMPILERS: dict[str, dict[str, str]] = {
+    "gcc": {"cc": "gcc", "cxx": "g++", "gcov": "gcov"},
+    "clang": {"cc": "clang", "cxx": "clang++", "gcov": "llvm-cov gcov"},
+    "apple-clang": {"cc": "clang", "cxx": "clang++", "gcov": "gcov"},
+}
+
+# The first compiler of each OS is its default toolchain.
+OSES: dict[str, dict[str, Any]] = {
+    "linux": {
+        "runner": "ubuntu-24.04",
+        "wheel-platform": "manylinux_x86_64",
+        "compilers": ["gcc", "clang"],
+        "simulators": ["icarus", "ghdl", "nvc", "verilator"],
+    },
+    "macos": {
+        "runner": "macos-26",
+        "wheel-platform": "macosx_arm64",
+        "compilers": ["apple-clang"],
+        "simulators": ["icarus", "nvc", "verilator"],
+    },
+}
+
+OLDEST_PYTHON = PYTHON_VERSIONS[0]
+NEWEST_PYTHON = [v for v in PYTHON_VERSIONS if not v.endswith("t")][-1]
+NEWEST_FREE_THREADED_PYTHON = [v for v in PYTHON_VERSIONS if v.endswith("t")][-1]
+DEFAULT_CXX_STANDARD = CXX_STANDARDS[0]
+
+
+def python_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.rstrip("t").split("."))
+
+
+def make_job(
+    *,
+    os: str,
+    python: str,
+    simulator: str,
+    mode: str,
+    compiler: str | None = None,
+    cxx_standard: str = DEFAULT_CXX_STANDARD,
+) -> dict[str, Any]:
+    default_compiler: str = OSES[os]["compilers"][0]
+    if compiler is None:
+        compiler = default_compiler
+    job: dict[str, Any] = {
+        "os": OSES[os]["runner"],
+        "python-version": python,
+        "simulator": simulator,
+        **SIMULATORS[simulator],
+        **COMPILERS[compiler],
+        "compiler": compiler,
+        "cxx-standard": cxx_standard,
+        "mode": mode,
+        "make-targets": "dev_tests" if mode == "dev" else "release_test",
+        "coverage": mode == "dev",
+        "check-stubs": mode == "dev" and python_tuple(python) >= (3, 10),
+    }
+
+    name_parts = [f"Python {python}", simulator]
+    if os != "linux":
+        name_parts.append(os)
+    if compiler != default_compiler:
+        name_parts.append(compiler)
+    if cxx_standard != DEFAULT_CXX_STANDARD:
+        name_parts.append(f"C++{cxx_standard}")
+    if mode != "dev":
+        name_parts.append(mode)
+    job["name"] = " | ".join(name_parts)
+    return job
+
+
+def coverage_set() -> list[dict[str, Any]]:
+    linux_simulators = OSES["linux"]["simulators"]
+    jobs = [
+        make_job(
+            os="linux",
+            python=python,
+            simulator=linux_simulators[i % len(linux_simulators)],
+            mode="dev",
+        )
+        for i, python in enumerate(PYTHON_VERSIONS)
     ]
+    macos_pythons = [OLDEST_PYTHON, NEWEST_PYTHON, NEWEST_FREE_THREADED_PYTHON]
+    jobs += [
+        make_job(os="macos", python=python, simulator=simulator, mode="dev")
+        for simulator, python in zip(OSES["macos"]["simulators"], macos_pythons)
+    ]
+
+    covered_pythons = {job["python-version"] for job in jobs}
+    assert covered_pythons == set(PYTHON_VERSIONS), "each Python version must run"
+    covered_simulators = {(job["os"], job["simulator"]) for job in jobs}
+    for os_info in OSES.values():
+        for simulator in os_info["simulators"]:
+            assert (os_info["runner"], simulator) in covered_simulators, (
+                f"{simulator} on {os_info['runner']} must run"
+            )
+    return jobs
+
+
+def package_set() -> list[dict[str, Any]]:
+    jobs = [
+        make_job(
+            os=os,
+            python=NEWEST_PYTHON,
+            simulator=os_info["simulators"][0],
+            mode="wheel",
+        )
+        for os, os_info in OSES.items()
+    ]
+    jobs.append(
+        make_job(
+            os="linux",
+            python=NEWEST_PYTHON,
+            simulator=OSES["linux"]["simulators"][0],
+            mode="sdist",
+        )
+    )
+    return jobs
+
+
+def toolchain_set() -> list[dict[str, Any]]:
+    jobs = []
+    for os, os_info in OSES.items():
+        toolchains = [
+            (compiler, cxx_standard)
+            for compiler in os_info["compilers"]
+            for cxx_standard in CXX_STANDARDS
+        ]
+        simulators = os_info["simulators"]
+        jobs += [
+            make_job(
+                os=os,
+                python=NEWEST_PYTHON,
+                simulator=simulators[i % len(simulators)],
+                mode="sdist",
+                compiler=compiler,
+                cxx_standard=cxx_standard,
+            )
+            for i, (compiler, cxx_standard) in enumerate(toolchains)
+        ]
+    return jobs
+
+
+def release_set() -> list[dict[str, Any]]:
+    jobs = [
+        make_job(os=os, python=python, simulator=simulator, mode="wheel")
+        for os, os_info in OSES.items()
+        for python in PYTHON_VERSIONS
+        for simulator in os_info["simulators"]
+    ]
+    return jobs + toolchain_set()
+
+
+JOB_SETS: dict[str, Callable[[], list[dict[str, Any]]]] = {
+    "coverage": coverage_set,
+    "package": package_set,
+    "toolchain": toolchain_set,
+    "release": release_set,
+}
+
+
+def wheel_build(job_set: str) -> dict[str, Any]:
+    """The runners that build wheels, and the cibuildwheel selector for the job set.
+
+    An empty selector builds all wheels of the cibuildwheel configuration.
+    """
+    if job_set == "package":
+        python = NEWEST_PYTHON.replace(".", "")
+        selector = " ".join(
+            f"cp{python}-{os_info['wheel-platform']}" for os_info in OSES.values()
+        )
+    else:
+        selector = ""
+    return {
+        "runners": [os_info["runner"] for os_info in OSES.values()],
+        "selector": selector,
+    }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("job_set", choices=JOB_SETS)
     parser.add_argument("--output-format", choices=("gha", "json"), default="json")
     parser.add_argument(
         "--gha-output-file",
         type=argparse.FileType("a", encoding="utf-8"),
         help="The $GITHUB_OUTPUT file.",
     )
-
     args = parser.parse_args()
 
-    selected_envs = ENVS
-
-    for env in selected_envs:
-        # Assemble the human-readable name of the job.
-        name_parts = [f"Python {env['python-version']}"]
-
-        if "simulator_tests" in env["make-targets"]:
-            name_parts.append(env["simulator"])
-
-        if int(env["cxx-standard"]) != 20:
-            name_parts.append(f"C++{env['cxx-standard']}")
-
-        if "cc" in env:
-            name_parts.append(env["cc"])
-
-        if not env["os"].startswith("ubuntu"):
-            name_parts.append(env["os"])
-
-        if env.get("may-fail-dev") is not None:
-            name_parts.append("May fail")
-
-        env["name"] = " | ".join(name_parts)
+    envs = JOB_SETS[args.job_set]()
+    build = wheel_build(args.job_set)
 
     if args.output_format == "gha":
         assert args.gha_output_file is not None
-
-        print(f"envs={json.dumps(selected_envs)}", file=args.gha_output_file)
-
+        print(f"envs={json.dumps(envs)}", file=args.gha_output_file)
+        print(
+            f"wheel-runners={json.dumps(build['runners'])}",
+            file=args.gha_output_file,
+        )
+        print(f"wheel-selector={build['selector']}", file=args.gha_output_file)
         print("Generated the following test configurations:")
-        print(json.dumps(selected_envs, indent=2))
 
-    elif args.output_format == "json":
-        print(json.dumps(selected_envs, indent=2))
-
-    else:
-        assert False
-
+    print(json.dumps(envs, indent=2))
     return 0
 
 
