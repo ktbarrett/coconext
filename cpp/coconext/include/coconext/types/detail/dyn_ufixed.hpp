@@ -542,8 +542,8 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this + rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this + rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynUfixed& operator-=(DynUfixed const& rhs);
     DynUfixed& operator*=(DynUfixed const& rhs) {
@@ -552,8 +552,8 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this * rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this * rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynUfixed& operator/=(DynUfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -564,8 +564,8 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this / rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this / rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynUfixed& operator%=(DynUfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -576,8 +576,8 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this % rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this % rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
 
     template <NativeInteger T>

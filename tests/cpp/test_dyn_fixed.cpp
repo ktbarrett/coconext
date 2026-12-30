@@ -232,7 +232,7 @@ TEST(DynFixed, SignedUnaryShiftAndCompound) {
         BitVector("101011", Range{3, Direction::DOWNTO, -2}).as<DynSfixed>();
     fractional_compound *=
         BitVector("011", Range{1, Direction::DOWNTO, -1}).as<DynSfixed>();
-    EXPECT_DOUBLE_EQ(static_cast<double>(fractional_compound), -7.75);
+    EXPECT_DOUBLE_EQ(static_cast<double>(fractional_compound), -8.0);
 }
 
 TEST(DynFixed, UnsignedArithmetic) {
@@ -1110,4 +1110,29 @@ TEST(DynFixed, signed_compound_keeps_the_value_of_an_unsigned_integer) {
     DynSfixed coarse(64, Range{100, Direction::DOWNTO, 5});
     coarse += 0xFFFFFFFFU;
     EXPECT_EQ(static_cast<long long>(coarse), 4294967328LL);
+}
+
+TEST(DynFixed, compound_division_truncates_the_quotient_of_the_binary_operator) {
+    Range const range{3, Direction::DOWNTO, -2};
+    DynSfixed const dividend(-1, range);
+    DynSfixed const divisor(3.9990234375, Range{4, Direction::DOWNTO, -10});
+    DynSfixed quotient = dividend;
+    quotient /= divisor;
+    EXPECT_EQ(quotient, (dividend / divisor).resize(range));
+    EXPECT_DOUBLE_EQ(static_cast<double>(quotient), -0.25);
+
+    Sfixed<3, -2> static_quotient(-1);
+    static_quotient /= Sfixed<4, -10>(3.9990234375);
+    EXPECT_EQ(
+        static_quotient,
+        ((Sfixed<3, -2>(-1) / Sfixed<4, -10>(3.9990234375)).resize<3, -2>())
+    );
+
+    Ufixed<3, -2> mixed_quotient(1);
+    mixed_quotient /= Sfixed<4, -10>(-3.9990234375);
+    EXPECT_DOUBLE_EQ(static_cast<double>(mixed_quotient), 15.75);
+
+    Sfixed<3, -2> dynamic_divisor(-1);
+    dynamic_divisor /= divisor;
+    EXPECT_EQ(dynamic_divisor, static_quotient);
 }

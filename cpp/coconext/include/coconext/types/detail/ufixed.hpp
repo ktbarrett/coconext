@@ -1077,7 +1077,7 @@ class Ufixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this + rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this + rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -1090,7 +1090,7 @@ class Ufixed {
             return *this;
         }
         *this = (*this - rhs)
-                    .template resize<R>(overflow_mode::wrap, round_mode::round_to_zero)
+                    .template resize<R>(overflow_mode::wrap, round_mode::truncate)
                     .template as<Ufixed>();
         return *this;
     }
@@ -1103,7 +1103,7 @@ class Ufixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this * rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this * rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -1118,7 +1118,7 @@ class Ufixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this / rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this / rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -1133,7 +1133,7 @@ class Ufixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this % rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this % rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
 

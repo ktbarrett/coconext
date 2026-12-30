@@ -900,7 +900,7 @@ class Sfixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this + rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this + rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -912,7 +912,7 @@ class Sfixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this - rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this - rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -924,7 +924,7 @@ class Sfixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this * rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this * rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -939,7 +939,7 @@ class Sfixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this / rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this / rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
     template <Range R2>
@@ -954,7 +954,7 @@ class Sfixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        *this = (*this % rhs).resize(overflow_mode::wrap, round_mode::round_to_zero);
+        *this = (*this % rhs).resize(overflow_mode::wrap, round_mode::truncate);
         return *this;
     }
 
@@ -1362,7 +1362,7 @@ constexpr LHS& assign_mixed_fixed_result(LHS& lhs, Result&& result) {
     }();
 
     auto resized = std::forward<Result>(result).template resize<target_range>(
-        overflow_mode::wrap, round_mode::round_to_zero
+        overflow_mode::wrap, round_mode::truncate
     );
     lhs = std::move(resized).template as<LhsType>();
     return lhs;
