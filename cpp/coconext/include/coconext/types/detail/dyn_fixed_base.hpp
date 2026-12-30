@@ -139,6 +139,50 @@ inline DynSInt shift_left_widened(DynSInt const& value, size_t shift) {
     return DynSInt(value, width) << shift;
 }
 
+// lhs += rhs * 2^(rhs_right - lhs_right) (or -=), rounded toward negative infinity and
+// wrapped to the width of lhs.
+template <char Op, bool LhsSigned, bool RhsSigned>
+void add_aligned(
+    DynInt<LhsSigned>& lhs,
+    DynInt<RhsSigned> const& rhs,
+    Range::value_type rhs_right,
+    Range::value_type lhs_right
+) {
+    if (lhs.size() == 0 || rhs.size() == 0) {
+        return;
+    }
+    auto apply = [&lhs](DynInt<RhsSigned> const& operand) {
+        if constexpr (Op == '+') {
+            lhs += operand;
+        } else {
+            lhs -= operand;
+        }
+    };
+    if (rhs_right < lhs_right) {
+        size_t const drop = index_distance(lhs_right, rhs_right);
+        DynInt<RhsSigned> operand(rhs);
+        operand >>= drop;
+        apply(operand);
+        if constexpr (Op == '-') {
+            if (rhs.count_trailing_zeros() < std::min(drop, rhs.size())) {
+                lhs -= DynUInt(1U, 1);
+            }
+        }
+        return;
+    }
+    size_t const shift = index_distance(rhs_right, lhs_right);
+    if (shift >= lhs.size()) {
+        return;
+    }
+    if (shift == 0) {
+        apply(rhs);
+        return;
+    }
+    DynInt<RhsSigned> operand(rhs, std::min(lhs.size(), rhs.size() + shift));
+    operand <<= shift;
+    apply(operand);
+}
+
 struct aligned_magnitude {
     explicit aligned_magnitude(size_t width) : bits(width) {}
     explicit aligned_magnitude(DynUInt value) : bits(std::move(value)) {}

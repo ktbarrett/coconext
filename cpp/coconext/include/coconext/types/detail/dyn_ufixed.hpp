@@ -542,8 +542,10 @@ class DynUfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this =
-                   (*this + rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
+        dyn_fixed_detail::add_aligned<'+'>(
+            value_, rhs.value_, rhs.range_.right, range_.right
+        );
+        return *this;
     }
     DynUfixed& operator-=(DynUfixed const& rhs);
     DynUfixed& operator*=(DynUfixed const& rhs) {
@@ -582,22 +584,20 @@ class DynUfixed {
 
     template <NativeInteger T>
     DynUfixed& operator+=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        auto const range = int_downto_range(magnitude.size());
-        DynUfixed operand(std::move(magnitude), range);
-        return negative ? *this -= operand : *this += operand;
+        return add_integer<'+'>(rhs);
     }
     template <NativeInteger T>
     DynUfixed& operator-=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        auto const range = int_downto_range(magnitude.size());
-        DynUfixed operand(std::move(magnitude), range);
-        return negative ? *this += operand : *this -= operand;
+        return add_integer<'-'>(rhs);
     }
     template <NativeInteger T>
-    DynUfixed& operator*=(T rhs);
+    DynUfixed& operator*=(T rhs) {
+        dyn_fixed_detail::require_downto(range_);
+        if (size() != 0) {
+            value_ *= dyn_native_operand(rhs);
+        }
+        return *this;
+    }
     template <NativeInteger T>
     DynUfixed& operator/=(T rhs);
     template <NativeInteger T>
@@ -628,6 +628,13 @@ class DynUfixed {
     }
 
   private:
+    template <char Op, NativeInteger T>
+    DynUfixed& add_integer(T rhs) {
+        dyn_fixed_detail::require_downto(range_);
+        dyn_fixed_detail::add_aligned<Op>(value_, dyn_native_operand(rhs), 0, range_.right);
+        return *this;
+    }
+
     void require_same_range(DynUfixed const& rhs) const {
         if (range_ != rhs.range_) {
             throw std::invalid_argument("DynUfixed comparison requires equal ranges");

@@ -586,8 +586,10 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this =
-                   (*this + rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
+        dyn_fixed_detail::add_aligned<'+'>(
+            value_, rhs.value_, rhs.range_.right, range_.right
+        );
+        return *this;
     }
     DynSfixed& operator-=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -595,8 +597,10 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this =
-                   (*this - rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
+        dyn_fixed_detail::add_aligned<'-'>(
+            value_, rhs.value_, rhs.range_.right, range_.right
+        );
+        return *this;
     }
     DynSfixed& operator*=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -634,15 +638,19 @@ class DynSfixed {
 
     template <NativeInteger T>
     DynSfixed& operator+=(T rhs) {
-        return *this += integer_operand(rhs);
+        return add_integer<'+'>(rhs);
     }
     template <NativeInteger T>
     DynSfixed& operator-=(T rhs) {
-        return *this -= integer_operand(rhs);
+        return add_integer<'-'>(rhs);
     }
     template <NativeInteger T>
     DynSfixed& operator*=(T rhs) {
-        return *this *= integer_operand(rhs);
+        dyn_fixed_detail::require_downto(range_);
+        if (size() != 0) {
+            value_ *= dyn_native_operand(rhs);
+        }
+        return *this;
     }
     template <NativeInteger T>
     DynSfixed& operator/=(T rhs) {
@@ -673,6 +681,13 @@ class DynSfixed {
     }
 
   private:
+    template <char Op, NativeInteger T>
+    DynSfixed& add_integer(T rhs) {
+        dyn_fixed_detail::require_downto(range_);
+        dyn_fixed_detail::add_aligned<Op>(value_, dyn_native_operand(rhs), 0, range_.right);
+        return *this;
+    }
+
     std::pair<DynSfixed, DynSfixed> divide_impl(
         DynSfixed const& rhs, bool modulo, round_mode rounding, size_t guard_bits
     ) const {
@@ -899,18 +914,8 @@ inline DynUfixed& DynUfixed::operator-=(DynUfixed const& rhs) {
     if (size() == 0) {
         return *this;
     }
-    return assign_wrapped(*this, *this - rhs);
-}
-
-template <NativeInteger T>
-DynUfixed& DynUfixed::operator*=(T rhs) {
-    if (dyn_fixed_detail::native_is_negative(rhs)) {
-        return *this *= DynSfixed::integer_operand(rhs);
-    }
-    bool negative = false;
-    auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-    auto const range = int_downto_range(magnitude.size());
-    return *this *= DynUfixed(std::move(magnitude), range);
+    dyn_fixed_detail::add_aligned<'-'>(value_, rhs.value_, rhs.range_.right, range_.right);
+    return *this;
 }
 
 template <NativeInteger T>
