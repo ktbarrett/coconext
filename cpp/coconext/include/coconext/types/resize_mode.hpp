@@ -15,9 +15,9 @@ enum class overflow_mode {
 };
 
 enum class round_mode {
-    truncate,  // drop LSBs
-    round,     // away from zero
-    round_to_even,
+    truncate,         // toward negative infinity (drop LSBs)
+    round,            // to nearest, ties to even
+    round_ties_away,  // to nearest, ties away from zero
     round_to_zero,
     round_to_pos
 };

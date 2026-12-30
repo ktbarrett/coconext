@@ -200,7 +200,7 @@ TEST(TestSfixed, SubnormalSupernormalInterfaces) {
 TEST(TestSfixed, RoundingModeIndependence) {
     int const original_rounding_mode = std::fegetround();
     ASSERT_EQ(std::fesetround(FE_DOWNWARD), 0);
-    Sfixed<3, -1> rounded(1.75, overflow_mode::saturate, round_mode::round_to_even);
+    Sfixed<3, -1> rounded(1.75, overflow_mode::saturate, round_mode::round);
     ASSERT_EQ(std::fesetround(original_rounding_mode), 0);
     EXPECT_DOUBLE_EQ(static_cast<double>(rounded), 2.0);
 }
@@ -356,8 +356,7 @@ TEST(TestSfixed, Constructors) {
 
     Sfixed<7, 0> wide(-100);
     Sfixed<3, 0> narrow_saturated = wide.resize<3, 0>(overflow_mode::saturate);
-    Sfixed<3, 0> narrow_wrapped =
-        wide.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even);
+    Sfixed<3, 0> narrow_wrapped = wide.resize<3, 0>(overflow_mode::wrap, round_mode::round);
 
     EXPECT_EQ(static_cast<int>(narrow_saturated), -8);
     EXPECT_EQ(static_cast<int>(narrow_wrapped), -4);
@@ -390,14 +389,12 @@ TEST(TestSfixed, resize) {
     EXPECT_EQ(static_cast<int>(large_neg_val.resize<3, 0>()), -4);
 
     Sfixed<3, -4> even_tie1(-2.5);
-    auto rnd_res1 =
-        even_tie1.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
+    auto rnd_res1 = even_tie1.resize<3, 0>(overflow_mode::saturate, round_mode::round);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res1), -2.0);  // Ties to even
     EXPECT_DOUBLE_EQ(static_cast<double>(even_tie1.resize<3, 0>()), -3.0);
 
     Sfixed<3, -4> even_tie2(-3.5);
-    auto rnd_res2 =
-        even_tie2.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even);
+    auto rnd_res2 = even_tie2.resize<3, 0>(overflow_mode::saturate, round_mode::round);
     EXPECT_DOUBLE_EQ(static_cast<double>(rnd_res2), -4.0);  // Ties to even
 
     Sfixed<3, 0> s_orig(-5);
@@ -570,11 +567,11 @@ TEST(TestSfixed, ResizeRoundingModes) {
         (Sfixed<10, 0>(-9))
     );
     EXPECT_EQ(
-        (negative.resize<10, 0>(overflow_mode::saturate, round_mode::round)),
+        (negative.resize<10, 0>(overflow_mode::saturate, round_mode::round_ties_away)),
         (Sfixed<10, 0>(-10))
     );
     EXPECT_EQ(
-        (negative.resize<10, 0>(overflow_mode::saturate, round_mode::round_to_even)),
+        (negative.resize<10, 0>(overflow_mode::saturate, round_mode::round)),
         (Sfixed<10, 0>(-10))
     );
 
@@ -590,7 +587,7 @@ TEST(TestSfixed, ResizeRoundingModes) {
 
     Sfixed<10, 3> supernormal(-16);
     EXPECT_EQ(
-        (supernormal.resize<10, 0>(overflow_mode::saturate, round_mode::round)),
+        (supernormal.resize<10, 0>(overflow_mode::saturate, round_mode::round_ties_away)),
         (Sfixed<10, 0>(-16))
     );
 }
@@ -927,7 +924,7 @@ TEST(TestSfixed, DivisionFamily) {
     EXPECT_DOUBLE_EQ(static_cast<double>(quotient), -0.75);
     EXPECT_EQ(quotient, negative_two.divide(three));
     EXPECT_DOUBLE_EQ(
-        static_cast<double>(negative_two.divide(three, round_mode::round_to_even, 0)), -0.5
+        static_cast<double>(negative_two.divide(three, round_mode::round, 0)), -0.5
     );
     EXPECT_DOUBLE_EQ(
         static_cast<double>(negative_two.divide(three, round_mode::round_to_zero, 3)), -0.5
@@ -977,15 +974,10 @@ TEST(TestSfixed, DivisionFamily) {
     Sfixed<1, -1> one_and_a_half(1.5);
     static_assert(std::is_same_v<decltype(coarse_dividend / one_and_a_half), Sfixed<8, 3>>);
     EXPECT_DOUBLE_EQ(
-        static_cast<double>(
-            coarse_dividend.divide(one_and_a_half, round_mode::round_to_even)
-        ),
-        24.0
+        static_cast<double>(coarse_dividend.divide(one_and_a_half, round_mode::round)), 24.0
     );
     EXPECT_DOUBLE_EQ(
-        static_cast<double>(
-            coarse_dividend.divide(one_and_a_half, round_mode::round_to_even, 1)
-        ),
+        static_cast<double>(coarse_dividend.divide(one_and_a_half, round_mode::round, 1)),
         16.0
     );
 

@@ -329,7 +329,7 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
     );
     EXPECT_EQ(
         static_cast<int>(
-            positive.resize(integer, overflow_mode::saturate, round_mode::round_to_even)
+            positive.resize(integer, overflow_mode::saturate, round_mode::round)
         ),
         10
     );
@@ -340,7 +340,7 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
     DynUfixed even_tie(10.5, {10, Direction::DOWNTO, -10});
     EXPECT_EQ(
         static_cast<int>(
-            even_tie.resize(integer, overflow_mode::saturate, round_mode::round_to_even)
+            even_tie.resize(integer, overflow_mode::saturate, round_mode::round)
         ),
         10
     );
@@ -368,7 +368,7 @@ TEST(DynFixed, ConstructionConversionAndResizeParity) {
     );
     EXPECT_EQ(
         static_cast<int>(too_large.resize(
-            {3, Direction::DOWNTO, 0}, overflow_mode::wrap, round_mode::round_to_even
+            {3, Direction::DOWNTO, 0}, overflow_mode::wrap, round_mode::round
         )),
         8
     );
@@ -432,7 +432,7 @@ TEST(DynFixed, StaticConversionResizeAndReinterpretation) {
     );
     EXPECT_EQ(
         static_cast<int>(
-            unsigned_half.resize<3, 0>(overflow_mode::saturate, round_mode::round_to_even)
+            unsigned_half.resize<3, 0>(overflow_mode::saturate, round_mode::round)
         ),
         10
     );
@@ -454,10 +454,7 @@ TEST(DynFixed, StaticConversionResizeAndReinterpretation) {
     DynUfixed too_large(200, {7, Direction::DOWNTO, 0});
     EXPECT_EQ(static_cast<int>(too_large.resize<3, 0>(overflow_mode::saturate)), 15);
     EXPECT_EQ(
-        static_cast<int>(
-            too_large.resize<3, 0>(overflow_mode::wrap, round_mode::round_to_even)
-        ),
-        8
+        static_cast<int>(too_large.resize<3, 0>(overflow_mode::wrap, round_mode::round)), 8
     );
 }
 
@@ -505,9 +502,7 @@ TEST(DynFixed, DivisionFamilyAndRounding) {
     DynUfixed three(3, {1, Direction::DOWNTO, 0});
 
     EXPECT_DOUBLE_EQ(static_cast<double>(two / three), 0.5);
-    EXPECT_DOUBLE_EQ(
-        static_cast<double>(two.divide(three, round_mode::round_to_even, 1)), 0.5
-    );
+    EXPECT_DOUBLE_EQ(static_cast<double>(two.divide(three, round_mode::round, 1)), 0.5);
     EXPECT_DOUBLE_EQ(
         static_cast<double>(two.divide(three, round_mode::round_to_zero, 3)), 0.5
     );
@@ -1049,13 +1044,12 @@ TEST(DynFixed, float_conversion_keeps_each_significand_bit) {
 }
 
 TEST(DynFixed, division_guard_bits_come_from_quotient_and_remainder) {
-    auto expect_quotient = [](
-                               auto const& lhs, auto const& rhs, size_t guards, double value
-                           ) {
-        EXPECT_DOUBLE_EQ(
-            static_cast<double>(lhs.divide(rhs, round_mode::round_to_even, guards)), value
-        );
-    };
+    auto expect_quotient =
+        [](auto const& lhs, auto const& rhs, size_t guards, double value) {
+            EXPECT_DOUBLE_EQ(
+                static_cast<double>(lhs.divide(rhs, round_mode::round, guards)), value
+            );
+        };
     expect_quotient(Ufixed<3, 0>(7), Ufixed<3, 0>(13), 3, 0.5);
     expect_quotient(Ufixed<3, 0>(7), Ufixed<3, 0>(13), 4, 0.5625);
     expect_quotient(Ufixed<7, 4>(16), Ufixed<2, 0>(3), 2, 4.0);
