@@ -185,8 +185,11 @@ TEST(TestUfixed, SubnormalSupernormalInterfaces) {
     EXPECT_EQ(std::move(min_double).as<BitArray<2>>(), BitArray<2>("10"));
 
     auto rounded_up =
-        Ufixed<1101, 1100>(1.0, overflow_mode::saturate, round_mode::round_to_pos);
+        Ufixed<1101, 1100>(1.0, overflow_mode::saturate, round_mode::round_to_pos, 1100);
     EXPECT_EQ(std::move(rounded_up).as<BitArray<2>>(), BitArray<2>("01"));
+    auto beyond_guard_bits =
+        Ufixed<1101, 1100>(1.0, overflow_mode::saturate, round_mode::round_to_pos);
+    EXPECT_EQ(std::move(beyond_guard_bits).as<BitArray<2>>(), BitArray<2>("00"));
 
     Ufixed<-5, -10> compound(1.0 / 1024.0);
     auto const original = compound;

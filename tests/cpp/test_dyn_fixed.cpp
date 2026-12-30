@@ -1257,3 +1257,54 @@ TEST(DynFixed, compound_with_native_integer_wraps_to_the_left_range) {
     EXPECT_THROW(unsigned_to += 1, std::invalid_argument);
     EXPECT_THROW(unsigned_to *= 1, std::invalid_argument);
 }
+
+TEST(DynFixed, float_construction_rounds_from_the_guard_bits) {
+    Range const coarse{20, Direction::DOWNTO, 9};
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynUfixed(284.73, coarse, overflow_mode::wrap, round_mode::round)
+        ),
+        0.0
+    );
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynUfixed(284.73, coarse, overflow_mode::wrap, round_mode::round, 64)
+        ),
+        512.0
+    );
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(Ufixed<20, 9>(284.73, overflow_mode::wrap, round_mode::round)),
+        0.0
+    );
+
+    Range const fine{-15, Direction::DOWNTO, -16};
+    double const tiny = -8.8852347157624653e-10;
+    EXPECT_DOUBLE_EQ(static_cast<double>(DynSfixed(tiny, fine)), 0.0);
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynSfixed(tiny, fine, overflow_mode::wrap, round_mode::truncate, 64)
+        ),
+        -std::ldexp(1.0, -16)
+    );
+    EXPECT_DOUBLE_EQ(static_cast<double>(Sfixed<-15, -16>(tiny)), 0.0);
+
+    Range const integer{3, Direction::DOWNTO, 0};
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynUfixed(2.75, integer, overflow_mode::wrap, round_mode::round)
+        ),
+        3.0
+    );
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynUfixed(2.75, integer, overflow_mode::wrap, round_mode::round, 0)
+        ),
+        2.0
+    );
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(
+            DynSfixed(-2.75, integer, overflow_mode::wrap, round_mode::truncate, 0)
+        ),
+        -2.0
+    );
+}

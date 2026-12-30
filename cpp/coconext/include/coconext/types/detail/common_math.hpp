@@ -66,6 +66,38 @@ inline void require_numeric_operands(std::same_as<Range> auto... ranges) {
     }
 }
 
+struct guard_window {
+    bool half_bit = false;
+    bool lower_bits = false;
+};
+
+// The rounding bits of significand * 2^source_right at target_right, from only the
+// guard_bits bits below target_right.
+template <typename Significand>
+constexpr guard_window significand_guard_window(
+    Significand significand,
+    size_t significand_width,
+    Range::value_type source_right,
+    Range::value_type target_right,
+    size_t guard_bits
+) {
+    if (guard_bits == 0 || target_right <= source_right) {
+        return {};
+    }
+    size_t const discarded =
+        static_cast<size_t>(target_right) - static_cast<size_t>(source_right);
+    auto const bit = [&](size_t index) {
+        return index < significand_width && ((significand >> index) & 1) != 0;
+    };
+    guard_window window;
+    window.half_bit = bit(discarded - 1);
+    size_t const low = guard_bits >= discarded ? 0 : discarded - guard_bits;
+    for (size_t index = low; index + 1 < discarded && index < significand_width; ++index) {
+        window.lower_bits = window.lower_bits || bit(index);
+    }
+    return window;
+}
+
 // Tells if floor(remainder * 2^count / divisor) is nonzero, for remainder < divisor.
 template <typename Magnitude>
 constexpr bool scaled_remainder_reaches(

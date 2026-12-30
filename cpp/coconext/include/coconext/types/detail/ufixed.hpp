@@ -306,18 +306,26 @@ constexpr std::pair<SInt<ResultW>, SInt<DivisorW>> divrem_signed_fixed(
 
 template <size_t ResultW, std::floating_point FloatType>
 constexpr aligned_magnitude<ResultW> align_floating_magnitude(
-    FloatType magnitude, Range::value_type target_right
+    FloatType magnitude, Range::value_type target_right, size_t guard_bits
 ) {
     constexpr size_t SignificandW = std::numeric_limits<FloatType>::digits;
     int exponent = 0;
     FloatType const fraction = std::frexp(magnitude, &exponent);
     using Significand = std::conditional_t<(SignificandW <= 64), std::uint64_t, wide_uint>;
-    UInt<SignificandW> const significand_bits(
-        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(SignificandW)))
-    );
+    auto const significand =
+        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(SignificandW)));
     Range::value_type const source_right = static_cast<Range::value_type>(exponent)
                                          - static_cast<Range::value_type>(SignificandW);
-    return align_magnitude<ResultW>(significand_bits, source_right, target_right);
+    auto aligned = align_magnitude<ResultW>(
+        UInt<SignificandW>(significand), source_right, target_right
+    );
+    auto const window = significand_guard_window(
+        significand, SignificandW, source_right, target_right, guard_bits
+    );
+    aligned.half_bit = window.half_bit;
+    aligned.lower_bits = window.lower_bits;
+    aligned.discarded = window.half_bit || window.lower_bits;
+    return aligned;
 }
 
 template <size_t Amount, size_t SourceW>
@@ -614,7 +622,8 @@ class Ufixed {
     explicit constexpr Ufixed(
         FloatType v,
         overflow_mode om = overflow_mode::wrap,
-        round_mode rm = round_mode::truncate
+        round_mode rm = round_mode::truncate,
+        size_t guard_bits = fixed_guard_bits
     ) {
         static_assert(
             R.direction == Direction::DOWNTO,
@@ -644,7 +653,8 @@ class Ufixed {
             throw std::out_of_range("Cannot construct Ufixed from negative float type");
         }
 
-        auto aligned = detail::align_floating_magnitude<R.length() + 1>(v, R.right);
+        auto aligned =
+            detail::align_floating_magnitude<R.length() + 1>(v, R.right, guard_bits);
         detail::round_magnitude(aligned, rm, false);
 
         bool const out_of_range = aligned.overflow || aligned.bits.get_bit(R.length());
