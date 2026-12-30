@@ -370,21 +370,31 @@ inline DynSInt resize_signed_magnitude(
 
 template <std::floating_point FloatType>
 inline aligned_magnitude align_floating_magnitude(
-    FloatType magnitude, Range::value_type target_right, size_t result_width
+    FloatType magnitude,
+    Range::value_type target_right,
+    size_t result_width,
+    size_t guard_bits
 ) {
     constexpr size_t significand_width = std::numeric_limits<FloatType>::digits;
     int exponent = 0;
     FloatType const fraction = std::frexp(magnitude, &exponent);
     using Significand =
         std::conditional_t<(significand_width <= 64), std::uint64_t, wide_uint>;
-    DynUInt const significand_bits(
-        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(significand_width))),
-        significand_width
-    );
+    auto const significand =
+        static_cast<Significand>(std::ldexp(fraction, static_cast<int>(significand_width)));
     Range::value_type const source_right =
         static_cast<Range::value_type>(exponent)
         - static_cast<Range::value_type>(significand_width);
-    return align_magnitude(significand_bits, source_right, target_right, result_width);
+    auto aligned = align_magnitude(
+        DynUInt(significand, significand_width), source_right, target_right, result_width
+    );
+    auto const window = significand_guard_window(
+        significand, significand_width, source_right, target_right, guard_bits
+    );
+    aligned.half_bit = window.half_bit;
+    aligned.lower_bits = window.lower_bits;
+    aligned.discarded = window.half_bit || window.lower_bits;
+    return aligned;
 }
 
 inline std::pair<DynUInt, DynUInt> divide_fixed_magnitudes(

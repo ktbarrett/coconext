@@ -119,7 +119,8 @@ class DynSfixed {
         T value,
         Range range,
         overflow_mode overflow = overflow_mode::wrap,
-        round_mode rounding = round_mode::truncate
+        round_mode rounding = round_mode::truncate,
+        size_t guard_bits = fixed_guard_bits
     )
         : range_(range), value_(range.length()) {
         dyn_fixed_detail::require_numeric_range(range_);
@@ -139,7 +140,10 @@ class DynSfixed {
         bool const negative = value < T{0};
         T const magnitude = negative ? -value : value;
         auto aligned = dyn_fixed_detail::align_floating_magnitude(
-            magnitude, range_.right, dyn_fixed_detail::checked_size_add(size(), 1)
+            magnitude,
+            range_.right,
+            dyn_fixed_detail::checked_size_add(size(), 1),
+            guard_bits
         );
         dyn_fixed_detail::round_magnitude(aligned, rounding, negative);
         DynUInt negative_limit(size() + 1);

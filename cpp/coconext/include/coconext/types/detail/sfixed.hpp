@@ -371,7 +371,8 @@ class Sfixed {
     explicit Sfixed(
         FloatType v,
         overflow_mode om = overflow_mode::wrap,
-        round_mode rm = round_mode::truncate
+        round_mode rm = round_mode::truncate,
+        size_t guard_bits = fixed_guard_bits
     ) {
         static_assert(
             R.direction == Direction::DOWNTO,
@@ -405,7 +406,8 @@ class Sfixed {
 
         bool const negative = v < FloatType{0};
         FloatType const magnitude = negative ? -v : v;
-        auto aligned = detail::align_floating_magnitude<W + 1>(magnitude, R.right);
+        auto aligned =
+            detail::align_floating_magnitude<W + 1>(magnitude, R.right, guard_bits);
         detail::round_magnitude(aligned, rm, negative);
 
         UInt<W + 1> const negative_limit = UInt<W + 1>{1} << (W - 1);
