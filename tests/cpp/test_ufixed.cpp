@@ -88,7 +88,8 @@ TEST(TestUfixed, ReviewRegressions) {
     EXPECT_DOUBLE_EQ(static_cast<double>(widened), 1.0);
 
     Ufixed<7, 0> minuend(0);
-    EXPECT_THROW((minuend -= Ufixed<2, 0>(5)), std::out_of_range);
+    minuend -= Ufixed<2, 0>(5);
+    EXPECT_EQ(static_cast<int>(minuend), 251);
 
     Ufixed<7, 0> positive_difference(20);
     EXPECT_NO_THROW((positive_difference -= Ufixed<2, 0>(5)));
@@ -206,7 +207,10 @@ TEST(TestUfixed, SubnormalSupernormalInterfaces) {
     EXPECT_EQ(signed_native, (Ufixed<3, 0>(3)));
     signed_native -= -2;
     EXPECT_EQ(signed_native, (Ufixed<3, 0>(5)));
-    EXPECT_THROW((signed_native *= -1), std::out_of_range);
+    signed_native *= -1;
+    EXPECT_EQ(signed_native, (Ufixed<3, 0>(11)));
+    signed_native /= -3;
+    EXPECT_EQ(signed_native, (Ufixed<3, 0>(13)));
 }
 
 TEST(TestUfixed, WideFloatInputAndRoundingModeIndependence) {
@@ -1061,7 +1065,10 @@ TEST(TestUfixed, CompoundArithmetic) {
     EXPECT_EQ(c, (Ufixed<11, -10>(24.80)));
 
     Ufixed<10, -10> z(5.55);
-    EXPECT_THROW((z -= a), std::out_of_range);
+    z -= a;
+    EXPECT_DOUBLE_EQ(
+        static_cast<double>(z), static_cast<double>(Ufixed<10, -10>(5.55)) - 19.25 + 2048.0
+    );
 
     Ufixed<11, -10> d = a.resize();
     d -= b;
@@ -1110,7 +1117,8 @@ TEST(TestUfixed, CompoundArithmeticNativeInt) {
     val %= 4;
     EXPECT_EQ(val, (Ufixed<11, -10>(1.375)));
 
-    EXPECT_THROW((val -= 5), std::out_of_range);
+    val -= 5;
+    EXPECT_EQ(val, (Ufixed<11, -10>(4092.375)));
 
     Ufixed<100, -50> w_cni(5.25);
     w_cni += 2;
@@ -1137,8 +1145,9 @@ TEST(TestUfixed, IncrementDecrement) {
     EXPECT_EQ(val, (Ufixed<11, -10>(5.25)));
 
     Ufixed<11, -10> small_val(0.75);
-    EXPECT_THROW(--small_val, std::out_of_range);
-    EXPECT_THROW(small_val--, std::out_of_range);
+    EXPECT_EQ(--small_val, (Ufixed<11, -10>(4095.75)));
+    EXPECT_EQ(small_val--, (Ufixed<11, -10>(4095.75)));
+    EXPECT_EQ(small_val, (Ufixed<11, -10>(4094.75)));
 
     Ufixed<100, -50> w_inc(5.25);
     EXPECT_DOUBLE_EQ(static_cast<double>(++w_inc), 6.25);

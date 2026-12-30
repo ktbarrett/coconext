@@ -597,29 +597,9 @@ class DynUfixed {
         return negative ? *this += operand : *this -= operand;
     }
     template <NativeInteger T>
-    DynUfixed& operator*=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        if (negative && static_cast<bool>(*this)) {
-            throw std::out_of_range(
-                "Compound arithmetic does not allow a negative DynUfixed result"
-            );
-        }
-        auto const range = int_downto_range(magnitude.size());
-        return *this *= DynUfixed(std::move(magnitude), range);
-    }
+    DynUfixed& operator*=(T rhs);
     template <NativeInteger T>
-    DynUfixed& operator/=(T rhs) {
-        bool negative = false;
-        auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
-        if (negative && static_cast<bool>(*this)) {
-            throw std::out_of_range(
-                "Compound arithmetic does not allow a negative DynUfixed result"
-            );
-        }
-        auto const range = int_downto_range(magnitude.size());
-        return *this /= DynUfixed(std::move(magnitude), range);
-    }
+    DynUfixed& operator/=(T rhs);
     template <NativeInteger T>
     DynUfixed& operator%=(T rhs) {
         bool negative = false;

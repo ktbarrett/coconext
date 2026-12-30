@@ -1343,7 +1343,8 @@ TEST(TestSfixed, CrossTypeCompoundArithmetic) {
     EXPECT_EQ(unsigned_fixed, (Ufixed<7, -2>(15)));
 
     Ufixed<7, -2> negative_result(2);
-    EXPECT_THROW((negative_result += Signed<8>(-5)), std::out_of_range);
+    negative_result += Signed<8>(-5);
+    EXPECT_EQ(negative_result, (Ufixed<7, -2>(253)));
 
     Unsigned<8> truncated_unsigned(5);
     truncated_unsigned += Ufixed<0, -1>(0.5);

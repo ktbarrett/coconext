@@ -358,6 +358,14 @@ class Ufixed {
         return Ufixed<IntegerRange>(magnitude);
     }
 
+    template <NativeInteger T>
+    static constexpr auto signed_integer_operand(T value) {
+        constexpr Range IntegerRange{
+            static_cast<Range::value_type>(native_bit_length<T>) - 1, Direction::DOWNTO, 0
+        };
+        return Sfixed<IntegerRange>(value);
+    }
+
     template <size_t SourceW>
     constexpr void assign_unsigned_integer(UInt<SourceW> const& source) {
         value_ = detail::convert_unsigned_magnitude<R.length()>(source, 0, R.right);
@@ -1081,18 +1089,9 @@ class Ufixed {
         if constexpr (R.length() == 0) {
             return *this;
         }
-        auto diff = *this - rhs;
-
-        if (storage(diff).get_bit(decltype(diff)::size() - 1)) {
-            throw std::out_of_range(
-                "Compound subtraction does not allow a negative result"
-            );
-        }
-
-        constexpr auto DiffRange = decltype(diff)::static_range;
-        *this = Ufixed<DiffRange>(diff).template resize<R>(
-            overflow_mode::wrap, round_mode::round_to_zero
-        );
+        *this = (*this - rhs)
+                    .template resize<R>(overflow_mode::wrap, round_mode::round_to_zero)
+                    .template as<Ufixed>();
         return *this;
     }
     template <Range R2>
@@ -1160,24 +1159,24 @@ class Ufixed {
     }
     template <NativeInteger T>
     constexpr Ufixed& operator*=(T const& rhs) {
-        auto const magnitude = integer_magnitude_operand(rhs);
-        if (integer_is_negative(rhs) && static_cast<bool>(*this)) {
-            throw std::out_of_range(
-                "compound arithmetic does not allow a negative Ufixed result"
-            );
+        if constexpr (std::numeric_limits<T>::is_signed) {
+            if (rhs < 0) {
+                *this *= signed_integer_operand(rhs);
+                return *this;
+            }
         }
-        *this *= magnitude;
+        *this *= integer_magnitude_operand(rhs);
         return *this;
     }
     template <NativeInteger T>
     constexpr Ufixed& operator/=(T const& rhs) {
-        auto const magnitude = integer_magnitude_operand(rhs);
-        if (integer_is_negative(rhs) && static_cast<bool>(*this)) {
-            throw std::out_of_range(
-                "compound arithmetic does not allow a negative Ufixed result"
-            );
+        if constexpr (std::numeric_limits<T>::is_signed) {
+            if (rhs < 0) {
+                *this /= signed_integer_operand(rhs);
+                return *this;
+            }
         }
-        *this /= magnitude;
+        *this /= integer_magnitude_operand(rhs);
         return *this;
     }
     template <NativeInteger T>

@@ -1352,17 +1352,6 @@ concept MixedFixedArithmetic = is_coconext_numeric_v<LHS> && is_coconext_numeric
 template <typename LHS, typename Result>
 constexpr LHS& assign_mixed_fixed_result(LHS& lhs, Result&& result) {
     using LhsType = std::remove_cvref_t<LHS>;
-    using ResultType = std::remove_cvref_t<Result>;
-
-    if constexpr (is_coconext_ufixed_v<LhsType> && is_coconext_sfixed_v<ResultType>) {
-        if constexpr (ResultType::size() > 0) {
-            if (storage(result).get_bit(ResultType::size() - 1)) {
-                throw std::out_of_range(
-                    "compound arithmetic does not allow a negative Ufixed result"
-                );
-            }
-        }
-    }
 
     constexpr auto target_range = [] {
         if constexpr (is_coconext_fixed_v<LhsType>) {

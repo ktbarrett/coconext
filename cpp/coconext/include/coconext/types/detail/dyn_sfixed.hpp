@@ -887,26 +887,41 @@ inline DynSfixed DynUfixed::operator-(DynUfixed const& rhs) const {
     return DynSfixed(DynSInt(lhs - rhs_value, result_range.length()), result_range);
 }
 
+inline DynUfixed& assign_wrapped(DynUfixed& lhs, DynSfixed const& result) {
+    lhs = result.resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero)
+              .as<DynUfixed>();
+    return lhs;
+}
+
 inline DynUfixed& DynUfixed::operator-=(DynUfixed const& rhs) {
     dyn_fixed_detail::require_downto(range_);
     dyn_fixed_detail::require_downto(rhs.range_);
     if (size() == 0) {
         return *this;
     }
-    auto difference = *this - rhs;
-    if (storage(difference).is_negative()) {
-        throw std::out_of_range(
-            "Compound subtraction does not allow a negative DynUfixed result"
-        );
+    return assign_wrapped(*this, *this - rhs);
+}
+
+template <NativeInteger T>
+DynUfixed& DynUfixed::operator*=(T rhs) {
+    if (dyn_fixed_detail::native_is_negative(rhs)) {
+        return *this *= DynSfixed::integer_operand(rhs);
     }
-    value_ = dyn_fixed_detail::resize_unsigned_magnitude(
-        storage(difference).logical_bits(),
-        difference.range().right,
-        range_,
-        overflow_mode::wrap,
-        round_mode::round_to_zero
-    );
-    return *this;
+    bool negative = false;
+    auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
+    auto const range = int_downto_range(magnitude.size());
+    return *this *= DynUfixed(std::move(magnitude), range);
+}
+
+template <NativeInteger T>
+DynUfixed& DynUfixed::operator/=(T rhs) {
+    if (dyn_fixed_detail::native_is_negative(rhs)) {
+        return *this /= DynSfixed::integer_operand(rhs);
+    }
+    bool negative = false;
+    auto magnitude = dyn_fixed_detail::native_magnitude(rhs, negative);
+    auto const range = int_downto_range(magnitude.size());
+    return *this /= DynUfixed(std::move(magnitude), range);
 }
 
 inline DynSfixed operator+(DynUfixed const& lhs, DynSfixed const& rhs) {
@@ -946,15 +961,7 @@ inline DynUfixed& operator+=(DynUfixed& lhs, DynSfixed const& rhs) {
     if (lhs.size() == 0) {
         return lhs;
     }
-    auto result = +lhs + rhs;
-    if (storage(result).is_negative()) {
-        throw std::out_of_range(
-            "Compound arithmetic does not allow a negative DynUfixed result"
-        );
-    }
-    lhs = DynUfixed(result, result.range())
-              .resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero);
-    return lhs;
+    return assign_wrapped(lhs, +lhs + rhs);
 }
 inline DynUfixed& operator-=(DynUfixed& lhs, DynSfixed const& rhs) {
     dyn_fixed_detail::require_downto(lhs.range());
@@ -970,15 +977,7 @@ inline DynUfixed& operator*=(DynUfixed& lhs, DynSfixed const& rhs) {
     if (lhs.size() == 0) {
         return lhs;
     }
-    auto result = +lhs * rhs;
-    if (storage(result).is_negative()) {
-        throw std::out_of_range(
-            "Compound arithmetic does not allow a negative DynUfixed result"
-        );
-    }
-    lhs = DynUfixed(result, result.range())
-              .resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero);
-    return lhs;
+    return assign_wrapped(lhs, +lhs * rhs);
 }
 inline DynUfixed& operator/=(DynUfixed& lhs, DynSfixed const& rhs) {
     dyn_fixed_detail::require_downto(lhs.range());
@@ -989,15 +988,7 @@ inline DynUfixed& operator/=(DynUfixed& lhs, DynSfixed const& rhs) {
     if (lhs.size() == 0) {
         return lhs;
     }
-    auto result = +lhs / rhs;
-    if (storage(result).is_negative()) {
-        throw std::out_of_range(
-            "Compound arithmetic does not allow a negative DynUfixed result"
-        );
-    }
-    lhs = DynUfixed(result, result.range())
-              .resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero);
-    return lhs;
+    return assign_wrapped(lhs, +lhs / rhs);
 }
 inline DynUfixed& operator%=(DynUfixed& lhs, DynSfixed const& rhs) {
     dyn_fixed_detail::require_downto(lhs.range());
@@ -1008,15 +999,7 @@ inline DynUfixed& operator%=(DynUfixed& lhs, DynSfixed const& rhs) {
     if (lhs.size() == 0) {
         return lhs;
     }
-    auto result = +lhs % rhs;
-    if (storage(result).is_negative()) {
-        throw std::out_of_range(
-            "Compound arithmetic does not allow a negative DynUfixed result"
-        );
-    }
-    lhs = DynUfixed(result, result.range())
-              .resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero);
-    return lhs;
+    return assign_wrapped(lhs, +lhs % rhs);
 }
 
 inline DynSfixed& operator+=(DynSfixed& lhs, DynUfixed const& rhs) {
@@ -1133,15 +1116,6 @@ auto operator%(LHS const& lhs, RHS const& rhs) {
 template <StaticFixedOperand LHS, DynFixedOperand Result>
 LHS& assign_dynamic_fixed_result(LHS& lhs, Result const& result) {
     using LhsType = std::remove_cvref_t<LHS>;
-    using ResultType = std::remove_cvref_t<Result>;
-
-    if constexpr (is_coconext_ufixed_v<LhsType> && std::same_as<ResultType, DynSfixed>) {
-        if (result.size() != 0 && storage(result).is_negative()) {
-            throw std::out_of_range(
-                "compound arithmetic does not allow a negative Ufixed result"
-            );
-        }
-    }
 
     auto resized = result.resize(
         LhsType::static_range, overflow_mode::wrap, round_mode::round_to_zero
