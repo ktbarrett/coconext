@@ -559,7 +559,12 @@ TEST(DynFixed, MixedAndNativeArithmetic) {
     DynUfixed compound_u(5.25, range);
     compound_u += unsigned_integer;
     EXPECT_DOUBLE_EQ(static_cast<double>(compound_u), 7.25);
-    EXPECT_THROW(compound_u += DynSigned(-20, 8), std::out_of_range);
+    compound_u += DynSigned(-20, 8);
+    EXPECT_DOUBLE_EQ(static_cast<double>(compound_u), 243.25);
+    compound_u *= -1;
+    EXPECT_DOUBLE_EQ(static_cast<double>(compound_u), 12.75);
+    compound_u /= -2;
+    EXPECT_DOUBLE_EQ(static_cast<double>(compound_u), 249.625);
 
     DynSfixed compound_s(-5.25, range);
     compound_s += unsigned_integer;
@@ -638,7 +643,8 @@ TEST(DynFixed, StaticFixedArithmeticInterop) {
     EXPECT_EQ(static_cast<int>(static_compound_unsigned), 4);
     static_compound_unsigned %= DynUfixed(3, range);
     EXPECT_EQ(static_cast<int>(static_compound_unsigned), 1);
-    EXPECT_THROW(static_compound_unsigned += DynSfixed(-2, range), std::out_of_range);
+    static_compound_unsigned += DynSfixed(-2, range);
+    EXPECT_EQ(static_cast<int>(static_compound_unsigned), 15);
 
     StaticSfixed static_compound_signed(-7);
     static_assert(

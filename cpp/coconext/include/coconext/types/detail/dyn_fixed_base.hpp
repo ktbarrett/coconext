@@ -450,6 +450,15 @@ inline std::pair<DynSInt, DynSInt> divrem_signed_fixed(
 }
 
 template <NativeInteger T>
+constexpr bool native_is_negative(T value) {
+    if constexpr (std::numeric_limits<T>::is_signed) {
+        return value < 0;
+    } else {
+        return false;
+    }
+}
+
+template <NativeInteger T>
 inline DynUInt native_magnitude(T value, bool& negative) {
     constexpr size_t source_width = native_bit_length<T>;
     if constexpr (std::numeric_limits<T>::is_signed) {
