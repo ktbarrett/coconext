@@ -3,40 +3,37 @@ name: Regression Tests
 on:
   workflow_call:
     inputs:
-      make_targets:
-        required: false
+      job_set:
+        description: The job set of .github/generate-envs.py.
+        required: true
         type: string
-        default: ''
-      collect_coverage:
-        required: false
-        type: boolean
-        default: false
-      download_sdist_artifacts:
-        required: false
-        type: boolean
-        default: false
-      download_wheel_artifacts:
-        required: false
-        type: boolean
-        default: false
-      check_stubs:
-        required: false
-        type: boolean
-        default: false
 
 jobs:
     generate_envs:
-      runs-on: ubuntu-latest
-      name: Generate a list of environments to run tests against
+      runs-on: ubuntu-24.04
+      name: Generate the ${{ inputs.job_set }} jobs
       steps:
       - uses: actions/checkout@v7
-      - run: ./.github/generate-envs.py --output-format=gha --gha-output-file="$GITHUB_OUTPUT"
+      - run: ./.github/generate-envs.py "${{ inputs.job_set }}" --output-format=gha --gha-output-file="$GITHUB_OUTPUT"
         id: run_generate_script
       outputs:
         envs: ${{ steps.run_generate_script.outputs.envs }}
+        wheel_runners: ${{ steps.run_generate_script.outputs.wheel-runners }}
+        wheel_selector: ${{ steps.run_generate_script.outputs.wheel-selector }}
+
+    build_packages:
+      name: Build
+      needs: generate_envs
+      if: inputs.job_set != 'coverage'
+      uses: ./.github/workflows/build-packages.yaml
+      with:
+        wheel_runners: ${{ needs.generate_envs.outputs.wheel_runners }}
+        wheel_selector: ${{ needs.generate_envs.outputs.wheel_selector }}
 
     tests:
-      needs: generate_envs
+      needs: [generate_envs, build_packages]
+      # build_packages is skipped for the coverage set.
+      if: ${{ !cancelled() && needs.generate_envs.result == 'success' && needs.build_packages.result != 'failure' }}
 
       name: ${{matrix.name}}
       runs-on: ${{matrix.os}}
@@ -63,39 +60,72 @@ jobs:
           fetch-depth: 2
 
       - name: Download Wheel Artifacts
-        if: inputs.download_wheel_artifacts
+        if: matrix.mode == 'wheel'
         uses: actions/download-artifact@v8
         with:
           name: wheels-${{ runner.os }}-${{ runner.arch }}
           path: dist
 
       - name: Download sdist Artifacts
-        if: inputs.download_sdist_artifacts
+        if: matrix.mode == 'sdist'
         uses: actions/download-artifact@v8
         with:
           name: sdist
           path: dist
 
-      - name: Setup NVC (Ubuntu)
-        uses: nickg/setup-nvc@v1
-        if: matrix.simulator == 'nvc' && startsWith(matrix.os, 'ubuntu') && (contains(inputs.make_targets, 'release_test') || contains(matrix.make-targets, 'simulator_tests'))
+      # setup-ghdl and the Icarus build install apt packages.
+      - name: Update the apt package lists
+        if: runner.os == 'Linux'
+        run: sudo apt-get update
+
+      # The v1 tag does not have macOS support yet.
+      - name: Setup NVC
+        if: matrix.simulator == 'nvc'
+        uses: nickg/setup-nvc@8bdacf7f34a08aeeeee3e5600a06933f12f6dcba
         with:
-          version: ${{matrix.simulator-version}}
+          version: ${{ matrix.simulator-version }}
 
-      - name: Setup Icarus (Ubuntu)
-        if: matrix.simulator == 'icarus' && startsWith(matrix.os, 'ubuntu') && (contains(inputs.make_targets, 'release_test') || contains(matrix.make-targets, 'simulator_tests'))
-        run: |
-          sudo apt install -y iverilog
+      - name: Setup GHDL
+        if: matrix.simulator == 'ghdl'
+        uses: ghdl/setup-ghdl@v1
+        with:
+          version: ${{ matrix.simulator-version }}
+          backend: mcode
 
-      - name: Setup GHDL (Ubuntu)
-        if: matrix.simulator == 'ghdl' && startsWith(matrix.os, 'ubuntu') && (contains(inputs.make_targets, 'release_test') || contains(matrix.make-targets, 'simulator_tests'))
+      # Icarus has no setup action. Homebrew follows the most recent release closely.
+      - name: Setup Icarus (macOS)
+        if: matrix.simulator == 'icarus' && runner.os == 'macOS'
+        run: brew install icarus-verilog
+
+      - name: Cache Icarus (Ubuntu)
+        if: matrix.simulator == 'icarus' && runner.os == 'Linux'
+        id: cache_icarus
+        uses: actions/cache@v5
+        with:
+          path: ~/icarus
+          key: icarus-${{ matrix.simulator-version }}-${{ matrix.os }}
+
+      - name: Build Icarus (Ubuntu)
+        if: matrix.simulator == 'icarus' && runner.os == 'Linux' && steps.cache_icarus.outputs.cache-hit != 'true'
+        env:
+          ICARUS_VERSION: ${{ matrix.simulator-version }}
         run: |
-          sudo apt install -y ghdl
+          sudo apt-get install -y autoconf bison flex gperf libbz2-dev libreadline-dev
+          git clone --depth 1 --branch "$ICARUS_VERSION" https://github.com/steveicarus/iverilog.git "$RUNNER_TEMP/iverilog"
+          cd "$RUNNER_TEMP/iverilog"
+          autoconf
+          ./configure --prefix="$HOME/icarus"
+          make -j"$(getconf _NPROCESSORS_ONLN)"
+          make install
+
+      - name: Add Icarus to the PATH (Ubuntu)
+        if: matrix.simulator == 'icarus' && runner.os == 'Linux'
+        run: echo "$HOME/icarus/bin" >> "$GITHUB_PATH"
 
       # This action selects its own Python, so run it before setup-uv.
-      - name: Setup Verilator (Ubuntu)
-        if: matrix.simulator == 'verilator' && startsWith(matrix.os, 'ubuntu') && (contains(inputs.make_targets, 'release_test') || contains(matrix.make-targets, 'simulator_tests'))
-        uses: ktbarrett/setup-verilator@v0.1.2
+      - name: Setup Verilator
+        if: matrix.simulator == 'verilator'
+        uses: ktbarrett/setup-verilator@v0.1.3
         with:
           version: ${{ matrix.simulator-version }}
 
@@ -111,11 +141,6 @@ jobs:
           echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
           echo "OBJCACHE=ccache" >> "$GITHUB_ENV"
 
-      - name: Setup NVC (MacOS)
-        if: matrix.simulator == 'nvc' && startsWith(matrix.os, 'macos') && (contains(inputs.make_targets, 'release_test') || contains(matrix.make-targets, 'simulator_tests'))
-        run: |
-          brew install nvc
-
       - name: Set up Python and uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
@@ -123,27 +148,26 @@ jobs:
           activate-environment: "true"
 
       - name: Install Testing Dependencies
-        if: startsWith(matrix.os, 'ubuntu')
+        if: runner.os == 'Linux'
         run: |
           sudo apt install -y make libgtest-dev llvm
 
       - name: Run tests
         env:
-          CC: ${{ matrix.cc || 'gcc' }}
-          CXX: ${{ matrix.cxx || 'g++' }}
-          GCOV_EXECUTABLE: ${{ matrix.gcov || 'gcov' }}
-          CXX_STANDARD: ${{ matrix.cxx-standard }}
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          GCOV_EXECUTABLE: ${{ matrix.gcov }}
           DEV_BUILD_DEP_GROUP: dev_tests
         run: |
-          make ${{ inputs.make_targets || matrix.make-targets }}
+          make ${{ matrix.make-targets }}
 
       - name: Check stubs haven't diverged
-        if: inputs.check_stubs
+        if: matrix.check-stubs
         run: |
           git diff --exit-code -- python/_pycoconext.pyi
 
       - name: Upload coverage reports to Codecov
-        if: github.repository == 'ktbarrett/coconext' && inputs.collect_coverage
+        if: github.repository == 'ktbarrett/coconext' && matrix.coverage
         uses: codecov/codecov-action@v7.2.0
         with:
           disable_search: true

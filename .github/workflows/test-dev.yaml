@@ -22,16 +22,22 @@ on:
       - 'LICENSE'
       - 'README.md'
 jobs:
-  test_dev:
-    name: Regression Tests
+  coverage:
+    name: Coverage
     uses: ./.github/workflows/regression-tests.yaml
     secrets: inherit
     with:
-      collect_coverage: true
+      job_set: coverage
+
+  package:
+    name: Package
+    uses: ./.github/workflows/regression-tests.yaml
+    with:
+      job_set: package
 
   codecov_notify:
     name: Send Codecov notifications
-    needs: [test_dev]
+    needs: [coverage]
     # Notify after coverage jobs finish, including failures, unless all were skipped.
     if: >-
       github.repository == 'ktbarrett/coconext' && !cancelled() &&

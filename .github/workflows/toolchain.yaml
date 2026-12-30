@@ -1,0 +1,20 @@
+name: Toolchain
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !contains(github.ref, 'dev') }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+    paths-ignore:
+      - 'docs/**'
+
+jobs:
+  toolchain:
+    name: Toolchain
+    uses: ./.github/workflows/regression-tests.yaml
+    with:
+      job_set: toolchain
