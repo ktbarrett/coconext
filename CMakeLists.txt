@@ -67,6 +67,21 @@ if(SKBUILD_STATE STREQUAL "editable")
         VERSION "${PROJECT_VERSION}"
         COMPATIBILITY SameMajorVersion
     )
+
+    set(COCONEXT_BUILD_TREE_CMAKE_DIR
+        "${PROJECT_SOURCE_DIR}/build/cmake/coconext"
+    )
+    file(MAKE_DIRECTORY "${COCONEXT_BUILD_TREE_CMAKE_DIR}")
+    export(
+        TARGETS coconext coconext_nb
+        FILE "${COCONEXT_BUILD_TREE_CMAKE_DIR}/coconextTargets.cmake"
+        NAMESPACE coconext::
+    )
+    configure_package_config_file(
+        cmake/coconextConfig.cmake.in
+        "${COCONEXT_BUILD_TREE_CMAKE_DIR}/coconextConfig.cmake"
+        INSTALL_DESTINATION "${COCONEXT_BUILD_TREE_CMAKE_DIR}"
+    )
 endif()
 
 if(COCOTB_INSTALL_ARTIFACTS)

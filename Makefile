@@ -17,6 +17,9 @@ PYTEST_COVERAGE_ARGS ?= --cov --cov-append --cov-report=
 
 TESTS_BUILD_DIR ?= build/tests
 
+# The dev tests compile the source headers through the build-tree package config, and release_test uses the config of the installed package.
+COCONEXT_CMAKE_DIR ?= $(CURDIR)/build/cmake/coconext
+
 .PHONY: dev_tests
 dev_tests:
 	$(MAKE) dev_build
@@ -31,8 +34,10 @@ dev_tests:
 .PHONY: release_test
 release_test:
 	$(MAKE) release_install
-	$(MAKE) cpp_tests COCONEXT_DEVELOPER_MODE=OFF
-	$(MAKE) python_tests COCONEXT_DEVELOPER_MODE=OFF PYTEST_COVERAGE_ARGS=
+	$(MAKE) cpp_tests COCONEXT_DEVELOPER_MODE=OFF \
+		COCONEXT_CMAKE_DIR="$$(coconext-config --cmake-prefix)/share/cmake/coconext"
+	$(MAKE) python_tests COCONEXT_DEVELOPER_MODE=OFF PYTEST_COVERAGE_ARGS= \
+		COCONEXT_CMAKE_DIR="$$(coconext-config --cmake-prefix)/share/cmake/coconext"
 	$(MAKE) integration_tests PYTEST_COVERAGE_ARGS=
 	$(MAKE) simulator_tests PYTEST_COVERAGE_ARGS=
 	$(MAKE) cocotb_tests
@@ -65,7 +70,7 @@ release_install:
 .PHONY: cpp_tests
 cpp_tests:
 	cmake -S tests/cpp -B "$(TESTS_BUILD_DIR)/cpp" \
-		-DCMAKE_PREFIX_PATH="$$(coconext-config --cmake-prefix)" \
+		-Dcoconext_DIR="$(COCONEXT_CMAKE_DIR)" \
 		-DCMAKE_CXX_STANDARD=$(CXX_STANDARD) \
 		-DCOCONEXT_DEVELOPER_MODE=$(COCONEXT_DEVELOPER_MODE)
 	cmake --build "$(TESTS_BUILD_DIR)/cpp" --parallel
@@ -74,7 +79,7 @@ cpp_tests:
 .PHONY: python_tests
 python_tests:
 	cmake -S tests/python -B "$(TESTS_BUILD_DIR)/python" \
-		-DCMAKE_PREFIX_PATH="$$(coconext-config --cmake-prefix)" \
+		-Dcoconext_DIR="$(COCONEXT_CMAKE_DIR)" \
 		-DCMAKE_CXX_STANDARD=$(CXX_STANDARD) \
 		-DCOCONEXT_DEVELOPER_MODE=$(COCONEXT_DEVELOPER_MODE) \
 		-DPython_EXECUTABLE="$$(python3 -c 'import sys; print(sys.executable)')" \
