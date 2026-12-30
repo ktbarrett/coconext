@@ -64,6 +64,9 @@ dev_build:
 .PHONY: release_install
 release_install:
 	uv sync --no-default-groups --group=dev_tests --no-install-project
+
+	# Install the package from dist/. If dist/ has only the sdist, this builds the package with CC, CXX, and CXX_STANDARD.
+	CMAKE_ARGS="$$CMAKE_ARGS -DCMAKE_CXX_STANDARD=$(CXX_STANDARD)" \
 	uv pip install --no-build-isolation --no-deps --force-reinstall \
 		coconext --find-links dist --no-index
 
