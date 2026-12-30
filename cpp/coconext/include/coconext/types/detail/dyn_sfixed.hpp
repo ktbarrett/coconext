@@ -586,8 +586,8 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this + rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this + rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynSfixed& operator-=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -595,8 +595,8 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this - rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this - rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynSfixed& operator*=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -604,8 +604,8 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this * rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this * rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynSfixed& operator/=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -616,8 +616,8 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this / rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this / rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
     DynSfixed& operator%=(DynSfixed const& rhs) {
         dyn_fixed_detail::require_downto(range_);
@@ -628,8 +628,8 @@ class DynSfixed {
         if (size() == 0) {
             return *this;
         }
-        return *this = (*this % rhs)
-                           .resize(range_, overflow_mode::wrap, round_mode::round_to_zero);
+        return *this =
+                   (*this % rhs).resize(range_, overflow_mode::wrap, round_mode::truncate);
     }
 
     template <NativeInteger T>
@@ -888,7 +888,7 @@ inline DynSfixed DynUfixed::operator-(DynUfixed const& rhs) const {
 }
 
 inline DynUfixed& assign_wrapped(DynUfixed& lhs, DynSfixed const& result) {
-    lhs = result.resize(lhs.range(), overflow_mode::wrap, round_mode::round_to_zero)
+    lhs = result.resize(lhs.range(), overflow_mode::wrap, round_mode::truncate)
               .as<DynUfixed>();
     return lhs;
 }
@@ -1117,9 +1117,8 @@ template <StaticFixedOperand LHS, DynFixedOperand Result>
 LHS& assign_dynamic_fixed_result(LHS& lhs, Result const& result) {
     using LhsType = std::remove_cvref_t<LHS>;
 
-    auto resized = result.resize(
-        LhsType::static_range, overflow_mode::wrap, round_mode::round_to_zero
-    );
+    auto resized =
+        result.resize(LhsType::static_range, overflow_mode::wrap, round_mode::truncate);
     std::ranges::copy(resized, lhs.begin());
     return lhs;
 }

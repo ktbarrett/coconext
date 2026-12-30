@@ -1020,10 +1020,10 @@ TEST(TestSfixed, CompoundArithmetic) {
     z += a;
     EXPECT_EQ(z, (Sfixed<3, 0>(-6)));
 
-    // -8 - 19.25 = -27.25 -> wrap 4-bit = 5
+    // -8 - 19.25 = -27.25 -> truncate to -28 -> wrap 4-bit = 4
     Sfixed<3, 0> z_min(-8);
     z_min -= a;
-    EXPECT_EQ(z_min, (Sfixed<3, 0>(5)));
+    EXPECT_EQ(z_min, (Sfixed<3, 0>(4)));
 
     Sfixed<11, -10> d = a.resize();
     d -= b;
@@ -1084,10 +1084,10 @@ TEST(TestSfixed, CompoundArithmetic) {
     EXPECT_NEAR(static_cast<double>(div_nn), 3.4677734375, 1e-6);
     Sfixed<15, -10> div_np = a_n.resize();
     div_np /= b;
-    EXPECT_NEAR(static_cast<double>(div_np), -3.4677734375, 1e-6);
+    EXPECT_NEAR(static_cast<double>(div_np), -3.46875, 1e-6);
     Sfixed<15, -10> div_pn = a.resize();
     div_pn /= b_n;
-    EXPECT_NEAR(static_cast<double>(div_pn), -3.4677734375, 1e-6);
+    EXPECT_NEAR(static_cast<double>(div_pn), -3.46875, 1e-6);
 
     Sfixed<10, -10> mod_nn = a_n.resize();
     mod_nn %= b_n;
@@ -1352,7 +1352,7 @@ TEST(TestSfixed, CrossTypeCompoundArithmetic) {
 
     Signed<8> truncated_signed(-5);
     truncated_signed += Sfixed<0, -1>(-0.5);
-    EXPECT_EQ(truncated_signed, Signed<8>(-5));
+    EXPECT_EQ(truncated_signed, Signed<8>(-6));
 
     Unsigned<100> wide(20);
     wide *= Sfixed<100, -50>(5);

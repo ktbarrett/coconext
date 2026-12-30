@@ -210,7 +210,7 @@ TEST(TestUfixed, SubnormalSupernormalInterfaces) {
     signed_native *= -1;
     EXPECT_EQ(signed_native, (Ufixed<3, 0>(11)));
     signed_native /= -3;
-    EXPECT_EQ(signed_native, (Ufixed<3, 0>(13)));
+    EXPECT_EQ(signed_native, (Ufixed<3, 0>(12)));
 }
 
 TEST(TestUfixed, WideFloatInputAndRoundingModeIndependence) {
