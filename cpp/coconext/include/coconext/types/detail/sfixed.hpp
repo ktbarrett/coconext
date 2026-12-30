@@ -1432,7 +1432,9 @@ constexpr auto abs(Sfixed<R> const& v) noexcept {
     if (v < Sfixed<R>{0}) {
         return -v;
     }
-    return Sfixed<TargetRange>(v.resize(overflow_mode::saturate, round_mode::round));
+    return Sfixed<TargetRange>(
+        v.resize(overflow_mode::saturate, round_mode::round_ties_away)
+    );
 }
 
 }  // namespace detail

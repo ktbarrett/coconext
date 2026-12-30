@@ -165,10 +165,10 @@ constexpr void round_magnitude(
     case round_mode::round_to_pos:
         round_up = !negative && value.discarded;
         break;
-    case round_mode::round:
+    case round_mode::round_ties_away:
         round_up = value.half_bit;
         break;
-    case round_mode::round_to_even:
+    case round_mode::round:
         round_up = value.half_bit && (value.lower_bits || value.bits.get_bit(0));
         break;
     }
