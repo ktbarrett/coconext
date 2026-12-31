@@ -36,6 +36,9 @@ Tier 3 is each other build from source, for example with a compiler version that
 | Linux on arm64 | No users. |
 | musl Linux | No users. |
 | Windows | It makes all other work more difficult. It moves to tier 1 when the rest of coconext is complete. |
+| GHDL on macOS | No users. |
+| GCC on macOS | Clang is the official compiler of macOS. |
+| Commercial simulators | CI has no licenses for them. |
 
 ### Dev builds
 
@@ -45,10 +48,7 @@ Dev builds are supported only with the default toolchain of each OS and C++20: G
 
 | Configuration | Reason |
 | --- | --- |
-| GHDL on macOS | No users. |
-| GCC on macOS | Clang is the official compiler of macOS. |
 | macOS on x86_64 | Apple deprecated it, and it will soon be gone. |
-| Commercial simulators | CI has no licenses for them. |
 
 ### Simulator and runner versions
 
