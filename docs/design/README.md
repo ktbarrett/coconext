@@ -11,6 +11,7 @@ These documents record the design of coconext: the decisions, the reasons for th
 - [types/equality.md](types/equality.md): which types compare equal and why.
 - [types/logic-and-bit.md](types/logic-and-bit.md): the `Logic` and `Bit` scalars and resolution.
 - [python-bindings.md](python-bindings.md): the rules for the `_pycoconext` Python API.
+- [test-plan.md](test-plan.md): the support tiers, the release builds, the test suites, and the CI workflows.
 
 Not yet written: the scheduler and the integer storage kernels.
 

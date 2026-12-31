@@ -23,13 +23,27 @@ extension's direct bindings. Run ``make simulator_tests`` for tests that
 launch an HDL simulator. The upstream cocotb regression portion of the
 compatibility suite runs when ``COCOTB_DIR_PATH`` points to a cocotb checkout.
 
-Release Builds
-==============
+The developer suites compile ``tests/cpp`` and ``tests/python`` against the
+source headers, through the build-tree CMake package config in
+``build/cmake/coconext``. Run ``make release_test`` to test a package in
+``dist/`` instead: it installs the package and compiles the tests against the
+installed headers. If ``dist/`` has only an sdist, the install builds it with
+``CC``, ``CXX``, and ``CXX_STANDARD``.
 
-Release wheels and sdists are produced by the `Release` GitHub Actions workflow
-(see `.github/workflows/release.yaml`), which runs cibuildwheel, executes the
-full test matrix against the produced artifacts, and publishes to PyPI on tag
-pushes.
+Continuous Integration
+======================
+
+``docs/design/test-plan.md`` gives the supported configurations and the rules
+that select the CI jobs. ``.github/generate-envs.py`` makes the jobs of each
+job set; run it with the name of a job set to see the jobs.
+
+- ``CI`` (``test-dev.yaml``) runs the coverage set and the package set on each
+  PR and each push to ``dev``.
+- ``Toolchain`` (``toolchain.yaml``) runs the toolchain set on each push to
+  ``dev``. Start it manually to test a PR branch with all toolchains.
+- ``Release`` (``release.yaml``) builds the wheels and the sdist, runs the
+  release set against them, and publishes to PyPI on tag pushes. Start it
+  manually to run the full release regression.
 
 Generating Compilation DB
 =========================
