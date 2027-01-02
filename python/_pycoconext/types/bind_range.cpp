@@ -198,6 +198,9 @@ void register_range(nb::module_& m) {
                Range::value_type value,
                std::optional<Range::value_type> start,
                std::optional<Range::value_type> stop) {
+                if (start.has_value() && start.value() < 0) {
+                    throw nb::value_error("start must be non-negative");
+                }
                 auto offset = self.offset_of(value);
                 if (!offset.has_value()
                     || (start.has_value() && offset.value() < start.value())
@@ -219,7 +222,14 @@ void register_range(nb::module_& m) {
             }
         )
         .def("__copy__", [](Range const& self) { return Range(self); })
-        .def("__deepcopy__", [](Range const& self, nb::object const&) {
-            return Range(self);
+        .def(
+            "__deepcopy__", [](Range const& self, nb::object const&) { return Range(self); }
+        )
+        .def("__reduce__", [](nb::handle_t<Range> self) {
+            auto const& range = nb::cast<Range const&>(self);
+            return nb::make_tuple(
+                self.type(),
+                nb::make_tuple(range.left, to_string(range.direction), range.right)
+            );
         });
 }

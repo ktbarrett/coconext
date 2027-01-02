@@ -86,13 +86,41 @@ def test_logic_array_to_bytes():
         LogicArray("XZX").to_bytes(byteorder="little")
 
 
-def test_logic_array_invalid_slicing():
+def test_logic_array_null_slicing():
     assert len(LogicArray("10001", Range(0, "to", 4))[4:2]) == 0  # a null slice
     LogicArray("10001", Range(0, "to", 4))[4:2] = ""
-    with pytest.raises(IndexError):
-        LogicArray("10001", Range(0, "to", 4))[2:6]
-    with pytest.raises(IndexError):
-        LogicArray("10001", Range(0, "to", 4))[2:6] = "10101"
+
+
+@pytest.mark.parametrize("array_type", [LogicArray, BitArray])
+def test_slice_and_index_clamping(
+    array_type: type[LogicArray] | type[BitArray],
+) -> None:
+    to = array_type("10001", Range(0, "to", 4))
+    assert str(to[2:6]) == "001"
+    assert to[2:6].range == Range(2, "to", 4)
+    assert str(to[-(2**70) : 2**70]) == "10001"
+    assert len(to[5:9]) == 0
+    to[3:6] = "10"
+    assert str(to) == "10010"
+    with pytest.raises(ValueError):
+        to[3:6] = "1010"
+    assert to.index(Bit(1), 1, 9) == 3
+    with pytest.raises(ValueError):
+        to.index(Bit(1), 5, 9)
+
+    downto = array_type("1010")
+    assert str(downto[9:2]) == "10"
+    assert downto[1:-5].range == Range(1, "downto", 0)
+    assert downto.index(Bit(1), 5, 0) == 3
+
+
+@pytest.mark.parametrize("array_type", [LogicArray, BitArray])
+@pytest.mark.parametrize("bound", ["1", 1.0])
+def test_slice_bound_type(
+    array_type: type[LogicArray] | type[BitArray], bound: object
+) -> None:
+    with pytest.raises(TypeError):
+        array_type("1010")[bound:0]  # type: ignore[misc]
 
 
 def test_index_invalid():
@@ -735,8 +763,6 @@ def test_index_invalid_bit_array():
 def test_index_stop_is_inclusive() -> None:
     la = LogicArray("1010")
     assert la.index("0", 3, 2) == 2
-    with pytest.raises(IndexError):
-        la.index("1", 5, 0)
     with pytest.raises(ValueError):
         la.index("1", 0, 3)  # null range: wrong direction
 

@@ -189,28 +189,38 @@ VectorT make_vector(nb::handle value, std::optional<Range> range) {
 
 // -- Indexing --------------------------------------------------------------------
 
-// The C++ subsequence rule (null slices are allowed), with the IndexError of Python
-// indexing.
+Range clamped_range(
+    Range const& r,
+    std::optional<Range::value_type> start,
+    std::optional<Range::value_type> stop
+) {
+    auto const left = start.value_or(r.left);
+    auto const right = stop.value_or(r.right);
+    if (r.direction == Direction::TO) {
+        return {std::max(left, r.left), r.direction, std::min(right, r.right)};
+    }
+    return {std::min(left, r.left), r.direction, std::max(right, r.right)};
+}
+
+std::optional<Range::value_type> slice_bound(nb::handle bound) {
+    if (bound.is_none()) {
+        return std::nullopt;
+    }
+    // With no exception type, a value that overflows is clipped.
+    Py_ssize_t const value = PyNumber_AsSsize_t(bound.ptr(), nullptr);
+    if (value == -1 && PyErr_Occurred() != nullptr) {
+        throw nb::python_error();
+    }
+    return value;
+}
+
 Range slice_range(Range const& r, nb::handle slice) {
     if (!slice.attr("step").is_none()) {
         throw nb::index_error("do not specify step");
     }
-    nb::object const start = slice.attr("start");
-    nb::object const stop = slice.attr("stop");
-    Range const sub{
-        start.is_none() ? r.left : nb::cast<Range::value_type>(start),
-        r.direction,
-        stop.is_none() ? r.right : nb::cast<Range::value_type>(stop)
-    };
-    if (!sub.is_subsequence_of(r)) {
-        throw nb::index_error(
-            std::format(
-                "slice {} is not a subsequence of {}", range_repr(sub), range_repr(r)
-            )
-                .c_str()
-        );
-    }
-    return sub;
+    return clamped_range(
+        r, slice_bound(slice.attr("start")), slice_bound(slice.attr("stop"))
+    );
 }
 
 // -- Comparison ------------------------------------------------------------------
@@ -316,7 +326,6 @@ std::string format_vector(VectorT const& self, std::string_view spec) {
     return prefix + nb::cast<std::string>(out);
 }
 
-// cocotb semantics: start and stop are indexes of the array, and stop is included.
 template <typename VectorT>
 Range::value_type index_in(
     VectorT const& self,
@@ -324,9 +333,8 @@ Range::value_type index_in(
     std::optional<Range::value_type> start,
     std::optional<Range::value_type> stop
 ) {
-    auto const& r = self.range();
     auto const elem = try_element<typename VectorT::value_type>(value);
-    for (auto idx : Range{start.value_or(r.left), r.direction, stop.value_or(r.right)}) {
+    for (auto idx : clamped_range(self.range(), start, stop)) {
         if (elem == self[idx]) {
             return idx;
         }
@@ -583,8 +591,15 @@ void register_logic_array(nb::module_& m) {
         )
         .def("__format__", &format_vector<LogicVector>)
         .def("__copy__", [](LogicVector const& self) { return LogicVector(self); })
-        .def("__deepcopy__", [](LogicVector const& self, nb::dict /* memo */) {
-            return LogicVector(self);
+        .def(
+            "__deepcopy__",
+            [](LogicVector const& self, nb::dict /* memo */) { return LogicVector(self); }
+        )
+        .def("__reduce__", [](nb::handle_t<LogicVector> self) {
+            auto const& array = nb::cast<LogicVector const&>(self);
+            return nb::make_tuple(
+                self.type(), nb::make_tuple(to_string(array), array.range())
+            );
         });
     logic_array.attr("__hash__") = nb::none();
 

@@ -125,8 +125,12 @@ void register_logic(nb::module_& m) {
             }
         )
         .def("__copy__", [](Logic const& self) { return Logic(self); })
-        .def("__deepcopy__", [](Logic const& self, nb::dict /* memo */) {
-            return Logic(self);
+        .def(
+            "__deepcopy__",
+            [](Logic const& self, nb::dict /* memo */) { return Logic(self); }
+        )
+        .def("__reduce__", [](nb::handle_t<Logic> self) {
+            return nb::make_tuple(self.type(), nb::make_tuple(nb::str(self)));
         });
 
     nb::class_<Bit> bit(m, "Bit");
@@ -219,8 +223,9 @@ void register_logic(nb::module_& m) {
             }
         )
         .def("__copy__", [](Bit const& self) { return Bit(self); })
-        .def("__deepcopy__", [](Bit const& self, nb::dict /* memo */) {
-            return Bit(self);
+        .def("__deepcopy__", [](Bit const& self, nb::dict /* memo */) { return Bit(self); })
+        .def("__reduce__", [](nb::handle_t<Bit> self) {
+            return nb::make_tuple(self.type(), nb::make_tuple(nb::str(self)));
         });
 
     // cocotb defines __eq__ without __hash__, so the types are not hashable.

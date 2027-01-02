@@ -203,7 +203,7 @@ def test_copy() -> None:
 
 def test_pickle() -> None:
     for l in (Logic("U"), Logic("X"), Logic("1"), Logic("H"), Bit(0), Bit(1)):
-        assert pickle.loads(pickle.dumps(l)) is l
+        assert pickle.loads(pickle.dumps(l)) == l
 
 
 def test_bit_constructor() -> None:
