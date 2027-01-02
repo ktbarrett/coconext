@@ -196,23 +196,36 @@ void register_range(nb::module_& m) {
             "index",
             [](Range const& self,
                Range::value_type value,
-               std::optional<Range::value_type> start,
-               std::optional<Range::value_type> stop) {
-                if (start.has_value() && start.value() < 0) {
-                    throw nb::value_error("start must be non-negative");
-                }
-                auto offset = self.offset_of(value);
-                if (!offset.has_value()
-                    || (start.has_value() && offset.value() < start.value())
-                    || (stop.has_value() && offset.value() >= stop.value()))
-                {
+               std::optional<nb::int_> const& start,
+               std::optional<nb::int_> const& stop) {
+                auto const offset = self.offset_of(value);
+                if (!offset.has_value()) {
                     throw nb::value_error("Value not found in range");
+                }
+                if (start.has_value() || stop.has_value()) {
+                    nb::slice const bounds(
+                        start ? nb::handle(*start) : nb::none(),
+                        stop ? nb::handle(*stop) : nb::none(),
+                        nb::none()
+                    );
+                    auto const indices =
+                        nb::cast<nb::tuple>(bounds.attr("indices")(self.length()));
+                    auto const position = static_cast<size_t>(*offset);
+                    if (position < nb::cast<size_t>(indices[0])
+                        || position >= nb::cast<size_t>(indices[1]))
+                    {
+                        throw nb::value_error("Value not found in range");
+                    }
                 }
                 return offset.value();
             },
             nb::arg().noconvert(),
             nb::arg().noconvert() = nb::none(),
-            nb::arg().noconvert() = nb::none()
+            nb::arg().noconvert() = nb::none(),
+            nb::sig(
+                "def index(self, value: int, start: int | None = None, "
+                "stop: int | None = None, /) -> int"
+            )
         )
         .def(
             "count",

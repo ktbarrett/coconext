@@ -59,6 +59,23 @@ def test_index_three_argument_not_in_sliced_range() -> None:
         r.index(5, 0, 4)
 
 
+@pytest.mark.parametrize("r", [Range(1, "to", 5), Range(5, "downto", 1)])
+def test_index_negative_and_out_of_bounds(r: Range) -> None:
+    assert r.index(r.right, -1) == 4
+    assert r.index(3, -3, -1) == 2
+    assert r.index(3, None, -1) == 2
+    assert r.index(r.left, -(2**100), 2**100) == 0
+
+    with pytest.raises(ValueError):
+        r.index(3, -1)
+    with pytest.raises(ValueError):
+        r.index(r.right, None, -1)
+    with pytest.raises(ValueError):
+        r.index(3, 2**100)
+    with pytest.raises(ValueError):
+        r.index(3, None, -(2**100))
+
+
 def test_range_hash_equality() -> None:
     # null range
     a = {
