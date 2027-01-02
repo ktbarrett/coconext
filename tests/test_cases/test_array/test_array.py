@@ -19,7 +19,7 @@ from cocotb.handle import (
     _HierarchyObjectBase,
 )
 from cocotb.triggers import Timer
-from cocotb_tools.sim_versions import VerilatorVersion, XceliumVersion
+from cocotb_tools.sim_versions import GhdlVersion, VerilatorVersion, XceliumVersion
 
 SIM_NAME = cocotb.SIM_NAME.lower()
 LANGUAGE = os.environ["TOPLEVEL_LANG"].lower().strip()
@@ -30,9 +30,10 @@ VERILATOR_FLATTENS_STRUCTS = SIM_NAME.startswith("verilator") and VerilatorVersi
 ) < VerilatorVersion("5.050")
 
 
-# NOTE: simulator-specific handling is done in this test itself, not via expect_error in the decorator
+# NOTE: simulator-specific handling is done in this test itself, not via cocotb.xfail
 # GHDL unable to access std_logic_vector generics (gh-2593) (hard crash, so skip)
-@cocotb.test(skip=SIM_NAME.startswith("ghdl"))
+@cocotb.test
+@cocotb.skipif(SIM_NAME.startswith("ghdl"))
 async def test_read_write(dut):
     """Test handle inheritance"""
 
@@ -158,13 +159,9 @@ async def test_read_write(dut):
 
 # GHDL unable to access signals in generate loops (gh-2594)
 # VCS is unable to access signals in generate loops through VPI (#4328).
-@cocotb.test(
-    expect_error=IndexError
-    if SIM_NAME.startswith("ghdl")
-    else AttributeError
-    if "vcs" in SIM_NAME
-    else ()
-)
+@cocotb.test
+@cocotb.xfail(SIM_NAME.startswith("ghdl"), raises=IndexError)
+@cocotb.xfail("vcs" in SIM_NAME, raises=AttributeError)
 async def test_gen_loop(dut):
     """Test accessing Generate Loops"""
     tlog = logging.getLogger("cocotb.test")
@@ -298,7 +295,11 @@ async def test_discover_all(dut):
         dut.port_rec_out  # noqa: B018
 
     if cocotb.SIM_NAME.lower().startswith("ghdl"):
-        pass_total = 56
+        pass_total = 70
+        if GhdlVersion(cocotb.SIM_VERSION) < GhdlVersion("6.1.0"):
+            pass_total -= 8  # param_* generics other than param_rec
+            pass_total -= 2  # port_real_out and sig_real
+            pass_total -= 4  # port_rec_out, sig_rec, and their .a members
     elif (
         LANGUAGE in ["vhdl"]
         and cocotb.SIM_NAME.lower().startswith("modelsim")
@@ -349,10 +350,9 @@ async def test_discover_all(dut):
 
 
 # GHDL unable to access std_logic_vector generics (gh-2593)
-@cocotb.test(
-    skip=(LANGUAGE in ["verilog"] or cocotb.SIM_NAME.lower().startswith("riviera")),
-    expect_error=AttributeError if SIM_NAME.startswith("ghdl") else (),
-)
+@cocotb.test
+@cocotb.skipif(LANGUAGE == "verilog" or SIM_NAME.startswith("riviera"))
+@cocotb.xfail(SIM_NAME.startswith("ghdl"), raises=AttributeError)
 async def test_direct_constant_indexing(dut):
     """Test directly accessing constant/parameter data in arrays, i.e. not iterating"""
 
@@ -427,7 +427,8 @@ async def test_direct_signal_indexing(dut):
     assert isinstance(dut.sig_rec.b[1], ObjectType)
 
 
-@cocotb.test(skip=(LANGUAGE in ["verilog"]))
+@cocotb.test
+@cocotb.skipif(LANGUAGE == "verilog")
 async def test_extended_identifiers(dut):
     """Test accessing extended identifiers"""
 

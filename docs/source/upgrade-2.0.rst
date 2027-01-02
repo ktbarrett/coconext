@@ -422,7 +422,7 @@ Change expected type of single indexes to :class:`.Logic` and slices to :class:`
 
     val = LogicArray(10, 4)
     assert isinstance(val[0], Logic)
-    assert isinstance(val[0:3], LogicArray)
+    assert isinstance(val[3:0], LogicArray)
 
 .. note::
     :class:`Logic` supports usage in conditional expressions (e.g. ``if val: ...``),
@@ -1114,6 +1114,16 @@ Change
 Accessing fields of packed structs and elements of packed arrays was removed.
 Packed objects now act as a single composite logic vector.
 
+.. versionchanged:: 2.1
+    Indexing elements of packed arrays (:class:`~cocotb.handle.PackedArrayObject`) was restored.
+
+.. versionchanged:: 2.2
+    Accessing members of packed structs and unions by name
+    (:class:`~cocotb.handle.PackedStructObject` and :class:`~cocotb.handle.PackedUnionObject`)
+    was restored on simulators that report them distinctly from plain vectors.
+
+Indexing into the full value remains the portable approach.
+
 How to Upgrade
 ==============
 
@@ -1214,7 +1224,7 @@ When waiting for a value change on a packed object:
     allowing you to use struct field names and array indexes rather than bit offsets.
 
 .. note::
-    Alternatively, you might be able to remove the Verilog `packed` specifier.
+    Alternatively, you might be able to remove the Verilog ``packed`` specifier.
 
 Rationale
 =========

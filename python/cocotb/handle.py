@@ -37,7 +37,7 @@ from cocotb._gpi_triggers import (
     current_gpi_trigger,
 )
 from cocotb._utils import DocIntEnum
-from cocotb.types import Array, Logic, LogicArray, Range
+from cocotb.types import Array, Logic, LogicArray, Range, _resolve
 from cocotb.types._logic_array import _str_literals
 from cocotb_tools import _env
 
@@ -716,7 +716,7 @@ class Freeze(_Action[_ValueT]):
     """
 
     def _dispatch(self, obj: ValueObjectBase[Any, _ValueT]) -> None:
-        return obj._set_value(obj._get_value(), _GPISetAction.FORCE)
+        return obj._set_value(obj._get_value(resolve=False), _GPISetAction.FORCE)
 
 
 class Release(_Action[_ValueT]):
@@ -746,7 +746,7 @@ class Release(_Action[_ValueT]):
     """
 
     def _dispatch(self, obj: ValueObjectBase[Any, _ValueT]) -> None:
-        return obj._set_value(obj._get_value(), _GPISetAction.RELEASE)
+        return obj._set_value(obj._get_value(resolve=False), _GPISetAction.RELEASE)
 
 
 class Immediate(_Action[_ValueT]):
@@ -910,10 +910,17 @@ class ValueObjectBase(SimHandleBase, Generic[ValueGetT, ValueSetT]):
             return self._set_value(value, _GPISetAction.DEPOSIT)
 
     @abstractmethod
-    def _get_value(self) -> ValueGetT:
+    def _get_value(self, *, resolve: bool = True) -> ValueGetT:
         """Return the current value of the simulation object.
 
         This is used to implement the :attr:`value` property getter.
+
+        Args:
+            resolve:
+                Apply :envvar:`COCOTB_RESOLVE_X` to logic values if the
+                ``resolve_x_on_read`` preview is enabled.
+                :class:`Freeze` and :class:`Release` set this to ``False``
+                to keep the simulator value.
         """
 
     @deprecated("`handle.get()` is deprecated. Use `handle.value` instead.")
@@ -923,7 +930,7 @@ class ValueObjectBase(SimHandleBase, Generic[ValueGetT, ValueSetT]):
         .. deprecated:: 2.2
             Use :attr:`value` instead.
         """
-        return self.value
+        return self._get_value()
 
     @deprecated(
         "`handle.set(value)` is deprecated. Use `handle.value = value` instead."
@@ -1064,10 +1071,10 @@ class ArrayObject(
         super().__init__(handle, path)
         self._sub_handles: dict[int, ChildObjectT] = {}
 
-    def _get_value(self) -> Array[ElemValueT]:
+    def _get_value(self, *, resolve: bool = True) -> Array[ElemValueT]:
         r = self.range
         return Array._from_handle(
-            value=[self[i].value for i in r],
+            value=[self[i]._get_value(resolve=resolve) for i in r],
             range=r,
         )
 
@@ -1123,6 +1130,18 @@ class _NonIndexableValueObjectBase(ValueObjectBase[ValueGetT, ValueSetT]):
         return Edge._make(self)
 
 
+def _get_logic_binstr(obj: SimHandleBase, resolve: bool) -> str:
+    binstr = obj._handle.get_signal_val_binstr()
+    # READ_RESOLVER changes with the resolve_x_on_read and strict_resolve previews.
+    resolver = _resolve.READ_RESOLVER
+    if resolver is None or not resolve:
+        return binstr
+    try:
+        return resolver(binstr)
+    except ValueError as e:
+        raise ValueError(f"{obj._path}: {e}") from None
+
+
 class LogicObject(
     _NonIndexableValueObjectBase[Logic, Union[Logic, int, str, LogicArray]]
 ):
@@ -1176,8 +1195,8 @@ class LogicObject(
 
         _schedule_write(self, self._handle.set_signal_val_binstr, action, value_)
 
-    def _get_value(self) -> Logic:
-        binstr = self._handle.get_signal_val_binstr()
+    def _get_value(self, *, resolve: bool = True) -> Logic:
+        binstr = _get_logic_binstr(self, resolve)
         return Logic(binstr)
 
     @cached_property
@@ -1241,25 +1260,16 @@ class _SizedObjectMixin(SimHandleBase):
         return self._handle.get_num_elems()
 
 
-class _LogicArrayObjectBase(
+class _LogicVectorObjectBase(
     _NonIndexableValueObjectBase[LogicArray, Union[LogicArray, Logic, int, str]],
-    _RangeableObjectMixin,
     _SignednessObjectMixin,
     _SizedObjectMixin,
-    Generic[ChildObjectT],
 ):
-    """Base class for logic array simulation objects."""
+    """Base class for simulation objects whose value is a :class:`.LogicArray`."""
 
     @abstractmethod
     def __init__(self, handle: cocotb.simulator.sim_obj, path: str | None) -> None:
         super().__init__(handle, path)
-
-    @cached_property
-    def _sub_handles(self) -> dict[int, ChildObjectT]:
-        # Here lazily creating this is meaningful, as with HierarchyArrayObject and ArrayObject,
-        # users are likely to index into the object, meaning the cache will be used.
-        # This does not hold for *every* LogicArrayObject (std_logic_vector or packed array).
-        return {}
 
     def _set_value(
         self,
@@ -1312,8 +1322,8 @@ class _LogicArrayObjectBase(
             )
         _schedule_write(self, self._handle.set_signal_val_binstr, action, value_)
 
-    def _get_value(self) -> LogicArray:
-        binstr = self._handle.get_signal_val_binstr()
+    def _get_value(self, *, resolve: bool = True) -> LogicArray:
+        binstr = _get_logic_binstr(self, resolve)
         return LogicArray._from_handle(value=binstr)
 
     @deprecated(
@@ -1327,21 +1337,6 @@ class _LogicArrayObjectBase(
     )
     def __str__(self) -> str:
         return str(self.value)
-
-    def __getitem__(self, index: int) -> ChildObjectT:
-        if isinstance(index, slice):
-            raise TypeError("Slice indexing is not supported")
-        try:
-            return self._sub_handles[index]
-        except KeyError:
-            pass
-        handle = self._handle.get_handle_by_index(index)
-        if handle is None:
-            raise IndexError(f"{self._path} contains no object at index {index}")
-        path = f"{self._path}[{index}]"
-        res = cast("ChildObjectT", _make_sim_object(handle, path))
-        self._sub_handles[index] = res
-        return res
 
     @property
     def _min_val(self) -> int:
@@ -1372,7 +1367,31 @@ class _LogicArrayObjectBase(
         return FallingEdge._make(cast("LogicArrayObject | PackedObject[Any]", self))
 
 
-class PackedObject(_LogicArrayObjectBase[ChildObjectT], Generic[ChildObjectT]):
+class _LogicArrayObjectBase(
+    _LogicVectorObjectBase, _RangeableObjectMixin, Generic[ChildObjectT]
+):
+    @cached_property
+    def _sub_handles(self) -> dict[int, ChildObjectT]:
+        # Lazily create this as it's unlikely that users will access children of logic arrays or vectors directly.
+        return {}
+
+    def __getitem__(self, index: int) -> ChildObjectT:
+        if isinstance(index, slice):
+            raise TypeError("Slice indexing is not supported")
+        try:
+            return self._sub_handles[index]
+        except KeyError:
+            pass
+        handle = self._handle.get_handle_by_index(index)
+        if handle is None:
+            raise IndexError(f"{self._path} contains no object at index {index}")
+        path = f"{self._path}[{index}]"
+        res = cast("ChildObjectT", _make_sim_object(handle, path))
+        self._sub_handles[index] = res
+        return res
+
+
+class PackedObject(_LogicVectorObjectBase, Generic[ChildObjectT]):
     """Base class of packed Verilog simulation objects.
 
     Every packed Verilog object is one of :class:`PackedArrayObject`,
@@ -1389,7 +1408,11 @@ class PackedObject(_LogicArrayObjectBase[ChildObjectT], Generic[ChildObjectT]):
         super().__init__(handle, path)
 
 
-class PackedArrayObject(PackedObject[ChildObjectT], Generic[ChildObjectT]):
+class PackedArrayObject(
+    PackedObject[ChildObjectT],
+    _LogicArrayObjectBase[ChildObjectT],
+    Generic[ChildObjectT],
+):
     """A packed Verilog array or vector simulation object.
 
     Verilog types that map to this object:
@@ -1434,7 +1457,7 @@ class PackedArrayObject(PackedObject[ChildObjectT], Generic[ChildObjectT]):
         return self.size
 
 
-class _PackedStructUnionObjectBase(PackedObject[ValueObjectBase[Any, Any]]):
+class _PackedStructUnionObjectBase(PackedObject[ChildObjectT], Generic[ChildObjectT]):
     """Base class of packed struct and union simulation objects."""
 
     _kind: str
@@ -1443,18 +1466,107 @@ class _PackedStructUnionObjectBase(PackedObject[ValueObjectBase[Any, Any]]):
     def __init__(self, handle: cocotb.simulator.sim_obj, path: str | None) -> None:
         super().__init__(handle, path)
 
+    @cached_property
+    def _members(self) -> dict[str, ChildObjectT]:
+        members: dict[str, ChildObjectT] = {}
+        for thing in self._handle.iterate(cocotb.simulator.OBJECTS):
+            name = thing.get_name_string()
+            path = f"{self._path}.{name}"
+            try:
+                hdl = _make_sim_object(thing, path)
+            except NotImplementedError:
+                self._log.exception(
+                    "Unable to construct a SimHandle object for %s", path
+                )
+                continue
+            members[name] = cast("ChildObjectT", hdl)
+        return members
+
     @property
     def range(self) -> Range:
         raise TypeError(f"{self._path} is a packed {self._kind} and has no range")
 
-    def get(self) -> LogicArray:
-        """Return the current value of the simulation object as a :class:`.LogicArray`."""
-        # The value is indexed [size-1:0], which always differs from the positional
-        # indexing of cocotb 1.x, so there is no HDL range to compare against.
-        return LogicArray._from_handle(value=self._handle.get_signal_val_binstr())
+    @property
+    def left(self) -> int:
+        raise TypeError(f"{self._path} is a packed {self._kind} and has no range")
 
-    def __getitem__(self, index: int) -> ValueObjectBase[Any, Any]:
-        raise TypeError(f"{self._path} is a packed {self._kind} and cannot be indexed")
+    @property
+    def right(self) -> int:
+        raise TypeError(f"{self._path} is a packed {self._kind} and has no range")
+
+    @property
+    def direction(self) -> str:
+        raise TypeError(f"{self._path} is a packed {self._kind} and has no range")
+
+    def _keys(self) -> Iterable[str]:
+        """Iterate over the names of the members.
+
+        :meta public:
+        """
+        return self._members.keys()
+
+    def _values(self) -> Iterable[ChildObjectT]:
+        """Iterate over the member objects.
+
+        :meta public:
+        """
+        return self._members.values()
+
+    def _items(self) -> Iterable[tuple[str, ChildObjectT]]:
+        """Iterate over ``(name, object)`` tuples of the members.
+
+        :meta public:
+        """
+        return self._members.items()
+
+    def __setattr__(self, name: str, value: object) -> None:
+        # private attributes and data descriptors such as ``value`` pass through
+        if name.startswith("_") or hasattr(getattr(type(self), name, None), "__set__"):
+            return object.__setattr__(self, name, value)
+
+        try:
+            getattr(self, name)
+        except AttributeError:
+            raise AttributeError(
+                f"Cannot set attribute {name!r} on simulation object {self._path}. No such member exists."
+            ) from None
+        else:
+            raise AttributeError(
+                f"Cannot set attribute {name!r} on simulation object {self._path}. Did you forget to add `.value`?"
+            )
+
+    def __getattr__(self, name: str) -> ChildObjectT:
+        if name.startswith("_"):
+            return object.__getattribute__(self, name)
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(
+                f"{self._path} contains no member named {name}"
+            ) from None
+
+    def __getitem__(self, key: str) -> ChildObjectT:
+        if not isinstance(key, str):
+            raise TypeError(
+                f"{self._path} is a packed {self._kind} and cannot be indexed by position. Access members by name instead."
+            )
+        if (member := self._members.get(key)) is not None:
+            return member
+        new_handle = self._handle.get_handle_by_name(key)
+        if new_handle is None:
+            raise KeyError(f"{self._path} contains no member named {key}")
+        member = cast(
+            "ChildObjectT",
+            _make_sim_object(new_handle, f"{self._path}.{key}"),
+        )
+        self._members[key] = member
+        return member
+
+    def __iter__(self) -> Iterator[ChildObjectT]:
+        return iter(self._values())
+
+    def __dir__(self) -> Iterable[str]:
+        return set(super().__dir__()) | set(self._keys())
 
     def __len__(self) -> int:
         if cocotb_previews.is_enabled(
@@ -1491,7 +1603,20 @@ class PackedStructObject(_PackedStructUnionObjectBase):
 
     The :attr:`size` is its width in bits.
     A packed struct has no range and cannot be indexed by position:
-    :attr:`range` and index access raise :exc:`TypeError`.
+    :attr:`range` and index access with an :class:`int` raise :exc:`TypeError`.
+
+    Members are found by name with either attribute syntax or index syntax.
+
+    .. code-block:: python
+
+        dut.my_struct.field  # attribute syntax
+        dut.my_struct["field"]  # index syntax
+
+    A member whose name collides with an attribute of this class, such as ``value`` or ``size``,
+    is only reachable with index syntax.
+    Accessing a non-existent member with attribute syntax raises :exc:`AttributeError`,
+    and with index syntax raises :exc:`KeyError`.
+    Iteration yields the member objects in no particular order.
 
     .. note::
         Simulators which flatten packed structs into plain vectors present them as :class:`PackedArrayObject` instead.
@@ -1527,7 +1652,20 @@ class PackedUnionObject(_PackedStructUnionObjectBase):
 
     The :attr:`size` is its width in bits.
     A packed union has no range and cannot be indexed by position:
-    :attr:`range` and index access raise :exc:`TypeError`.
+    :attr:`range` and index access with an :class:`int` raise :exc:`TypeError`.
+
+    Members are found by name with either attribute syntax or index syntax.
+
+    .. code-block:: python
+
+        dut.my_union.field  # attribute syntax
+        dut.my_union["field"]  # index syntax
+
+    A member whose name collides with an attribute of this class, such as ``value`` or ``size``,
+    is only reachable with index syntax.
+    Accessing a non-existent member with attribute syntax raises :exc:`AttributeError`,
+    and with index syntax raises :exc:`KeyError`.
+    Iteration yields the member objects in no particular order.
 
     .. note::
         Simulators which flatten packed unions into plain vectors present them as :class:`PackedArrayObject` instead.
@@ -1620,7 +1758,7 @@ class RealObject(_NonIndexableValueObjectBase[float, float], _SizedObjectMixin):
 
         _schedule_write(self, self._handle.set_signal_val_real, action, value)
 
-    def _get_value(self) -> float:
+    def _get_value(self, *, resolve: bool = True) -> float:
         return self._handle.get_signal_val_real()
 
     @deprecated(
@@ -1693,7 +1831,7 @@ class EnumObject(
                 format(value, f"0{width}b"),
             )
 
-    def _get_value(self) -> int:
+    def _get_value(self, *, resolve: bool = True) -> int:
         width = self.size
         if width <= 32:
             res = self._handle.get_signal_val_long()
@@ -1813,7 +1951,7 @@ class IntegerObject(
                 value_,
             )
 
-    def _get_value(self) -> int:
+    def _get_value(self, *, resolve: bool = True) -> int:
         width = self.size
         if width <= 32:
             res = self._handle.get_signal_val_long()
@@ -1896,7 +2034,7 @@ class StringObject(
             )
         _schedule_write(self, self._handle.set_signal_val_str, action, value)
 
-    def _get_value(self) -> bytes:
+    def _get_value(self, *, resolve: bool = True) -> bytes:
         return self._handle.get_signal_val_str()
 
     @deprecated(

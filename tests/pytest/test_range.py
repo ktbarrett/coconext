@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import pickle
 
 import pytest
 
@@ -244,6 +245,11 @@ def test_copy() -> None:
     assert l == copy.deepcopy(l)
 
 
+def test_pickle() -> None:
+    for r in (Range(-2, "to", 1), Range(7, "downto", 0)):
+        assert pickle.loads(pickle.dumps(r)) == r
+
+
 def test_index() -> None:
     r = Range(1, "to", 5)
     # value no longer in range
@@ -267,10 +273,15 @@ def test_index() -> None:
         r.index(3, 10, 5)
     with pytest.raises(ValueError):
         r.index(3, 10)
-    # start is before start of range, will always find
+    # start is at the first offset
     assert r.index(3, 0, 10) == 2
     # stop is past end of range, will always find
     assert r.index(3, 0, 10) == 2
     # stop is before start of range, will never find
     with pytest.raises(ValueError):
         r.index(3, 0, -10)
+    # negative bounds do not count from the end
+    with pytest.raises(ValueError):
+        r.index(3, None, -1)
+    with pytest.raises(ValueError, match="start must be non-negative"):
+        r.index(5, -1)

@@ -17,6 +17,7 @@ from cocotb.triggers import Timer
 from cocotb.types import Logic, LogicArray
 from cocotb_tools.runner import (
     VHDL,
+    Nvc,
     _as_tcl_value,
     as_sv_literal,
     as_vhdl_literal,
@@ -208,6 +209,77 @@ def test_runner(
 
 
 @pytest.mark.skipif(
+    sim in ("questa", "questa-qisqrun", "riviera", "activehdl"),
+    reason="This simulator must run in the build directory (gh-5097)",
+)
+def test_runner_test_dir(tmp_path):
+    hdl_toplevel_lang = os.getenv("TOPLEVEL_LANG", "verilog")
+
+    if hdl_toplevel_lang == "verilog":
+        sources = [runner_design_dir / "runner.sv"]
+        gpi_interfaces = ["vpi"]
+    else:
+        sources = [runner_design_dir / "runner.vhdl"]
+        gpi_interfaces = [os.getenv("VHDL_GPI_INTERFACE", None)]
+
+    build_dir = tmp_path / "build"
+    test_dir = tmp_path / "test"
+    parameters = {"WIDTH_IN": "8", "WIDTH_OUT": "16"}
+
+    runner = get_runner(sim)
+    runner.build(
+        sources=sources,
+        hdl_toplevel="runner",
+        parameters=parameters,
+        defines={"DEFINE": 4, "DEFINE_STR": string_define_value},
+        includes=[basic_hierarchy_module_dir],
+        build_args=[VHDL("-v93")] if sim == "xcelium" else [],
+        build_dir=build_dir,
+    )
+
+    results_xml = runner.test(
+        hdl_toplevel="runner",
+        test_module="test_runner",
+        gpi_interfaces=gpi_interfaces,
+        extra_env=parameters,
+        build_dir=build_dir,
+        test_dir=test_dir,
+    )
+
+    assert results_xml.parent == test_dir
+    assert results_xml.is_file()
+
+
+@pytest.mark.skipif(
+    sim != "ghdl", reason="Skipping test because it is only for the GHDL simulator"
+)
+def test_ghdl_build_cwd(tmp_path):
+    build_dir = tmp_path / "build"
+    test_dir = tmp_path / "test"
+    test_dir.mkdir()
+    parameters = {"WIDTH_IN": "8", "WIDTH_OUT": "16"}
+
+    runner = get_runner(sim)
+    runner.build(
+        sources=[runner_design_dir / "runner.vhdl"],
+        hdl_toplevel="runner",
+        parameters=parameters,
+        build_dir=build_dir,
+        cwd=test_dir,
+    )
+
+    results_xml = runner.test(
+        hdl_toplevel="runner",
+        test_module="test_runner",
+        extra_env=parameters,
+        build_dir=build_dir,
+        test_dir=test_dir,
+    )
+
+    assert results_xml.is_file()
+
+
+@pytest.mark.skipif(
     sim != "nvc", reason="Skipping test because it is only for the NVC simulator"
 )
 def test_nvc_verilog_build(tmp_path):
@@ -218,6 +290,40 @@ def test_nvc_verilog_build(tmp_path):
         includes=[basic_hierarchy_module_dir],
         build_dir=tmp_path,
     )
+
+
+@pytest.mark.skipif(
+    sim != "nvc", reason="Skipping test because it is only for the NVC simulator"
+)
+def test_nvc_analysis_args(tmp_path):
+    source = tmp_path / "shared_variable.vhd"
+    # A shared variable with a non-protected type requires relaxed analysis.
+    source.write_text(
+        """\
+entity shared_variable is
+end entity;
+
+architecture rtl of shared_variable is
+    shared variable counter : integer := 0;
+begin
+end architecture;
+""",
+        encoding="utf-8",
+    )
+
+    runner = Nvc()
+    runner.build(
+        sources=[source],
+        build_args=["--std=2008"],
+        analysis_args=["--relaxed"],
+        build_dir=tmp_path / "relaxed",
+    )
+    with pytest.raises(RuntimeError, match="Command failed with return code"):
+        runner.build(
+            sources=[source],
+            build_args=["--std=2008"],
+            build_dir=tmp_path / "strict",
+        )
 
 
 def test_missing_libpython(monkeypatch):

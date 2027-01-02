@@ -18,8 +18,8 @@ target_link_libraries(simulator PRIVATE gpi Python::Module)
 
 if(SKBUILD_STATE STREQUAL "editable")
     set_target_properties(simulator PROPERTIES
-        LIBRARY_OUTPUT_DIRECTORY "${COCOTB_PYTHON_PACKAGE_DIR}"
-        RUNTIME_OUTPUT_DIRECTORY "${COCOTB_PYTHON_PACKAGE_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "$<1:${COCOTB_PYTHON_PACKAGE_DIR}>"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${COCOTB_PYTHON_PACKAGE_DIR}>"
     )
 else()
     set_target_properties(simulator PROPERTIES

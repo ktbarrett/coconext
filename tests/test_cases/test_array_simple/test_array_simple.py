@@ -13,11 +13,14 @@ import pytest
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import Timer
-from cocotb_tools.sim_versions import VerilatorVersion
+from cocotb_tools.sim_versions import GhdlVersion, VerilatorVersion
 
 tlog = logging.getLogger("cocotb.test")
 SIM_NAME = cocotb.SIM_NAME.lower()
 LANGUAGE = os.environ["TOPLEVEL_LANG"].lower().strip()
+ghdl_before_6_1 = SIM_NAME.startswith("ghdl") and GhdlVersion(
+    cocotb.SIM_VERSION
+) < GhdlVersion("6.1.0")
 
 
 def _check_value(tlog, hdl, expected):
@@ -25,9 +28,11 @@ def _check_value(tlog, hdl, expected):
     tlog.info(f"   Found {hdl!r} ({hdl._type}) with value={hdl.value}")
 
 
-# GHDL unable to put values on nested array types (gh-2588)
-@cocotb.test(
-    expect_error=Exception if cocotb.SIM_NAME.lower().startswith("ghdl") else ()
+@cocotb.test
+@cocotb.xfail(
+    ghdl_before_6_1,
+    raises=Exception,
+    reason="GHDL before 6.1 cannot write arrays of vectors (gh-2588)",
 )
 async def test_1dim_array_handles(dut):
     """Test getting and setting array values using the handle of the full array."""
@@ -49,11 +54,8 @@ async def test_1dim_array_handles(dut):
 
 # GHDL unable to put values on nested array types (gh-2588)
 # iverilog flattens multi-dimensional unpacked arrays (gh-2595)
-@cocotb.test(
-    expect_error=Exception
-    if cocotb.SIM_NAME.lower().startswith(("icarus", "ghdl"))
-    else ()
-)
+@cocotb.test
+@cocotb.xfail(SIM_NAME.startswith(("icarus", "ghdl")), raises=Exception)
 async def test_ndim_array_handles(dut):
     """Test getting and setting multi-dimensional array values using the handle of the full array."""
 
@@ -68,9 +70,11 @@ async def test_ndim_array_handles(dut):
     )
 
 
-# GHDL unable to put values on nested array types (gh-2588)
-@cocotb.test(
-    expect_error=Exception if cocotb.SIM_NAME.lower().startswith("ghdl") else ()
+@cocotb.test
+@cocotb.xfail(
+    ghdl_before_6_1,
+    raises=Exception,
+    reason="GHDL before 6.1 cannot write arrays of vectors (gh-2588)",
 )
 async def test_1dim_array_indexes(dut):
     """Test getting and setting values of array indexes."""
@@ -113,11 +117,8 @@ async def test_1dim_array_indexes(dut):
 
 # GHDL unable to put values on nested array types (gh-2588)
 # iverilog flattens multi-dimensional unpacked arrays (gh-2595)
-@cocotb.test(
-    expect_error=Exception
-    if cocotb.SIM_NAME.lower().startswith(("icarus", "ghdl"))
-    else ()
-)
+@cocotb.test
+@cocotb.xfail(SIM_NAME.startswith(("icarus", "ghdl")), raises=Exception)
 async def test_ndim_array_indexes(dut):
     """Test getting and setting values of multi-dimensional array indexes."""
 
@@ -151,7 +152,7 @@ async def test_ndim_array_indexes(dut):
     raises=AttributeError,
 )
 @cocotb.xfail(
-    SIM_NAME.startswith("ghdl"),
+    ghdl_before_6_1,
     reason="GHDL unable to access record signals (gh-2591)",
     raises=AttributeError,
 )

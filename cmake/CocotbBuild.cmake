@@ -1,5 +1,5 @@
 function(cocotb_configure_native_target target_name)
-    target_compile_features(${target_name} PRIVATE cxx_std_11)
+    target_compile_features(${target_name} PRIVATE cxx_std_20)
     target_compile_definitions(${target_name} PRIVATE __STDC_FORMAT_MACROS)
 
     if(MSVC)
@@ -39,9 +39,10 @@ function(cocotb_configure_native_target target_name)
     endif()
 
     if(SKBUILD_STATE STREQUAL "editable")
+        # The $<1:...> generator expression stops multi-config generators (e.g. Visual Studio) from appending a per-config subdirectory.
         set_target_properties(${target_name} PROPERTIES
-            LIBRARY_OUTPUT_DIRECTORY "${COCOTB_PYTHON_PACKAGE_DIR}/libs"
-            RUNTIME_OUTPUT_DIRECTORY "${COCOTB_PYTHON_PACKAGE_DIR}/libs"
+            LIBRARY_OUTPUT_DIRECTORY "$<1:${COCOTB_PYTHON_PACKAGE_DIR}/libs>"
+            RUNTIME_OUTPUT_DIRECTORY "$<1:${COCOTB_PYTHON_PACKAGE_DIR}/libs>"
         )
     endif()
 endfunction()

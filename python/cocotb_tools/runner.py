@@ -23,6 +23,7 @@ import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
+from functools import cached_property
 from itertools import chain
 from pathlib import Path
 from typing import (
@@ -214,6 +215,10 @@ def _determine_file_type(
 class Runner(ABC):
     supported_gpi_interfaces: ClassVar[dict[str, list[str]]] = {}
 
+    # Stack level of the caller of build() for the warnings in it.
+    # Subclasses that override build() and call super().build() add one.
+    _build_stacklevel: ClassVar[int] = 2
+
     def __init__(self) -> None:
         self._simulator_in_path()
 
@@ -226,6 +231,8 @@ class Runner(ABC):
             else get_abs_path("sim_build")
         )
         self.parameters: Mapping[str, object] = {}
+        self._build_args: list[_ValueAndOptionalTag] = []
+        self.elab_args: list[str] = []
         self._wave_file: Path | None = None
 
         self.log = logging.getLogger(type(self).__qualname__)
@@ -377,6 +384,8 @@ class Runner(ABC):
         waves: bool = False,
         wave_file: PathLike | None = None,
         log_file: PathLike | None = None,
+        *,
+        elab_args: Sequence[str] = (),
     ) -> None:
         """Build the HDL sources.
 
@@ -424,6 +433,11 @@ class Runner(ABC):
                 Any non-string values are converted to strings with the default formatter.
             parameters: Verilog parameters or VHDL generics.
             build_args: Extra build arguments for the simulator.
+            elab_args: Arguments for elaborating the toplevel.
+                Simulators that elaborate during :meth:`test` use these if not overridden in the call to :meth:`test`.
+
+                .. versionadded:: 2.2
+
             hdl_toplevel: The name of the HDL toplevel module.
             always: Always run the build step.
             build_dir: Directory to run the build step in.
@@ -473,14 +487,14 @@ class Runner(ABC):
             warnings.warn(
                 "Simulator.build *verilog_sources* parameter is deprecated. Use the language-agnostic *sources* parameter instead.",
                 DeprecationWarning,
-                stacklevel=2,
+                stacklevel=self._build_stacklevel,
             )
         self._set_verilog_sources(verilog_sources)
         if vhdl_sources:
             warnings.warn(
                 "Simulator.build *vhdl_sources* parameter is deprecated. Use the language-agnostic *sources* parameter instead.",
                 DeprecationWarning,
-                stacklevel=2,
+                stacklevel=self._build_stacklevel,
             )
         self._set_vhdl_sources(vhdl_sources)
         self._set_sources(sources)
@@ -490,6 +504,7 @@ class Runner(ABC):
         self.defines = dict(defines)
         self.parameters = dict(parameters)
         self._set_build_args(build_args)
+        self.elab_args = list(elab_args)
         self.always: bool = always
         self.hdl_toplevel: str | None = hdl_toplevel
         self.verbose: bool = verbose
@@ -528,7 +543,7 @@ class Runner(ABC):
         gpi_interfaces: Sequence[str] | None = None,
         testcase: str | Sequence[str] | None = None,
         seed: str | int | None = None,
-        elab_args: Sequence[str] = [],
+        elab_args: Sequence[str] | None = None,
         test_args: Sequence[str] = [],
         plusargs: Sequence[str] = [],
         extra_env: Mapping[str, str] = {},
@@ -560,7 +575,12 @@ class Runner(ABC):
                 If not set, run all testcases found in *test_module*.
                 Can be a comma-separated list.
             seed: A specific random seed to use.
-            elab_args: A list of elaboration arguments for the simulator.
+            elab_args: Arguments for elaborating the toplevel.
+                If the simulator elaborates during this run, use these instead of the ``elab_args`` from :meth:`build`;
+                otherwise, this has no effect.
+
+                .. versionadded:: 2.0
+
             test_args: A list of extra arguments for the simulator.
             plusargs: 'plusargs' to set for the simulator.
             extra_env: Extra environment variables to set.
@@ -650,7 +670,8 @@ class Runner(ABC):
 
         self.pre_cmd = pre_cmd
 
-        self.elab_args = list(elab_args)
+        if elab_args is not None:
+            self.elab_args = list(elab_args)
         self.test_args = list(test_args)
         self.plusargs = list(plusargs)
         self.env = dict(extra_env)
@@ -1091,6 +1112,7 @@ class Icarus(Runner):
                 + self._get_include_options(self.includes)
                 + self._get_parameter_options(self.parameters)
                 + [arg for arg in build_args if type(arg) in (str, Verilog)]
+                + self.elab_args
                 + [str(source_file.value) for source_file in sources]
                 + [
                     str(source_file)
@@ -1238,7 +1260,8 @@ class Questa(Runner):
 
         # Keep the design accessible to cocotb through all interfaces; without
         # this, vopt is free to optimize away objects such as unused signals.
-        lib_opts = ["-voptargs=-access=rw+/."]
+        vopt_args = ["-access=rw+/.", *self.elab_args]
+        lib_opts = ["-voptargs=" + " ".join(_as_tcl_value(arg) for arg in vopt_args)]
 
         gpi_if_entry = self.gpi_interfaces[0]
         if gpi_if_entry == "fli":
@@ -1405,6 +1428,7 @@ class QuestaQIS(Runner):
                 *timescale_opts,
                 *build_args,
                 "-end",
+                *self.elab_args,
                 *self._get_parameter_options(self.parameters),
             ]
         )
@@ -1504,6 +1528,10 @@ class Ghdl(Runner):
     .. admonition:: Simulator-specific Usage
 
        * Does not support the ``pre_cmd`` argument to :meth:`~Runner.test`.
+       * The mcode and LLVM JIT backends elaborate in :meth:`~Runner.test`, and use the
+         ``build_args`` from :meth:`~Runner.build` again.
+       * Pass simulation options such as ``--assert-level=error`` in ``test_args``.
+         Pass other options such as ``--std=08`` in ``build_args`` or ``elab_args``.
     """
 
     supported_gpi_interfaces: ClassVar[dict[str, list[str]]] = {"vhdl": ["vpi"]}
@@ -1518,8 +1546,11 @@ class Ghdl(Runner):
         if shutil.which("ghdl") is None:
             raise SystemExit("ERROR: ghdl executable not found!")
 
-    def _is_mcode_backend(self) -> bool:
-        """Is GHDL using the mcode backend?"""
+    def _is_jit_backend(self) -> bool:
+        return "mcode" in self._version or "JIT" in self._version
+
+    @cached_property
+    def _version(self) -> str:
         result = subprocess.run(
             ["ghdl", "--version"],
             check=True,
@@ -1527,7 +1558,10 @@ class Ghdl(Runner):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
         )
-        return "mcode" in result.stdout
+        return result.stdout
+
+    def _executable(self, hdl_toplevel: str) -> Path:
+        return self.build_dir / hdl_toplevel.rpartition(".")[2].lower()
 
     def _use_external_viewer(self) -> bool:
         return True
@@ -1561,20 +1595,42 @@ class Ghdl(Runner):
                     f"{type(self).__qualname__} only supports VHDL. build_args {arg.value!r} will not be applied."
                 )
 
+        # JIT backends use the build_args again in the test_dir, so relative library
+        # paths must not depend on the current directory.
+        self.build_args = [
+            f"-P{get_abs_path(Path(self.cwd) / arg[2:].removeprefix('='))}"
+            if arg.startswith("-P")
+            else arg
+            for arg in self.build_args
+        ]
+
         cmds = [
             ["ghdl", "-i"]
             + [f"--work={self.hdl_library}"]
             + [arg.value for arg in self._build_args]
+            + [f"--workdir={self.build_dir}"]
             + [str(source.value) for source in sources]
         ]
 
         if self.hdl_toplevel is not None:
+            # For JIT backends, -m analyzes the design units. test() passes
+            # elab_args to -r, which elaborates and runs the design.
+            elab_args = [] if self._is_jit_backend() else self.elab_args
+            output = (
+                []
+                if self._is_jit_backend()
+                else ["-o", str(self._executable(self.hdl_toplevel))]
+            )
             cmds += [
                 [
                     "ghdl",
                     "-m",
                     f"--work={self.hdl_library}",
                     *(arg.value for arg in self._build_args),
+                    *elab_args,
+                    f"--workdir={self.build_dir}",
+                    f"-P{self.build_dir}",
+                    *output,
                     self.hdl_toplevel,
                 ]
             ]
@@ -1585,16 +1641,11 @@ class Ghdl(Runner):
         if self.pre_cmd is not None:
             raise RuntimeError("pre_cmd is not implemented for GHDL.")
 
-        ghdl_run_args = self.test_args
+        ghdl_run_args = self.build_args + self.elab_args
 
-        if self._is_mcode_backend() and self.timescale:
+        if self._is_jit_backend() and self.timescale:
+            # GHDL accepts --time-resolution before the top-level unit.
             _, precision = self.timescale
-            # Convert the time precision to a format string supported by GHDL,
-            # if possible.
-            # GHDL only supports setting the time precision if the mcode backend
-            # is used, using the --time-resolution argument causes GHDL to error
-            # out otherwise.
-            # https://ghdl.github.io/ghdl/using/InvokingGHDL.html#cmdoption-ghdl-time-resolution
             if precision == "1fs":
                 ghdl_time_resolution = "fs"
             elif precision == "1ps":
@@ -1614,13 +1665,24 @@ class Ghdl(Runner):
 
             ghdl_run_args.append(f"--time-resolution={ghdl_time_resolution}")
 
+        if self._is_jit_backend():
+            run_cmd = [
+                "ghdl",
+                "-r",
+                f"--work={self.hdl_toplevel_library}",
+                *ghdl_run_args,
+                f"--workdir={self.build_dir}",
+                f"-P{self.build_dir}",
+                self.sim_hdl_toplevel,
+            ]
+        else:
+            run_cmd = [str(self._executable(self.sim_hdl_toplevel))]
+
         cmds = [
             self._get_sim_cmd_prefix()
-            + ["ghdl", "-r"]
-            + [f"--work={self.hdl_toplevel_library}"]
-            + ghdl_run_args
-            + [self.sim_hdl_toplevel]
+            + run_cmd
             + ["--vpi=" + cocotb_tools.config.lib_entry("vpi", "ghdl")]
+            + self.test_args
             + self.plusargs
             + self._get_parameter_options(self.parameters)
             + ([f"--wave={self._waves_file()}"] if self.waves or self.gui else [])
@@ -1646,8 +1708,11 @@ class Nvc(Runner):
         "verilog": ["vhpi"],
     }
 
+    _build_stacklevel: ClassVar[int] = 3
+
     def __init__(self) -> None:
         super().__init__()
+        self.analysis_args: list[str] = []
 
         version_str = subprocess.run(
             ["nvc", "--version"],
@@ -1660,6 +1725,66 @@ class Nvc(Runner):
             self._preserve_case = ["--preserve-case"]
         else:
             self._preserve_case = []
+
+    def build(
+        self,
+        hdl_library: str = "top",
+        verilog_sources: Sequence[PathLike | Verilog] = [],
+        vhdl_sources: Sequence[PathLike | VHDL] = [],
+        sources: Sequence[PathLike | VHDL | Verilog | VerilatorControlFile] = [],
+        includes: Sequence[PathLike] = [],
+        defines: Mapping[str, object] = {},
+        parameters: Mapping[str, object] = {},
+        build_args: Sequence[str | VHDL | Verilog] = [],
+        hdl_toplevel: str | None = None,
+        always: bool = False,
+        build_dir: PathLike | None = None,
+        cwd: PathLike | None = None,
+        clean: bool = False,
+        verbose: bool = False,
+        timescale: tuple[str, str] | None = None,
+        waves: bool = False,
+        wave_file: PathLike | None = None,
+        log_file: PathLike | None = None,
+        *,
+        elab_args: Sequence[str] = (),
+        analysis_args: Sequence[str] = (),
+    ) -> None:
+        """Build the HDL sources with NVC.
+
+        See :meth:`Runner.build` for the common build arguments.
+        NVC uses *build_args* for global options during both build and test.
+
+        Args:
+            analysis_args: NVC analysis options, such as ``--relaxed``.
+                These options go after ``-a`` and before the source files.
+
+                .. versionadded:: 2.2
+        """
+        __tracebackhide__ = True
+
+        self.analysis_args = list(analysis_args)
+        super().build(
+            hdl_library=hdl_library,
+            verilog_sources=verilog_sources,
+            vhdl_sources=vhdl_sources,
+            sources=sources,
+            includes=includes,
+            defines=defines,
+            parameters=parameters,
+            build_args=build_args,
+            hdl_toplevel=hdl_toplevel,
+            always=always,
+            build_dir=build_dir,
+            cwd=cwd,
+            clean=clean,
+            verbose=verbose,
+            timescale=timescale,
+            waves=waves,
+            wave_file=wave_file,
+            log_file=log_file,
+            elab_args=elab_args,
+        )
 
     def _set_env_test(self) -> None:
         super()._set_env_test()
@@ -1717,6 +1842,7 @@ class Nvc(Runner):
             ]
             + [arg.value for arg in self._build_args]
             + ["-a"]
+            + self.analysis_args
             + [str(source.value) for source in sources]
             + verilog_args
             + self._preserve_case
@@ -1832,6 +1958,12 @@ class AldecBase(Runner):
         do_script: str = ""
 
         do_script = self._append_onerror_command(do_script)
+        extra_args = " ".join(
+            _as_tcl_value(arg)
+            for arg in self.elab_args
+            + self.test_args
+            + self._get_parameter_options(self.parameters)
+        )
 
         if self.hdl_toplevel_lang == "vhdl":
             do_script += "asim +access +w_nets -interceptcoutput -loadvhpi {EXT_NAME} {EXTRA_ARGS} {TOPLEVEL} {PLUSARGS}\n".format(
@@ -1841,12 +1973,7 @@ class AldecBase(Runner):
                 EXT_NAME=_as_tcl_value(
                     cocotb_tools.config.lib_entry("vhpi", "riviera")
                 ),
-                EXTRA_ARGS=" ".join(
-                    _as_tcl_value(v)
-                    for v in (
-                        self.test_args + self._get_parameter_options(self.parameters)
-                    )
-                ),
+                EXTRA_ARGS=extra_args,
                 PLUSARGS=" ".join(_as_tcl_value(v) for v in self.plusargs),
             )
 
@@ -1859,12 +1986,7 @@ class AldecBase(Runner):
                     f"{self.hdl_toplevel_library}.{self.sim_hdl_toplevel}"
                 ),
                 EXT_NAME=_as_tcl_value(cocotb_tools.config.lib_entry("vpi", "riviera")),
-                EXTRA_ARGS=" ".join(
-                    _as_tcl_value(v)
-                    for v in (
-                        self.test_args + self._get_parameter_options(self.parameters)
-                    )
-                ),
+                EXTRA_ARGS=extra_args,
                 PLUSARGS=" ".join(_as_tcl_value(v) for v in self.plusargs),
             )
 
@@ -2090,6 +2212,7 @@ class Verilator(Runner):
             ]
             + self._trace_args()
             + [arg.value for arg in self._build_args]
+            + self.elab_args
             + (
                 ["--timescale", "{}/{}".format(*self.timescale)]
                 if self.timescale is not None
@@ -2223,6 +2346,7 @@ class Xcelium(Runner):
                 else []
             )
             + [arg.value for arg in self._build_args]
+            + self.elab_args
             + self._get_include_options(self.includes)
             + self._get_define_options(self.defines)
             + self._get_parameter_options(self.parameters)
@@ -2389,6 +2513,7 @@ class Vcs(Runner):
                 + self._build_opts
                 + ["-load", cocotb_tools.config.lib_entry("vpi", "vcs")]
                 + [arg.value for arg in self._build_args]
+                + self.elab_args
                 + self._get_include_options(self.includes)
                 + self._get_define_options(self.defines)
                 + self._get_parameter_options(self.parameters)
@@ -2523,6 +2648,7 @@ class Dsim(Runner):
                 + self._get_include_options(self.includes)
                 + self._get_parameter_options(self.parameters)
                 + [arg.value for arg in self._build_args]
+                + self.elab_args
                 + [str(source_file.value) for source_file in sources]
                 + self._get_sim_cmd_suffix(),
             ]
