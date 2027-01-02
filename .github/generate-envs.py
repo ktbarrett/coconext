@@ -53,15 +53,13 @@ OSES: dict[str, dict[str, Any]] = {
     },
     "macos": {
         "runner": "macos-26",
-        "wheel-platform": "macosx_arm64",
         "compilers": ["apple-clang"],
         "simulators": ["icarus", "nvc", "verilator"],
     },
 }
+TIER_1_OSES = {os: info for os, info in OSES.items() if "wheel-platform" in info}
 
-OLDEST_PYTHON = PYTHON_VERSIONS[0]
 NEWEST_PYTHON = [v for v in PYTHON_VERSIONS if not v.endswith("t")][-1]
-NEWEST_FREE_THREADED_PYTHON = [v for v in PYTHON_VERSIONS if v.endswith("t")][-1]
 DEFAULT_CXX_STANDARD = CXX_STANDARDS[0]
 
 
@@ -119,16 +117,11 @@ def coverage_set() -> list[dict[str, Any]]:
         )
         for i, python in enumerate(PYTHON_VERSIONS)
     ]
-    macos_pythons = [OLDEST_PYTHON, NEWEST_PYTHON, NEWEST_FREE_THREADED_PYTHON]
-    jobs += [
-        make_job(os="macos", python=python, simulator=simulator, mode="dev")
-        for simulator, python in zip(OSES["macos"]["simulators"], macos_pythons)
-    ]
 
     covered_pythons = {job["python-version"] for job in jobs}
     assert covered_pythons == set(PYTHON_VERSIONS), "each Python version must run"
     covered_simulators = {(job["os"], job["simulator"]) for job in jobs}
-    for os_info in OSES.values():
+    for os_info in TIER_1_OSES.values():
         for simulator in os_info["simulators"]:
             assert (os_info["runner"], simulator) in covered_simulators, (
                 f"{simulator} on {os_info['runner']} must run"
@@ -144,7 +137,7 @@ def package_set() -> list[dict[str, Any]]:
             simulator=os_info["simulators"][0],
             mode="wheel",
         )
-        for os, os_info in OSES.items()
+        for os, os_info in TIER_1_OSES.items()
     ]
     jobs.append(
         make_job(
@@ -183,7 +176,7 @@ def toolchain_set() -> list[dict[str, Any]]:
 def release_set() -> list[dict[str, Any]]:
     jobs = [
         make_job(os=os, python=python, simulator=simulator, mode="wheel")
-        for os, os_info in OSES.items()
+        for os, os_info in TIER_1_OSES.items()
         for python in PYTHON_VERSIONS
         for simulator in os_info["simulators"]
     ]
@@ -206,12 +199,13 @@ def wheel_build(job_set: str) -> dict[str, Any]:
     if job_set == "package":
         python = NEWEST_PYTHON.replace(".", "")
         selector = " ".join(
-            f"cp{python}-{os_info['wheel-platform']}" for os_info in OSES.values()
+            f"cp{python}-{os_info['wheel-platform']}"
+            for os_info in TIER_1_OSES.values()
         )
     else:
         selector = ""
     return {
-        "runners": [os_info["runner"] for os_info in OSES.values()],
+        "runners": [os_info["runner"] for os_info in TIER_1_OSES.values()],
         "selector": selector,
     }
 

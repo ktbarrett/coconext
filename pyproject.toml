@@ -214,11 +214,8 @@ known-third-party = [
 required-imports = ["from __future__ import annotations"]
 
 [tool.cibuildwheel]
-# Build for supported platforms only.
-#
-# - CPython on Linux x86_64 with glibc
-# - CPython on macOS arm64
-build = "cp*-manylinux_x86_64 cp*-macosx_arm64"
+# Build wheels for CPython on Linux x86_64 with glibc.
+build = "cp*-manylinux_x86_64"
 
 # Build with optimizations and debugging
 # -O2   Enables reasonable optimizations. -O3 is unnecessary with the virtual-call-heavy code in the GPI and may bloat binary size.
@@ -235,12 +232,6 @@ test-skip = "*"
 # Check the manylinux baseline while preserving the bundled libraries we preload.
 # libpython is provided by the interpreter and must not be bundled into the wheel.
 repair-wheel-command = "auditwheel repair --plat manylinux_2_28_x86_64 --exclude libgpi.so --exclude libcoconext.so --exclude libcoconext_gpi.so --exclude 'libpython*.so*' --wheel-dir {dest_dir} {wheel}"
-
-[tool.cibuildwheel.macos]
-# Preserve the names and locations of preloaded libraries instead of running delocate.
-repair-wheel-command = ""
-# Support for C++20 on macOS was very poor until quite recently.
-environment = {CFLAGS = "-O2 -g -flto", CPPFLAGS = "-O2 -g -flto", LDFLAGS = "-O2 -g -flto", MACOSX_DEPLOYMENT_TARGET = "15.0"}
 
 [tool.pytest.ini_options]
 # Simulator-backed and coconext-specific suites are invoked explicitly by the
