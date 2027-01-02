@@ -13,15 +13,16 @@ Tier 1 has wheels on PyPI. It is for users who install coconext with `pip`.
 | Dimension | Values |
 | --- | --- |
 | Python | 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.14t, 3.15, 3.15t |
-| OS | Linux x86_64 (glibc 2.28 or later), macOS arm64 (15.0 or later) |
+| OS | Linux x86_64 (glibc 2.28 or later) |
 | Simulator | Icarus (Verilog), GHDL (VHDL, VPI), NVC (VHDL, VHPI), Verilator (Verilog) |
 
 ### Tier 2
 
-Tier 2 is a build from source that CI tracks: a build of the sdist, and C++ code that compiles against the installed package. It adds these values to the OSes of tier 1:
+Tier 2 covers builds from the sdist and C++ code that compiles against the installed package. macOS arm64 is temporarily in tier 2 while GitHub addresses its runner issues.
 
 | Dimension | Values |
 | --- | --- |
+| OS | Linux as in tier 1, macOS arm64 (15.0 or later) |
 | Compiler | GCC (Linux), Clang (Linux), Apple Clang (macOS) |
 | C++ standard | C++20, C++23 |
 
@@ -80,10 +81,10 @@ The full suite is all five targets. Each CI job runs the full suite with one sim
 
 The release builds are the files that the release uploads to PyPI:
 
-- One wheel for each Python version on each OS.
+- One wheel for each Python version on each tier 1 OS.
 - One sdist.
 
-cibuildwheel builds each wheel with C++20 and the default toolchain of its image: the GCC of `manylinux_2_28` on Linux, and Apple Clang on macOS. No other toolchain or C++ standard builds a release file.
+cibuildwheel builds each wheel with C++20 and the default GCC of `manylinux_2_28`.
 
 The wheels are not ABI3. The cocotb `simulator` extension in `python/_pygpi` uses the full CPython API, with static `PyTypeObject`s. nanobind compiles `_pycoconext` with the stable ABI only for Python 3.12 or later without free threading. ABI3 wheels are deferred until the `simulator` extension can use the Limited API.
 
@@ -95,12 +96,7 @@ A job set that uses one Python version uses the newest Python version without fr
 
 Runs on each PR and each push to `dev`. Each job runs the full suite on a dev build and uploads the coverage to Codecov. Codecov sends its status after all coverage jobs finish.
 
-The coverage set tests tier 1 with the default toolchain of each OS and C++20:
-
-- On Linux, there is one job for each Python version. The Python coverage needs each version, because the code has version-conditional parts and the Python versions have compatibility differences. The simulators rotate across these jobs, so that each simulator runs.
-- On macOS, there is one job for each simulator. The jobs use the oldest Python version, the newest Python version, and the newest free-threaded Python version.
-
-Apple Clang is a Clang, so the code that only Clang compiles stays in the coverage report.
+The coverage set runs one Linux job for each Python version with GCC and C++20. The Python coverage needs each version because the code has version-conditional parts and the Python versions have compatibility differences. The simulators rotate across these jobs so that each simulator runs.
 
 Rules:
 
@@ -113,7 +109,7 @@ Rules:
 
 Runs on each PR and each push to `dev`. Each job builds a release file as the release workflow does, and runs the package test without coverage. The set finds the errors that a dev build cannot find: missing files in the package and errors in the install layout.
 
-The set has one wheel job for each OS and one sdist job, with the default toolchain of Linux and C++20. cibuildwheel builds each wheel for one CPython version only. The coverage set finds the Python-dependent errors, so the package set uses one Python version.
+The set has one wheel job for each tier 1 OS and one sdist job with the default toolchain of Linux and C++20. cibuildwheel builds each wheel for one CPython version only. The coverage set finds the Python-dependent errors, so the package set uses one Python version.
 
 ### Toolchain set
 
@@ -129,7 +125,7 @@ Runs on each tag push and on manual dispatch. There is no scheduled run. Only a 
 
 The release workflow builds the release files. Then it runs the package test on them, without coverage:
 
-- Wheels: each Python version with each simulator on each OS. `tests/cpp` and `tests/python` compile with the default toolchain of the OS and C++20.
+- Wheels for each Python version with each simulator on each tier 1 OS. `tests/cpp` and `tests/python` compile with the default toolchain of the OS and C++20.
 - sdist: a custom build with each toolchain and C++ standard on each OS. These are the same jobs as the toolchain set, on the released sdist. Users can build coconext from the released sdist with any toolchain of tier 2.
 
 ### Other checks
@@ -141,7 +137,7 @@ The release workflow builds the release files. Then it runs the package test on 
 
 `.github/generate-envs.py` defines each supported value one time: the Python versions, the OSes, the simulators of each OS, the compilers of each OS, and the C++ standards. Each job set is a function that makes its jobs from these lists by the rules above. To add or remove a supported value, change its list.
 
-The script checks only the rules that the lists do not make true by themselves: each simulator and OS pair is in the coverage set, and each Python version is in the coverage set.
+A wheel platform identifies each tier 1 OS. The script checks that the coverage set includes every simulator on each tier 1 OS and every Python version.
 
 A change to a supported value can also need a change outside the script:
 
