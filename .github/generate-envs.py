@@ -31,7 +31,7 @@ SIMULATORS: dict[str, dict[str, str]] = {
     "ghdl": {
         "toplevel_lang": "vhdl",
         "vhdl-gpi-interface": "vpi",
-        "simulator-version": "5.1.1",
+        "simulator-version": "6.1.0",
     },
     "nvc": {"toplevel_lang": "vhdl", "simulator-version": "1.23.1"},
     "verilator": {"toplevel_lang": "verilog", "simulator-version": "v5.052"},
